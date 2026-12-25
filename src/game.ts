@@ -8,6 +8,7 @@ import { Bots } from './bots.ts'
 import {
   assign,
   carrying,
+  capacity,
   defaults,
   equip,
   idle,
@@ -111,12 +112,34 @@ export class Match {
     this.arsenal = new Arsenal(this.plan, this.state, rng, (p, q) => this.kill(p, q))
     for (const p of this.state.players) this.respawn(p)
   }
-  remove(id: string) {
-    const p = this.state.players.find(q => q.id === id)
-    if (p) dropFlag(this.state, this.plan, p)
+  private clearInput(id: string) {
     this.controls.delete(id)
     this.tapped.delete(id)
     this.bots.reset(id)
+  }
+  // A controller changes, the body does not. Flags, projectiles, the
+  // respawn timer and every other reference keep the same player ID.
+  handoff(id: string, bot: boolean, name: string) {
+    const p = this.state.players.find(q => q.id === id)
+    if (!p || this.state.winner) return
+    this.clearInput(id)
+    this.ready(id)
+    p.bot = bot
+    p.name = name
+  }
+  addPlayer(member: Member) {
+    const { players, mode, winner } = this.state
+    if (winner || players.length >= capacity || players.some(p => p.id === member.id)) return
+    const blue = players.filter(p => p.team === 'blue').length
+    const p = createPlayer(member, mode === 'ffa' ? 'free' : blue * 2 <= players.length ? 'blue' : 'red')
+    this.respawn(p)
+    players.push(p)
+    return p
+  }
+  remove(id: string) {
+    const p = this.state.players.find(q => q.id === id)
+    if (p) dropFlag(this.state, this.plan, p)
+    this.clearInput(id)
     this.ready(id)
     this.state.players = this.state.players.filter(q => q.id !== id)
   }
@@ -191,9 +214,7 @@ export class Match {
       slots: [equip('rifle'), equip('pistol')],
     })
     this.spawns.used(start, this.state.time)
-    this.controls.delete(p.id)
-    this.tapped.delete(p.id)
-    this.bots.reset(p.id)
+    this.clearInput(p.id)
   }
   private respawn(p: Player) {
     const pick = this.spawns.choose(p, this.state.players, this.state.time, this.rng)

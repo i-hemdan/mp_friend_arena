@@ -207,12 +207,23 @@ export const carrying = (s: State, p: Player) =>
   s.mode === 'ctf' && p.team !== 'free' && s.flags[opposite(p.team)].carrier === p.id
 export const home = (f: Flag) => !f.carrier && f.dropped === 0
 
+export function uniqueName(requested: string, players: Member[], id?: string) {
+  let name = requested
+  for (let suffix = 2; players.some(p => p.id !== id && p.name === name); suffix++)
+    name = requested.slice(0, 13) + ' #' + suffix
+  return name
+}
+
 export function roster(humans: Member[], bots: number): Member[] {
-  return humans.concat(
-    ['Viper', 'Rook', 'Atlas', 'Drift', 'Echo']
-      .slice(0, Math.max(0, Math.min(capacity - humans.length, bots)))
-      .map((name, i) => ({ id: 'bot' + i, name, bot: true })),
-  )
+  const members = humans.slice()
+  for (const [i, name] of ['Viper', 'Rook', 'Atlas', 'Drift', 'Echo'].entries()) {
+    if (members.length >= capacity || members.length - humans.length >= bots) break
+    // Humans who took over a bot keep its ID into the next lobby.
+    const id = 'bot' + i
+    if (members.some(p => p.id === id)) continue
+    members.push({ id, name: uniqueName(name, members), bot: true })
+  }
+  return members
 }
 // Host selections are respected first. Auto players and bots fill the smaller team.
 export function assign(members: Member[], mode: Mode): Side[] {

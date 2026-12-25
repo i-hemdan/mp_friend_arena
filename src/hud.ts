@@ -241,7 +241,7 @@ export class Hud {
   draw(view: View, s: State, me: Player, yaw: number, tab: boolean) {
     const t = s.time
     for (const p of s.players) {
-      if (p.deaths > (this.deaths.get(p.id) ?? 0)) {
+      if (p.deaths > (this.deaths.get(p.id) ?? p.deaths)) {
         this.lastFeed = t
         label(get('feed'), p.killer + '  ▸  ' + p.name)
       }

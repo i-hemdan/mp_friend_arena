@@ -2,7 +2,7 @@ import type { Plan, Team } from './maps/plan.ts'
 import { gap, inside, topAt, visible } from './physics.ts'
 import { home, modes, opposite, teams, type Player, type State } from './rules.ts'
 
-function announce(s: State, message: string) {
+export function announce(s: State, message: string) {
   s.notice = message
   s.noticeTime = s.time
 }

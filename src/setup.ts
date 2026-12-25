@@ -57,6 +57,47 @@ type Setup = {
   show: (title: string, content: string, back: () => void) => void
 }
 
+export function inviteMarkup(code: string) {
+  return (
+    '<div class="invite"><span class="caption">Invite code</span><button id="copy" class="code" title="Copy invite code">' +
+    escapeText(code) +
+    icon(Copy) +
+    '</button><button id="invite-link" aria-live="polite">' +
+    icon(Link2) +
+    'Copy link</button></div><input hidden id="link-fallback" aria-label="Select and copy the invite link" readonly />'
+  )
+}
+export function bindInvite(code: string) {
+  const copy = get('copy'),
+    share = get('invite-link')
+  const manual = get('link-fallback') as HTMLInputElement
+  const link = inviteLink(location.href, code)
+  let restore = 0
+  const copyInvite = async (button: HTMLElement, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content)
+      if (!button.isConnected) return
+      manual.hidden = true
+      clearTimeout(restore)
+      copy.innerHTML = escapeText(code) + icon(button === copy ? Check : Copy)
+      share.innerHTML = button === share ? icon(Check) + 'Copied' : icon(Link2) + 'Copy link'
+      restore = window.setTimeout(() => {
+        copy.innerHTML = escapeText(code) + icon(Copy)
+        share.innerHTML = icon(Link2) + 'Copy link'
+      }, 2000)
+    } catch {
+      if (!button.isConnected) return
+      // Clipboard access may be disabled. Let the user copy from a real selection.
+      manual.value = content
+      manual.hidden = false
+      manual.focus()
+      manual.select()
+    }
+  }
+  copy.onclick = () => copyInvite(copy, code)
+  share.onclick = () => copyInvite(share, link)
+}
+
 export function setup(options: Setup) {
   const { id, host, code, data, refresh, start, leave, show } = options
   warmTextures()
@@ -184,14 +225,7 @@ export function setup(options: Setup) {
       icon(ChevronRight) +
       '</button>'
     : ''
-  const invite = code
-    ? '<div class="invite"><span class="caption">Invite code</span><button id="copy" class="code" title="Copy invite code">' +
-      escapeText(code) +
-      icon(Copy) +
-      '</button><button id="invite-link" aria-live="polite">' +
-      icon(Link2) +
-      'Copy link</button></div><input hidden id="link-fallback" aria-label="Select and copy the invite link" readonly />'
-    : ''
+  const invite = code ? inviteMarkup(code) : ''
   const mapCard =
     '<div class="map-card"><div class="map-heading"><div><small>Map ' +
     plan.number +
@@ -276,33 +310,7 @@ export function setup(options: Setup) {
   }
   if (code) {
     get('leave').onclick = leave
-    const copy = get('copy'),
-      share = get('invite-link')
-    const manual = get('link-fallback') as HTMLInputElement
-    const link = inviteLink(location.href, code)
-    let restore = 0
-    const copyInvite = async (button: HTMLElement, content: string) => {
-      try {
-        await navigator.clipboard.writeText(content)
-        if (!button.isConnected) return
-        manual.hidden = true
-        clearTimeout(restore)
-        copy.innerHTML = escapeText(code) + icon(button === copy ? Check : Copy)
-        share.innerHTML = button === share ? icon(Check) + 'Copied' : icon(Link2) + 'Copy link'
-        restore = window.setTimeout(() => {
-          copy.innerHTML = escapeText(code) + icon(Copy)
-          share.innerHTML = icon(Link2) + 'Copy link'
-        }, 2000)
-      } catch {
-        // Clipboard access may be disabled. Let the user copy from a real selection.
-        manual.value = content
-        manual.hidden = false
-        manual.focus()
-        manual.select()
-      }
-    }
-    copy.onclick = () => copyInvite(copy, code)
-    share.onclick = () => copyInvite(share, link)
+    bindInvite(code)
   }
   if (!host) return
   const change = (map: MapId, mode: Mode) => {

@@ -6,6 +6,7 @@ import {
   Crosshair,
   Users,
   LogIn,
+  RotateCcw,
   Pencil,
   Keyboard,
   Settings,
@@ -23,9 +24,12 @@ import {
 import { maps } from './maps/index.ts'
 import { Match } from './game.ts'
 import { modes, teamName, type State } from './rules.ts'
-import { volume } from './audio.ts'
+import { volume, warmSounds } from './audio.ts'
+import { warmTextures } from './models/kit.ts'
+import { hideLobby, lastLobby } from './tickets.ts'
+import { reservationSeconds, type Offer } from './seats.ts'
 import { get, escapeText, scores } from './hud.ts'
-import { selected, setup, preview } from './setup.ts'
+import { selected, setup, preview, inviteMarkup, bindInvite } from './setup.ts'
 import { callsign, inviteFromHash, type Lobby } from './protocol.ts'
 import type { Room } from './room.ts'
 import { config, Play, prepare } from './play.ts'
@@ -35,6 +39,7 @@ const icons = {
   target: Crosshair,
   users: Users,
   join: LogIn,
+  rejoin: RotateCcw,
   edit: Pencil,
   keyboard: Keyboard,
   settings: Settings,
@@ -97,6 +102,22 @@ modal.oncancel = e => {
 function action(label: string, id = 'start', disabled = false) {
   return `<button id="${id}" class="row primary" ${disabled ? 'disabled' : ''}>${label}</button>`
 }
+function refreshRecent() {
+  const code = lastLobby()
+  get('recent').hidden = !code
+  if (!code) return
+  get('recent-code').textContent = code
+  get('rejoin').onclick = () => connect(code)
+  get('dismiss').onclick = () => {
+    hideLobby(code)
+    refreshRecent()
+  }
+}
+refreshRecent()
+window.addEventListener('storage', refreshRecent)
+window.addEventListener('pagehide', () => {
+  if (room) home()
+})
 function home() {
   connectionId++
   play?.dispose()
@@ -104,9 +125,42 @@ function home() {
   room?.close()
   room = undefined
   hide()
+  refreshRecent()
 }
-function error(message: string) {
+function error(message: string, wait?: number) {
+  const code = room?.code
   home()
+  if (code && typeof wait === 'number' && Number.isFinite(wait)) {
+    show(
+      wait > 0 ? 'Match full' : 'Connection lost',
+      '<div class="caption">Lobby ' +
+        escapeText(code) +
+        '</div><p>' +
+        escapeText(message) +
+        '</p>' +
+        '<p id="countdown"></p>' +
+        action('Try again') +
+        '<button class="text" id="cancel">Back to menu</button>',
+      hide,
+    )
+    get('start').onclick = () => connect(code)
+    get('cancel').onclick = hide
+    if (wait > 0) {
+      const line = get('countdown')
+      const until = performance.now() + Math.min(reservationSeconds, wait) * 1000
+      function update() {
+        if (!modal.open || !line.isConnected) return
+        const seconds = Math.ceil((until - performance.now()) / 1000)
+        line.textContent =
+          seconds > 0
+            ? 'Next reservation expires in ' + seconds + 's.'
+            : 'A spot may be available. Try again.'
+        if (seconds > 0) window.setTimeout(update, 1000)
+      }
+      update()
+    }
+    return
+  }
   show('Unable to play', '<p>' + escapeText(message) + '</p>' + action('Back to menu'), hide)
   get('start').onclick = hide
 }
@@ -204,6 +258,17 @@ function solo() {
   })
 }
 get('solo').onclick = solo
+function confirmClose(back: () => void) {
+  show(
+    'Close lobby?',
+    '<p>This will disconnect everyone. Only the host can keep this lobby open.</p>' +
+      action('Keep lobby open') +
+      '<button class="text" id="close-lobby">Close lobby for everyone</button>',
+    back,
+  )
+  get('start').onclick = back
+  get('close-lobby').onclick = home
+}
 function lobby(data: Lobby) {
   play?.dispose()
   play = undefined
@@ -215,10 +280,40 @@ function lobby(data: Lobby) {
     code,
     data,
     refresh: () => room!.sync(),
-    leave: home,
+    leave: host && data.members.length > 1 ? () => confirmClose(() => lobby(data)) : home,
     start: (members, rules) => begin(new Match(members, rules)),
     show,
   })
+}
+function offer({ map, mode, kind }: Offer, enter: () => void) {
+  warmTextures()
+  warmSounds()
+  const text = {
+    rejoin: 'Take back control with your current gear and score.',
+    replace: 'Take over a bot with its current gear and score.',
+    spawn: mode === 'ffa' ? 'Spawn into the current round.' : 'Join the smaller team at a team spawn.',
+  }
+  show(
+    kind === 'rejoin' ? 'Rejoin match' : 'Match in progress',
+    '<div class="caption">' +
+      maps[map].name +
+      ' · ' +
+      modes[mode].name +
+      '</div>' +
+      '<p>' +
+      text[kind] +
+      '</p>' +
+      action('Enter arena') +
+      '<button class="text" id="cancel">Cancel</button>',
+    home,
+  )
+  get('cancel').onclick = home
+  get('start').onclick = () => {
+    const button = get('start') as HTMLButtonElement
+    button.disabled = true
+    button.textContent = 'Entering…'
+    enter()
+  }
 }
 async function connect(code?: string) {
   const id = ++connectionId
@@ -240,16 +335,10 @@ async function connect(code?: string) {
         input(id, c, life) {
           play?.receive(id, c, life)
         },
-        game(state) {
+        offer,
+        game(state, entered) {
           if (play) play.state = state
-          else begin(state)
-        },
-        leave(id) {
-          if (!play?.match) return
-          play.match.remove(id)
-          const { mode, players } = play.match.state
-          if (players.length < 2 || (mode !== 'ffa' && new Set(players.map(p => p.team)).size < 2))
-            room?.sync()
+          else begin(state, entered)
         },
       },
       selected,
@@ -301,21 +390,37 @@ function resume() {
   play?.resume()
 }
 function pause() {
+  const waiting = !!play?.state.waiting.length
+  const note = !room
+    ? ''
+    : room.host
+      ? waiting
+        ? 'The round starts once everyone enters.'
+        : 'The round continues while this menu is open.'
+      : 'If you leave, a bot holds your spot for ' +
+        reservationSeconds +
+        ' seconds. Rejoin from this browser.'
   show(
-    room ? (play?.state.waiting.length ? 'Waiting for players' : 'Match live') : 'Paused',
-    (room && !play?.state.waiting.length ? '<p>The match continues while this menu is open.</p>' : '') +
+    room ? (waiting ? 'Waiting for players' : 'Match live') : 'Paused',
+    (room ? inviteMarkup(room.code) + '<p>' + note + '</p>' : '') +
       action('Resume') +
-      (room?.host && play?.state.waiting.length
-        ? '<button class="text" id="return">Return to lobby</button>'
+      '<button class="text" id="bindings">Controls</button><button class="text" id="options">Settings</button>' +
+      (room?.host
+        ? '<button class="text" id="return">' +
+          (waiting ? 'Return to lobby' : 'End round and return to lobby') +
+          '</button>'
         : '') +
-      '<button class="text" id="bindings">Controls</button><button class="text" id="options">Settings</button><button class="text" id="exit">Leave match</button>',
+      '<button class="text" id="exit">' +
+      (room?.host ? 'Close lobby' : 'Leave match') +
+      '</button>',
     resume,
   )
+  if (room) bindInvite(room.code)
   get('start').onclick = resume
   if (get('return')) get('return').onclick = () => room?.sync()
   get('bindings').onclick = () => controls(pause)
   get('options').onclick = () => settings(pause)
-  get('exit').onclick = home
+  get('exit').onclick = room?.host ? () => confirmClose(pause) : home
 }
 function finish(state: State) {
   const winner = state.players.find(p => p.id === state.winner)
@@ -349,9 +454,9 @@ function finish(state: State) {
         solo()
       }
     }
-  get('exit').onclick = home
+  get('exit').onclick = room?.host ? () => confirmClose(() => finish(state)) : home
 }
-function begin(source: Match | State) {
+function begin(source: Match | State, entered = false) {
   const match = source instanceof Match ? source : undefined
   const state = source instanceof Match ? source.state : source
   try {
@@ -361,9 +466,8 @@ function begin(source: Match | State) {
     error('WebGL 2 is required. Enable hardware acceleration and reload.')
     return
   }
-  if (room) room.playing = true
   play = new Play(state, room, match, pause, finish)
-  if (match) {
+  if (match || (entered && document.hasFocus() && navigator.userActivation.isActive)) {
     resume()
   } else {
     show(
@@ -376,6 +480,7 @@ function begin(source: Match | State) {
         modes[state.mode].goal +
         '</p>' +
         action('Enter arena'),
+      home,
     )
     get('start').onclick = resume
   }

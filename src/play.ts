@@ -65,7 +65,7 @@ export class Play {
     this.state = state
     this.room = room
     this.match = match
-    if (match && room) match.waitForPlayers()
+    if (match && room) room.start(match)
     this.finish = finish
     this.id = room?.id ?? 'host'
     this.pos = body(this.me)
@@ -210,7 +210,7 @@ export class Play {
   }
   receive(id: string, c: Command, life: number) {
     const p = this.state.players.find(q => q.id === id)
-    if (!p?.hp || !this.match || p.spawnTime !== life) return
+    if (!p?.hp || p.bot || !this.match || p.spawnTime !== life) return
     this.lastPacket.set(id, performance.now())
     this.match.ready(id)
     this.match.input(id, c)
@@ -286,7 +286,7 @@ export class Play {
         this.elapsed -= 1 / 60
       }
       if (this.room && (now - this.broadcastTime >= 49 || this.state.winner)) {
-        this.room.broadcast({ type: 'game', state: this.state })
+        this.room.broadcast(this.state)
         this.broadcastTime = now
       }
     } else if (this.active && this.me.hp) {

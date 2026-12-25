@@ -2,7 +2,7 @@
 
 **[Play Sublevel in your browser](https://i-hemdan.github.io/mp_friend_arena/)**
 
-Use a desktop browser with a mouse and keyboard. Choose **Solo play** for bots. To play with friends, choose **Create lobby → Copy link**. Send that private link before starting the match. Each friend can choose a callsign and click **Join lobby**. The host starts once everyone has joined. Keep the host tab open while playing.
+Use a desktop browser with a mouse and keyboard. Choose **Solo play** for bots. To play with friends, choose **Create lobby → Copy link**. Share that link before or during the match. Each friend can choose a callsign and click **Join lobby**. Guests who leave can use **Rejoin** on the main menu. Keep the host tab open while playing.
 
 A keyboard-and-mouse arena shooter built with TypeScript, Three.js, Vite and PeerJS. The five maps are playable greyboxes with distinct routes and elevations. The articulated characters and five conventional weapons share original Image Gen reference art and material sheets.
 
@@ -22,8 +22,18 @@ Skip the first two commands if the pinned version is already active and dependen
 
 - **Solo play** runs in the current tab against one to five bots. It does not start PeerJS. Try The Vault for short fights or Spillway for a bridge and underpass.
 - **Create lobby** generates a six-character invite code. Click **Copy link** for a ready-to-join URL, or click the code itself to copy just the six characters. The host selects the map, mode, team assignments and bot count. Up to six participants can play. Joining humans take priority over bots. Set bots to zero for a human-only room. When teams are uneven the host can add enough bots to balance them in one click.
-- **Join lobby** accepts a code before the host starts. A shared link fills it in for you. The game waits for your confirmation before connecting. Click **Enter arena** when ready. The simulation waits until every human has entered. If someone never accepts, the host can press Esc and return to the lobby.
+- **Join lobby** accepts a code, or a shared link fills it in for you. Click **Enter arena** when ready. Each round waits for the starting players to enter. A late join never pauses the match.
+- **Esc → Copy link** lets anyone in a multiplayer match invite a friend. The host can also end the round and return everyone to the lobby.
 - Click **Routes** on the floorplan to expand the tactical view. It includes cover, spawns, bases, direct routes, flanks, sightlines, vantages and weapon locations.
+
+## Rejoining and joining late
+
+- **Lost your connection or closed a tab?** Open the game in the same browser profile and click **Rejoin**. You can also reopen the original link or enter the same code. Before kickoff, a guest can rejoin as long as the lobby has room.
+- **During a round**, a bot takes over when the host detects a guest has left. The guest gets 60 seconds of exclusive access to that character. After that, they can still reclaim it until someone else takes it. A new round releases old reservations.
+- **Joining mid-match?** Click **Enter arena** to take over a fill bot or an available stand-in. When no bot is available and fewer than six characters are playing, the host adds a new player on the smaller team or at a free-for-all spawn. A full match with reserved spots shows a countdown. Click **Try again** to check for a free spot without entering the code again.
+- **A takeover continues the bot's life.** The team, position, health, weapons, score, flag and respawn timer all carry over. The bot keeps playing until you enter, so they can change while you're away.
+
+The game saves a private rejoin key for each of your six most recent guest lobbies in this browser for up to 24 hours. Invite links contain only the public room code. Hiding the shortcut leaves the key available through the link. A different browser or cleared site data counts as a new player. The host tab runs the match, so closing or refreshing it ends the room.
 
 ## Modes and rules
 
@@ -33,7 +43,7 @@ Skip the first two commands if the pinned version is already active and dependen
 | Team deathmatch | First team to 25 kills |
 | Capture the flag | First team to 3 captures |
 
-Touch the opposing flag and bring it to your base while your own flag is home. A carrier moves 9% slower and can still shoot. Death or disconnect drops the flag. Defenders return a dropped flag by touching it. Attackers can pick it up again. Untouched flags return after 15 seconds.
+Touch the opposing flag and bring it to your base while your own flag is home. A carrier moves 9% slower and can still shoot. Death drops the flag. A bot covering for a disconnected carrier keeps the flag. Defenders return a dropped flag by touching it. Attackers can pick it up again. Untouched flags return after 15 seconds.
 
 Friendly fire is off. Health regenerates at 20 HP/s after 4.5 seconds without damage. Team respawns stay on their side. Firing, taking a weapon or stealing a flag ends spawn protection. The [floorplan notes](docs/maps/README.md) and [playtest results](docs/maps/playtests.md) explain how the game handles a camped base.
 
@@ -116,8 +126,8 @@ Keep the host tab active. Leaving as host ends the room. The public PeerJS signa
 | `npm run plans` | Regenerate the five SVG floorplans from the live geometry |
 | `npm run playtest -- 8 900 6` | Run eight simulations per map and mode with a 900 s cutoff and six bots |
 | `npm run test:browser` | Test the production build and stage combat with the live modules in muted headless Chrome |
-| `npm run test:browser -- --peers` | Also verify both copy paths, a shared invite link, gameplay and disconnect on two local clients |
-| `node tools/browser.ts --published --peers` | Run the solo and two-client checks against the public Pages site |
+| `npm run test:browser -- --peers` | Also test invite copying, rejoining, live spawn, refresh, bot takeover and rematches with three isolated clients |
+| `node tools/browser.ts --published --peers` | Run the solo and three-client checks against the public Pages site |
 
 The browser suite uses an installed Chrome or, with `$env:ARENA_BROWSER='msedge'`, Edge. Its temporary profiles use software rendering, muted audio and an in-page pointer-lock substitute. Test input stays inside the headless pages. Only the optional peer check uses public signalling. The published check also needs access to the game site.
 
@@ -127,4 +137,4 @@ The browser suite uses an installed Chrome or, with `$env:ARENA_BROWSER='msedge'
 - [Rules and tuning](src/rules.ts), [match simulation](src/game.ts), [spawn selection](src/spawns.ts), [objectives](src/objectives.ts) and [weapons](src/arsenal.ts) run on the host or in the solo tab.
 - [Bots](src/bots.ts) use [navigation](src/navigation.ts) and [acoustics](src/acoustics.ts). [Audio](src/audio.ts) handles playback and spatial mixing.
 - [View](src/view.ts), [model kit](src/models/kit.ts), [first-person animation](src/models/firstPerson.ts), [camera motion](src/motion.ts), [effects](src/effects.ts), [debris and falls](src/loose.ts) and [HUD](src/hud.ts) render the match.
-- [Setup](src/setup.ts), [room](src/room.ts), [input and timing](src/play.ts), [guest movement](src/prediction.ts) and [menus](src/main.ts) handle the session.
+- [Setup](src/setup.ts), [room](src/room.ts), [player slots](src/seats.ts), [rejoin keys](src/tickets.ts), [input and timing](src/play.ts), [guest movement](src/prediction.ts) and [menus](src/main.ts) handle the session.

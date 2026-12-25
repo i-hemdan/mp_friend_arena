@@ -50,7 +50,7 @@ test('both flags out blocks captures until a defender returns the dropped flag',
   assert.ok(home(flags.blue) && home(flags.red))
 })
 
-test('a kill drops the flag, attackers can recover it, disconnect drops and timers return it', () => {
+test('a kill or removal drops the flag, attackers can recover it and timers return it', () => {
   const m = game('ctf')
   const [a, b] = m.state.players
   Object.assign(a, m.plan.flags.red)
