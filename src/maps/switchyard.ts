@@ -4,112 +4,113 @@ const b = blueprint({
   id: 'switchyard',
   name: 'Switchyard',
   number: '03',
-  halfX: 25,
-  halfZ: 20,
+  halfX: 37.5,
+  halfZ: 30,
   height: 6.6,
   light: 'sunset',
   base: 'gravel',
   accent: '#efba4d',
   description: 'Freight lanes • Raised siding',
-  flanks: [point(0, -12, 2.4), point(0, 14)],
+  flanks: [point(0, -18, 2.4), point(0, 21)],
   zones: { north: 'Dock', south: 'Timber', mid: 'Freight', upper: 'Siding' },
   tactic:
     'Both teams can rush the northern loading dock. The southern timber path breaks the long angles. Cut between cars at midfield to switch routes.',
 })
-b.overlook('N', 1.28, 24.4)
-b.floor(0, -12, 50, 8, 'concrete')
-b.floor(0, 0, 50, 6, 'metal')
-b.floor(0, 12, 39, 8, 'wood')
-b.deck(0, -12, 16, 5.6, 2.4, 'wood')
-b.cover(0, -14.3, 3.6, 0.9, 1.1, 2.4, 'lumber')
+b.overlook('N', 1.28, 36.6)
+b.floor(0, -18, 75, 12, 'concrete')
+b.floor(0, 0, 75, 9, 'metal')
+b.floor(0, 18, 58.5, 12, 'wood')
+b.deck(0, -18, 24, 8.4, 2.4, 'wood')
+b.cover(0, -21.45, 5.4, 1.008, 1.1, 2.4, 'lumber')
 for (const s of [-1, 1]) {
   const side = s < 0 ? 'blue' : 'red'
-  b.base(side, 19 * s, 0)
-  b.ramp(11 * s, -12, 6, 5.6, s < 0 ? 'E' : 'W', 2.4, 'wood')
-  b.cover(5.5 * s, -9.6, 2.5, 0.78, 1.15, 2.4, 'crate')
-  b.perch(5.5 * s, -10.5, 2.4)
-  b.wall(16 * s, 0, 1.5, 6, 4.2)
-  b.wall(22 * s, 0, 1.2, 5, 4.2)
-  b.cover(20.45 * s, -4.61, 2.25, 1.69, 1.13, 0, 'covered')
-  b.wall(19 * s, -10.93, 1.6, 5.84, 3, 'covered')
-  b.wall(22 * s, -15, 6, 2, 4, 'shed')
-  b.wall(18 * s, -16.55, 1.15, 2.45, 4.3)
-  b.wall(14 * s, -18.5, 2.7, 3, 3, 'crate')
-  b.wall(13 * s, -6.5, 7, 2.3, 3.6, s > 0 ? 'tank' : 'boxcar')
+  b.base(side, 28.5 * s, 0)
+  b.ramp(16.5 * s, -18, 9, 8.4, s < 0 ? 'E' : 'W', 2.4, 'wood')
+  b.cover(8.25 * s, -14.4, 3.75, 0.874, 1.15, 2.4, 'crate')
+  b.perch(8.25 * s, -15.75, 2.4)
+  b.wall(24 * s, 0, 2.25, 9, 4.2)
+  b.wall(33 * s, 0, 1.8, 7.5, 4.2)
+  b.cover(30.675 * s, -6.915, 3.375, 1.893, 1.13, 0, 'covered')
+  b.wall(28.5 * s, -16.395, 1.792, 8.76, 3, 'covered')
+  b.wall(33 * s, -22.5, 9, 3, 4, 'shed')
+  b.wall(27 * s, -24.825, 1.725, 3.675, 4.3)
+  b.wall(21 * s, -27.75, 3.024, 4.5, 3, 'crate')
+  b.wall(19.5 * s, -9.75, 10.5, 2.76, 3.6, s > 0 ? 'tank' : 'boxcar')
   // Both northern cars stand on the same pair of rails.
-  b.wall(5 * s, -6.5, 4, 2.1, 3.6, s > 0 ? 'boxcar' : 'flatcar')
-  b.cover(8.9 * s, -2.13, 1.45, 1.45, 1.2, 0, 'coil')
-  b.wall(4.7 * s, 0, 4.4, 1.7, 3.1, 'boxcar')
-  b.cover(10 * s, 0, 2.7, 1.8, 1.14, 0, 'crate')
-  b.wall(15 * s, 6.5, 8, 2.6, 3.2, s < 0 ? 'tank' : 'pipes')
-  b.cover(17 * s, 10, 1.8, 1.8, 1.17, 0, 'coil')
-  b.wall(21.5 * s, 11.5, 1.7, 6.5, 3.6, 'lumber')
-  b.wall(13 * s, 16.4, 2, 7.2, 4.5, 'shed')
-  b.wall(7 * s, 8.3, 2, 6.5, 3.6, s < 0 ? 'covered' : 'lumber')
-  b.cover(4.6 * s, 15.6, 4.5, 2.2, 2.2, 0, 'lumber')
-  b.cover(3 * s, 6.4, 2.2, 1.4, 1.14, 0, s > 0 ? 'crate' : 'covered')
-  b.cover(9 * s, -17.5, 3, 2, 1.14, 0, s < 0 ? 'covered' : 'lumber')
-  b.spawn(side, 23.5 * s, 0, 22.9 * s, 5)
+  b.wall(7.5 * s, -9.75, 6, 2.52, 3.6, s > 0 ? 'boxcar' : 'flatcar')
+  b.cover(13.35 * s, -3.195, 1.45, 1.45, 1.2, 0, 'coil')
+  b.wall(7.05 * s, 0, 6.6, 2.04, 3.1, 'boxcar')
+  b.cover(15 * s, 0, 4.05, 2.016, 1.14, 0, 'crate')
+  b.wall(22.5 * s, 9.75, 12, 3.12, 3.2, s < 0 ? 'tank' : 'pipes')
+  b.cover(25.5 * s, 15, 1.8, 1.8, 1.17, 0, 'coil')
+  b.wall(32.25 * s, 17.25, 1.904, 9.75, 3.6, 'lumber')
+  b.wall(19.5 * s, 24.6, 3, 10.8, 4.5, 'shed')
+  b.wall(10.5 * s, 12.45, 2.24, 9.75, 3.6, s < 0 ? 'covered' : 'lumber')
+  b.cover(6.9 * s, 23.4, 6.75, 2.464, 2.2, 0, 'lumber')
+  b.cover(4.5 * s, 9.6, 3.3, 1.568, 1.14, 0, s > 0 ? 'crate' : 'covered')
+  b.cover(13.5 * s, -26.25, 4.5, 2.24, 1.14, 0, s < 0 ? 'covered' : 'lumber')
+  b.spawn(side, 35.25 * s, 0, 34.35 * s, 7.5)
   // Start behind the tall tarped load, out of the raised siding's
   // sightline. Face the gap between the load and the low pallet.
-  b.spawn(side, 23 * s, -8.32, 17 * s, -5.65)
-  b.spawn(side, 23 * s, -12, 22 * s, -7)
-  b.spawn(side, 23 * s, -18.75, 17 * s, -18.6)
-  b.spawn(side, 16.4 * s, -18.75, 16.6 * s, -11)
-  b.spawn(side, 23.4 * s, 6.5, 20 * s, 4)
-  b.spawn(side, 23.4 * s, 13, 23 * s, 17)
-  b.spawn(side, 21 * s, 18, 15 * s, 16)
-  b.spawn(side, 15.3 * s, 16.5, 16 * s, 12)
-  b.spawn('free', 7 * s, -18.7, 2 * s, -18)
-  b.spawn('free', 7 * s, 18, 0, 18)
+  b.spawn(side, 34.5 * s, -12.48, 25.5 * s, -8.475)
+  b.spawn(side, 34.5 * s, -18, 33 * s, -10.5)
+  b.spawn(side, 34.5 * s, -28.125, 25.5 * s, -27.9)
+  b.spawn(side, 24.6 * s, -28.125, 24.9 * s, -16.5)
+  // Keep the opening between the tank and the timber stack out of the spawn view.
+  b.spawn(side, 35.1 * s, 8.1, 30 * s, 4.35)
+  b.spawn(side, 35.1 * s, 19.5, 34.5 * s, 25.5)
+  b.spawn(side, 31.5 * s, 27, 22.5 * s, 24)
+  b.spawn(side, 22.95 * s, 24.75, 24 * s, 18)
+  b.spawn('free', 10.5 * s, -28.05, 3 * s, -27)
+  b.spawn('free', 10.5 * s, 27, 0, 27)
 }
-b.wall(0, 11, 4, 2.1, 3.15, 'forklift')
-b.pickup('scout', 0, -11.8, 2.4)
+b.wall(0, 16.5, 4, 2.1, 3.15, 'forklift')
+b.pickup('scout', 0, -17.7, 2.4)
 b.pickup('launcher', 0, 0)
-b.pickup('shotgun', 0, 14)
+b.pickup('shotgun', 0, 21)
 b.route(
   'lane',
-  [-19, 0],
-  [-18, -4.1],
-  [-14, -4.1],
-  [-9.6, -3.85],
-  [-9.4, -4.1],
-  [-6.64, -3.25],
-  [-6.5, -2.35],
-  [-2.2, -2.3],
+  [-28.5, 0],
+  [-27, -6.15],
+  [-21, -6.15],
+  [-14.4, -5.775],
+  [-14.1, -6.15],
+  [-9.96, -4.875],
+  [-9.75, -3.525],
+  [-3.3, -3.45],
   [0, 0],
-  [2.2, 2.3],
-  [5, 2],
-  [10, 3],
-  [14, 4.1],
-  [18, 4.1],
-  [19, 0],
+  [3.3, 3.45],
+  [7.5, 3],
+  [15, 4.5],
+  [21, 6.15],
+  [27, 6.15],
+  [28.5, 0],
 )
 b.route(
   'flank',
-  [-19.5, -3],
-  [-17.4, -3.75],
-  [-17.5, -5.3],
-  [-17, -12],
-  [17, -12],
-  [17.5, -5.3],
-  [17.4, -3.75],
-  [19.5, -3],
+  [-29.25, -4.5],
+  [-26.1, -5.625],
+  [-26.25, -7.95],
+  [-25.5, -18],
+  [25.5, -18],
+  [26.25, -7.95],
+  [26.1, -5.625],
+  [29.25, -4.5],
 )
 b.route(
   'flank',
-  [-19.9, 4],
-  [-20, 11.8],
-  [-14, 11.8],
-  [-9.5, 12.6],
-  [-3.8, 12.9],
-  [0, 14],
-  [3.8, 12.9],
-  [9.5, 12.6],
-  [14, 11.8],
-  [20, 11.8],
-  [19.9, 4],
+  [-29.85, 6],
+  [-30, 17.7],
+  [-21, 17.7],
+  [-14.25, 18.9],
+  [-5.7, 19.35],
+  [0, 21],
+  [5.7, 19.35],
+  [14.25, 18.9],
+  [21, 17.7],
+  [30, 17.7],
+  [29.85, 6],
 )
-b.route('sight', [-17, -16.3], [17, -16.3])
-b.route('sight', [-9, 3.6], [9, 3.6])
+b.route('sight', [-25.5, -24.45], [25.5, -24.45])
+b.route('sight', [-13.5, 5.4], [13.5, 5.4])
 export default b.plan

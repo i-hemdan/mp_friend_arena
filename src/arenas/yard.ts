@@ -8,6 +8,7 @@ import { sequence } from './weathering.ts'
 import { debris } from './outdoors.ts'
 import { tug } from './harbour.ts'
 
+const railOffset = 9.75
 const yellow = 0xffad28,
   red = 0x983823,
   girders = 0x544142,
@@ -39,7 +40,7 @@ function gable(s: Stage, x: number, y: number, z: number, w: number, d: number, 
 }
 
 function warehouseWall(s: Stage, l: number, h: number, railEnd: boolean) {
-  const bays = Math.round(l / 8)
+  const bays = Math.ceil(l / 7.8)
   const w = l / bays
   s.box(0, h / 2, -0.5, l, h, 1, 0xc7998a, 'brick')
   s.box(0, h - 1.296, -0.498, l, 2.578, 1.025, 0x815447, 'zinc')
@@ -51,15 +52,19 @@ function warehouseWall(s: Stage, l: number, h: number, railEnd: boolean) {
     gable(s, u, h, -0.423, w, 1.128, i % 3 === 0 ? 1.57 : 1.141, 0x965e50)
     s.tile(u, h - 1.241, 0.037, w - 0.765, 1.42, i % 4 === 2 ? 0x945139 : 0xffaa60, 'amber', 3, 0.75)
     s.box(u, h - 2.02, 0.046, w - 0.493, 0.139, 0.231, girders)
-    s.box(u - w / 2, h * 0.5, 0.069, 0.183, h, 0.187, girders)
-    s.box(u - w / 2, 0.785, 0.177, 0.196, 1.569, 0.065, 0xa2682e)
-    if (!railEnd) {
+    if (railEnd) {
+      // The rail doors line up with the sidings, independently of the roof trusses.
+      s.box(u - w / 2, h - 1.243, 0.069, 0.183, 2.51, 0.187, girders)
+    } else {
+      s.box(u - w / 2, h * 0.5, 0.069, 0.183, h, 0.187, girders)
+      s.box(u - w / 2, 0.785, 0.177, 0.196, 1.569, 0.065, 0xa2682e)
       if (i % 3 !== 2) shutter(s, u, 0, 0.036, w - 0.874, h - 2.966, i % 2 === 0 ? 0x8a6454 : 0x646975)
       else {
-        s.box(u, 1.437, 0.06, 1.631, 2.874, 0.061, girders)
-        s.box(u, 1.377, 0.101, 1.454, 2.728, 0.066, 0x4e625e)
-        s.panel(u, 1.986, 0.145, 0.946, 0.766, 0xb38462, 'amber')
-        s.box(u + 0.5, 1.093, 0.159, 0.22, 0.113, 0.054, rim)
+        s.box(u, 1.2, 0.06, 1.238, 2.4, 0.061, girders)
+        s.box(u, 1.156, 0.101, 1.073, 2.288, 0.066, 0x4e625e)
+        s.panel(u, 1.712, 0.145, 0.699, 0.598, 0xb38462, 'amber')
+        s.box(u + 0.368, 1.044, 0.159, 0.188, 0.083, 0.054, rim)
+        s.box(u, 0.181, 0.152, 1.046, 0.311, 0.029, steel, 'plate')
         switchBox(s, u - 1.526, 1.636, 0.073, 0.539, 0.705)
       }
       downlight(s, u, h - 2.735, 0.343)
@@ -75,11 +80,12 @@ function warehouseWall(s: Stage, l: number, h: number, railEnd: boolean) {
     }
   }
   if (railEnd) {
-    for (const i of [-2, -1, 0, 1, 2]) {
-      const x = i * 6.5
-      shutter(s, x, 0, 0.052, i % 2 ? 5.175 : 4.179, 3.731, i % 2 ? 0x6f6369 : 0x904632)
+    const doors = [-25.75, -19.5, -railOffset, 0, railOffset, 19.5, 25.75]
+    for (const [index, x] of doors.entries()) {
+      const onRail = Math.abs(x) === railOffset
+      shutter(s, x, 0, 0.052, onRail ? 5.175 : 4.179, 3.731, onRail ? 0x6f6369 : 0x904632)
       downlight(s, x, 3.925, 0.412)
-      if (i === 1 || i === -1) {
+      if (onRail) {
         const u = x + 2.853
         s.box(u, 2.614, 0.081, 0.328, 0.823, 0.175, 0x1c1a19)
         for (const a of sides) {
@@ -96,11 +102,13 @@ function warehouseWall(s: Stage, l: number, h: number, railEnd: boolean) {
         s.rod([u, 0, 0.087], [u, 2.222, 0.087], 0.033, 0x393332)
       }
       s.rod([x - 2.778, 0, 0.117], [x - 2.778, 4.163, 0.117], 0.104, 0x645047)
+      const next = index < doors.length - 1 ? doors[index + 1] - 2.778 : x + 2.778
+      if (index === doors.length - 1) s.rod([next, 0, 0.117], [next, 4.163, 0.117], 0.104, 0x645047)
       s.pipe(
         [
-          [x - 2.776, 3.652, 0.203],
-          [x, 3.377, 0.243],
-          [x + 3.704, 3.666, 0.203],
+          [x - 2.778, 3.652, 0.203],
+          [(x - 2.778 + next) / 2, 3.377, 0.243],
+          [next, 3.666, 0.203],
         ],
         0.017,
         0x312927,
@@ -123,19 +131,20 @@ function quay(s: Stage, w: number, center: number, wallHeight: number) {
     const side = (w - center) / 2
     s.at([k * (w / 2 - side / 2), 0, 0], 0, () => warehouseWall(s, side, 5.832, false))
     // A service road for the crane trucks and cable reels on the far quay.
-    s.box(k * 8.98, -0.097, -6.5, 18, 0.169, 12.42, 0x81554e, 'concrete')
-    for (let j = 0; j < 6; j++) {
+    s.box(k * 13.5, -0.097, -6.5, 27, 0.169, 12.42, 0x81554e, 'concrete')
+    for (let j = 0; j < 9; j++) {
       const u = k * (1.7 + j * 2.845)
       s.cut(u, 0.476, -9.331, 2.729, 0.953, 2.622, 0.058, j % 2 === 0 ? 0x98523e : 0x536472, 'siding')
       if (j % 3 === 2) s.cut(u, 1.427, -9.331, 2.729, 0.933, 2.622, 0.059, 0x86634b, 'siding')
     }
-    s.box(k * 11.79, 2.16, 0, 0.513, 4.32, 0.309, girders)
-    downlight(s, k * 11.79, 4.197, 0.368)
+    const post = k * (center / 2 - 0.41)
+    s.box(post, 2.16, 0, 0.513, 4.32, 0.309, girders)
+    downlight(s, post, 4.197, 0.368)
     s.pipe(
       [
-        [k * 11.79, 4.1, 0.125],
-        [k * 15.023, 3.583, 0.164],
-        [k * 19.005, 4.161, 0.241],
+        [post, 4.1, 0.125],
+        [post + (k * (side / 3 + 0.41)) / 2, 3.583, 0.164],
+        [k * (center / 2 + side / 3), 4.161, 0.129],
       ],
       0.032,
       0x403335,
@@ -152,8 +161,14 @@ function office(s: Stage, l: number, d: number, h: number, accent: number, check
   for (const k of sides) {
     s.at([0, 0, k * d * 0.5], k === 1 ? 0 : Math.PI, () => {
       if (!checkIn && l >= 4.55 && k === 1) {
-        shutter(s, 0, 0, 0.038, l - 0.737, h - 0.739, 0x896755)
-        downlight(s, 0, h - 0.418, 0.397)
+        const bays = Math.ceil(l / 6),
+          width = l / bays
+        for (let i = 0; i < bays; i++) {
+          const x = width * (i + 0.5 - bays / 2)
+          shutter(s, x, 0, 0.038, width - 0.737, h - 0.739, 0x896755)
+          downlight(s, x, h - 0.418, 0.397)
+          if (i) s.box(x - width / 2, (h - 0.42) / 2, 0.062, 0.151, h - 0.42, 0.136, girders)
+        }
         s.pipe(
           [
             [-l * 0.441, h - 0.214, 0.099],
@@ -173,23 +188,26 @@ function office(s: Stage, l: number, d: number, h: number, accent: number, check
       } else if (l >= 4.55) {
         const half = l * 0.5,
           entry = -half * 0.604
-        s.box(entry, 1.512, 0.051, 1.533, 3.021, 0.071, girders)
-        s.box(entry, 1.47, 0.099, 1.353, 2.882, 0.053, accent)
-        s.panel(entry, 2.111, 0.135, 0.936, 0.656, 0xed9a5c, 'amber')
-        s.box(entry + 0.499, 1.27, 0.159, 0.172, 0.082, 0.103, rim)
-        s.box(entry, 0.231, 0.132, 1.325, 0.376, 0.024, 0xb89672, 'plate')
-        s.box(entry, 1.755, 0.141, 1.04, 0.066, 0.115, girders)
-        s.box(entry + 0.499, 1.201, 0.137, 0.124, 0.279, 0.039, 0x393537)
-        for (const a of sides) s.box(entry + a * 0.496, 2.111, 0.14, 0.046, 0.759, 0.074, girders)
-        s.box(entry, 2.456, 0.148, 1.031, 0.073, 0.081, girders)
-        s.box(half * 0.412, 2.112, 0.047, l * 0.397, 1.414, 0.073, dark)
-        s.tile(half * 0.412, 2.112, 0.087, l * 0.379, 1.281, 0xffb963, 'amber')
-        s.box(half * 0.412, 1.408, 0.098, l * 0.42, 0.116, 0.258, girders)
-        for (let i = -2; i <= 2; i++)
-          s.box(half * 0.412 + i * 0.094 * l, 2.112, 0.114, 0.053, 1.324, 0.054, girders)
-        for (const a of sides) s.box(half * 0.412, 2.112 + a * 0.221, 0.126, l * 0.382, 0.052, 0.052, girders)
-        s.box(half * 0.412, 2.832, 0.132, l * 0.417, 0.096, 0.283, 0x694a38)
-        s.panel(half * 0.606, 0.927, 0.023, l * 0.161, 0.981, 0x47261e, 'leak')
+        s.box(entry, 1.21, 0.051, 1.24, 2.42, 0.071, girders)
+        s.box(entry, 1.166, 0.099, 1.066, 2.296, 0.053, accent)
+        s.panel(entry, 1.745, 0.135, 0.705, 0.586, 0xed9a5c, 'amber')
+        s.box(entry + 0.366, 1.049, 0.159, 0.172, 0.082, 0.103, rim)
+        s.box(entry, 0.231, 0.132, 1.034, 0.376, 0.024, 0xb89672, 'plate')
+        s.box(entry, 1.421, 0.141, 0.806, 0.066, 0.115, girders)
+        s.box(entry + 0.393, 1.012, 0.137, 0.124, 0.279, 0.039, 0x393537)
+        for (const a of sides) s.box(entry + a * 0.372, 1.745, 0.14, 0.046, 0.651, 0.074, girders)
+        s.box(entry, 2.071, 0.148, 0.806, 0.073, 0.081, girders)
+        const counter = half * 0.412,
+          width = l * 0.379,
+          panes = Math.ceil(width / 0.775)
+        s.box(counter, 1.767, 0.047, width + 0.162, 1.414, 0.073, dark)
+        s.tile(counter, 1.767, 0.087, width, 1.281, 0xffb963, 'amber')
+        s.box(counter, 1.063, 0.098, width + 0.302, 0.116, 0.258, girders)
+        for (let i = 0; i <= panes; i++)
+          s.box(counter + width * (i / panes - 0.5), 1.767, 0.114, 0.053, 1.324, 0.054, girders)
+        s.box(counter, 2.044, 0.126, width, 0.052, 0.052, girders)
+        s.box(counter, 2.487, 0.132, width + 0.313, 0.096, 0.283, 0x694a38)
+        s.panel(half * 0.606, 0.637, 0.023, l * 0.161, 0.827, 0x47261e, 'leak')
         if (k < 0) punchClock(s, -0.472)
         else if (checkIn) handset(s, -0.442)
         else fireBottle(s, -0.479)
@@ -261,7 +279,7 @@ function tracks(s: Stage, center: number, z: number, length: number) {
 function gantry(s: Stage) {
   const z = -s.plan.halfZ - 4.5
   for (const k of sides) {
-    const x = k * 12.334
+    const x = k * 18.45
     for (const a of sides) {
       const u = x + a * 2.971
       s.beam([u, 0.386, z], [x, 12, z], 0.784, yellow, 1.211)
@@ -281,12 +299,12 @@ function gantry(s: Stage) {
     downlight(s, x, 11.634, z + 1.68)
   }
   for (const k of sides) {
-    s.box(0, 13.65, z + k * 0.77, 32, 1.42, 0.59, yellow)
-    for (let x = -16; x <= 16; x += 2) {
+    s.box(0, 13.65, z + k * 0.77, 44, 1.42, 0.59, yellow)
+    for (let x = -22; x <= 22; x += 2) {
       s.box(x, 14.2, z + k * 1.08, 0.14, 2.52, 0.18, 0xb46613)
       s.box(x, 13.62, z + k * 1.19, 0.21, 0.21, 0.12, 0x684937)
     }
-    for (const y of [13, 14.26, 14.94, 15.4]) s.box(0, y, z + k * 1.13, 32, 0.093, 0.132, yellow)
+    for (const y of [13, 14.26, 14.94, 15.4]) s.box(0, y, z + k * 1.13, 44, 0.093, 0.132, yellow)
   }
   // A trolley, glass operator cab and four falls of hoist rope.
   const x = 3.682
@@ -348,7 +366,7 @@ export function dock(s: Stage, b: Block) {
         if (i === gaps) break
         const v = u + step / 2
         s.box(v, h + 0.006, -0.194, step - 0.024, 0.026, 0.187, i % 3 ? 0xa7733b : 0xd1a564, 'concrete')
-        if (i === 2 || i === 3) {
+        if (Math.abs(v) < step * 1.5) {
           s.box(v, 0.996, 0.028, step - 0.349, 1.567, 0.043, 0x342d2d)
           s.tile(v, 1.022, 0.052, step - 0.478, 1.385, 0xa17b61, 'shutter')
           s.box(v, 1.769, 0.092, step - 0.354, 0.138, 0.114, 0xc99651, 'hazard')
@@ -376,15 +394,17 @@ export function dock(s: Stage, b: Block) {
         }
       }
     })
-    for (let i = 0; i < 4; i++) {
-      const u = (i + 0.5) * 2.003 * k
-      for (let j = 0; j < 9; j++) {
-        const v = z + (j - 4) * 0.612
+    const beams = Math.round(w / 4),
+      planks = Math.floor(d / 0.61)
+    for (let i = 0; i < beams; i++) {
+      const u = x + (((i + 0.5) * w) / (2 * beams)) * k
+      for (let j = 0; j < planks; j++) {
+        const v = z + (j - (planks - 1) / 2) * 0.612
         s.rod([u, h, v], [u, h + 0.012, v], 0.034, 0x725443, 'paint', 6)
       }
     }
-    s.box(k * 7.971, h + 0.008, z, 0.193, 0.016, d + 0.016, 0x503935)
-    s.box(k * 3.856, h + 0.005, z, 0.043, 0.01, d - 0.523, 0x53331c)
+    s.box(x + k * (w / 2 - 0.029), h + 0.008, z, 0.193, 0.016, d + 0.016, 0x503935)
+    s.box(x + k * (w / 4 - 0.144), h + 0.005, z, 0.043, 0.01, d - 0.523, 0x53331c)
   }
 }
 
@@ -394,12 +414,14 @@ function timberApron(s: Stage) {
   const floor = s.plan.floors.find(f => f.surface === 'wood')!
   const { w, d, z } = floor
   const rand = sequence(411)
+  const plates = Math.round(w / 3.25),
+    boards = Math.round(d / 0.308)
   for (const a of sides) {
     const edge = z + (a * d) / 2
     s.box((a * w) / 2, 0.009, z, 0.146, 0.02, d + 0.12, 0x685046, 'plate')
-    for (let j = 0; j < 12; j++) {
-      const x = w * ((j + 0.5) / 12 - 0.5)
-      s.box(x, 0.007, edge, w / 12 - 0.024, 0.016, 0.118, 0x735647, 'plate')
+    for (let j = 0; j < plates; j++) {
+      const x = w * ((j + 0.5) / plates - 0.5)
+      s.box(x, 0.007, edge, w / plates - 0.024, 0.016, 0.118, 0x735647, 'plate')
       for (const k of sides) {
         s.rod([x + k * 1.504, 0.008, edge], [x + k * 1.504, 0.024, edge], 0.034, 0xb59476, 'paint', 6)
         s.flat(
@@ -413,8 +435,8 @@ function timberApron(s: Stage) {
           rand() * 0.353,
         )
       }
-      if (a === 1 && j < 11) {
-        const u = x + w / 24
+      if (a === 1 && j < plates - 1) {
+        const u = x + w / (plates * 2)
         s.box(u, 0.004, z, 0.027, 0.009, d - 0.145, 0x53372b)
         for (const k of sides) {
           s.box(u, 0.006, z + k * (d / 2 - 0.223), 0.273, 0.013, 0.139, 0x684c39, 'plate')
@@ -425,63 +447,63 @@ function timberApron(s: Stage) {
         }
       }
     }
-    for (let j = 0; j < 26; j++) {
-      const v = z + d * ((j + 0.5) / 26 - 0.5)
+    for (let j = 0; j < boards; j++) {
+      const v = z + d * ((j + 0.5) / boards - 0.5)
       s.box(
         a * (w / 2 + 0.085),
         0.005,
         v,
         0.082 + rand() * 0.177,
         0.012,
-        d / 26 - 0.013,
+        d / boards - 0.013,
         rand() < 0.5 ? 0x815130 : 0xba8151,
         'wood',
       )
     }
     for (const t of sides)
-      s.flat(8.734 * a + t * 0.49, 0.014, 11.862, 0.326, 7.946, 0x472818, 'tread', 0.126 * a)
+      s.flat(13.12 * a + t * 0.49, 0.014, 17.79, 0.326, 11.92, 0x472818, 'tread', 0.126 * a)
   }
 }
 
 export function yard(s: Stage) {
   const { halfX: X } = s.plan
   timberApron(s)
-  tracks(s, 0, -6.5, X * 2)
-  tracks(s, 0, 0, 30.5)
+  tracks(s, 0, -railOffset, X * 2)
+  tracks(s, 0, 0, 45.75)
   for (const k of sides) {
-    tracks(s, 16.5 * k, 6.5, 17)
-    wheelStops(s, 14.811 * k, 0, -k * half)
-    wheelStops(s, 8.424 * k, 6.5, k * half)
+    tracks(s, 24.75 * k, railOffset, 25.5)
+    wheelStops(s, 22.44 * k, 0, -k * half)
+    wheelStops(s, 12.424 * k, railOffset, k * half)
     // Runoff and wheel scuffs at the check-in counters.
     for (const a of sides) {
-      const u = k * (19.06 + a * 0.675)
-      s.flat(u, 0.009, 1.176, 0.376, 7.586, 0x45251c, 'tread', 0.058)
-      s.flat(14.171 * k, 0.007, a * 2.045, 1.705, 1.487, 0x462818, 'scuff', a * 0.146)
-      s.box(17.374 * k, 0.013, 3.414 * a, 0.742, 0.025, 0.119, 0xc99046, 'concrete')
-      s.box(20.731 * k, 0.013, 3.414 * a, 0.742, 0.025, 0.119, 0xc99046, 'concrete')
+      const u = k * (28.59 + a * 0.675)
+      s.flat(u, 0.009, 1.764, 0.376, 11.379, 0x45251c, 'tread', 0.058)
+      s.flat(21.25 * k, 0.007, a * 3.068, 1.705, 1.487, 0x462818, 'scuff', a * 0.146)
+      s.box(26.061 * k, 0.013, 5.121 * a, 0.742, 0.025, 0.119, 0xc99046, 'concrete')
+      s.box(31.096 * k, 0.013, 5.121 * a, 0.742, 0.025, 0.119, 0xc99046, 'concrete')
     }
-    const x = k * 19
+    const x = k * 28.5
     // A sheet metal canopy joins the two check-in booths on each side.
-    s.box(x, 4.244, 0, 7.652, 0.093, 5.624, 0x70554b, 'zinc')
+    const span = 11.4,
+      braces = 10
+    s.box(x, 4.244, 0, span + 0.078, 0.093, 8.436, 0x70554b, 'zinc')
     for (const a of sides) {
-      s.box(x, 4.137, a * 2.774, 7.64, 0.216, 0.111, girders)
-      s.box(x, 3.838, a * 2.591, 7.611, 0.09, 0.109, girders)
-      for (let i = 0; i < 6; i++) {
+      const z = a * 4.093
+      s.box(x, 4.137, z, span, 0.216, 0.111, girders)
+      s.box(x, 3.838, z, span, 0.09, 0.109, girders)
+      for (let i = 0; i < braces; i++) {
         const y = i % 2 ? 3.842 : 4.145
-        s.beam(
-          [x + i * 1.25 - 3.711, y, a * 2.59],
-          [x + (i + 1) * 1.25 - 3.711, 7.987 - y, a * 2.59],
-          0.078,
-          0x7b5d3d,
-        )
+        const u = x + (i / braces - 0.5) * span
+        s.beam([u, y, z], [u + span / braces, 7.987 - y, z], 0.078, 0x7b5d3d)
       }
-      s.box(x, 4.109, a * 1.951, 2.156, 0.061, 0.269, 0xffe4ae, 'lamp')
-      s.pool(x, 2.347, a * 1.762, 0xffaa55, 3.531, 1.417)
+      s.box(x, 4.12, a * 2.9, span, 0.154, 0.126, girders)
+      for (const t of sides) s.box(x + t * 1.786, 4.016, a * 2.9, 1.857, 0.061, 0.269, 0xffe4ae, 'lamp')
+      s.pool(x, 2.347, a * 2.69, 0xffaa55, 4.706, 1.417)
     }
-    s.flat(k * 6.24, 0.008, 3.854, 0.345, 7.883, 0x482d23, 'tread', half + 0.037)
-    s.flat(k * 6.09, 0.008, 4.986, 0.345, 8.073, 0x382524, 'tread', half + 0.032)
-    s.flat(k * 0.694, 0.004, 12.975, 0.211, 2.532, 0x493022, 'tread', -0.144)
-    s.flat(k * 4.276, 2.408, -12.343, 0.302, 6.484, 0x513722, 'tread', half + 0.039)
+    s.flat(k * 9.36, 0.008, 5.902, 0.345, 11.824, 0x482d23, 'tread', half + 0.037)
+    s.flat(k * 9.13, 0.008, 7.034, 0.345, 12.109, 0x382524, 'tread', half + 0.032)
+    s.flat(k * 0.694, 0.004, 18.475, 0.211, 2.932, 0x493022, 'tread', -0.144)
+    s.flat(k * 6.414, 2.408, -18.514, 0.302, 9.726, 0x513722, 'tread', half + 0.039)
     for (let i = 0; i < 3; i++) {
       const u = k * (X + 4 + i * 3)
       s.rod([u, 0, 8], [u, 11 + i * 1.7, 8], 1.1, 0xa56658, 'paint', 12, 0.69)
@@ -490,50 +512,52 @@ export function yard(s: Stage) {
     }
     s.pipe(
       [
-        [k * 24.78, 6.392, -12],
-        [k * 19.347, 5.049, -7],
-        [k * 16.258, 5.132, -2.633],
+        [k * 37.39, 6.392, -18],
+        [k * 29.02, 4.825, -10.5],
+        [k * 24.258, 5.132, -3.95],
       ],
       0.031,
       dark,
       'paint',
       5,
     )
-    s.rod([k * 16.258, 4.261, -2.633], [k * 16.258, 5.327, -2.633], 0.046, dark)
-    shade(s, k * 16.348, 2.787, 3.787, 2.609)
-    for (const a of sides) debris(s, k * 11.45, a * 5.091, 1.776, 0.234)
+    s.rod([k * 24.258, 4.261, -3.95], [k * 24.258, 5.327, -3.95], 0.046, dark)
+    shade(s, k * 24.348, 4.281, 4.012, 2.798)
+    for (const a of sides) debris(s, k * 17.175, a * 7.64, 1.776, 0.234)
   }
   // Discarded dunnage and a loose shipping manifest on the high siding.
-  s.at([6.841, 0, 15.354], half, () => dolly(s))
-  s.at([-16.885, 0, 19.97], Math.PI, () => dolly(s))
-  s.at([-4.411, 0, 14.519], Math.PI, () => packing(s, 439))
-  s.at([3.689, 0, 16.726], 0, () => packing(s, 96))
-  s.at([8.031, 0, 8.117], half, () => packing(s, 3))
-  s.at([20.64, 0, 10.389], -half, () => packing(s, 169))
-  s.flat(0.778, 0.006, 11.351, 2.924, 2.181, 0x362119, 'dirt', 0.183)
+  s.at([10.275, 0, 23.05], half, () => dolly(s))
+  s.at([-25.33, 0, 29.97], Math.PI, () => dolly(s))
+  s.at([-6.6, 0, 22.123], Math.PI, () => packing(s, 439))
+  s.at([5.534, 0, 24.686], 0, () => packing(s, 96))
+  s.at([11.655, 0, 12.176], half, () => packing(s, 3))
+  s.at([31.249, 0, 15.58], -half, () => packing(s, 169))
+  s.flat(0.778, 0.006, 16.851, 2.924, 2.181, 0x362119, 'dirt', 0.183)
   for (let j = 0; j < 5; j++) {
-    const x = 5.327 + j * 0.238,
-      z = 14.224 - j * 0.104
+    const x = 8.016 + j * 0.238,
+      z = 21.937 - j * 0.104
     s.at([x, 0, z], 0.132 + 0.27 * j, () => {
       s.box(0, 0.021, 0, 1.276 - j * 0.166, 0.041, 0.089, 0xd69c5b, 'wood')
       shade(s, 0, 0, 1.575, 0.237)
     })
   }
-  paper(s, -3.125, 2.407, -10.323, 0.783)
-  paper(s, -3.158, 2.414, -10.246, 0.181)
-  for (const r of [0.299, 0.356, 0.413]) s.ring(2.391, 2.443, -14.074, r, 0.027, 0x946236, true, 'paint', 18)
-  s.pipe(
-    [
-      [2.319, 2.442, -14.466],
-      [2.852, 2.43, -14.327],
-      [2.795, 2.439, -13.576],
-      [2.174, 2.431, -13.379],
-    ],
-    0.026,
-    0x976438,
-    'paint',
-    6,
-  )
+  paper(s, -4.686, 2.407, -15.483, 0.783)
+  paper(s, -4.719, 2.414, -15.406, 0.181)
+  s.at([3.491, 2.4, -21.224], 0, () => {
+    for (const r of [0.299, 0.356, 0.413]) s.ring(0, 0.043, 0, r, 0.027, 0x946236, true, 'paint', 18)
+    s.pipe(
+      [
+        [-0.072, 0.042, -0.392],
+        [0.461, 0.03, -0.253],
+        [0.404, 0.039, 0.498],
+        [-0.217, 0.031, 0.695],
+      ],
+      0.026,
+      0x976438,
+      'paint',
+      6,
+    )
+  })
   gantry(s)
   tug(s)
 }

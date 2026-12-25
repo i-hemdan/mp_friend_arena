@@ -103,7 +103,7 @@ export class Stage {
     if (renderer && !this.indoor) this.daylight = new Sunlight(renderer, plan)
   }
   haze() {
-    return new T.FogExp2(light[this.plan.light][2], this.indoor ? 0.014 : 0.01)
+    return new T.FogExp2(light[this.plan.light][2], this.indoor ? 0.01 : 0.0072)
   }
   // Model a fixture once in local coordinates, then mount on any wall.
   at([x, y, z]: XYZ, yaw: number, draw: () => void, roll = 0) {

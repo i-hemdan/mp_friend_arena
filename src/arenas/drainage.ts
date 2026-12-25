@@ -53,19 +53,27 @@ export function returns(s: Stage) {
   for (const k of sides)
     s.at([0, 0, 0], k < 0 ? Math.PI : 0, () => {
       const large = k > 0 ? 0xdb752d : 0x7baba0
+      // The two elbows land on the centre housing and the bank abutment.
+      const startX = 16.25,
+        startZ = 11.42,
+        endX = 21.76,
+        endZ = 18.34
+      const dx = endX - startX,
+        dz = endZ - startZ,
+        angle = Math.atan2(dx, dz)
       for (const i of [0, 1]) {
         const offset = i * 0.61,
           h = 5.917 - 0.066 * i,
           r = i === 0 ? 0.273 : 0.139
         const points: XYZ[] = [
-          [10.687 + offset, 4.613, 7.266],
-          [10.687 + offset, 5.401, 7.266],
-          [10.727 + offset, 5.779, 7.543],
-          [10.861 + offset, h, 7.871],
-          [14.252 + offset, h, 12.04],
-          [14.481 + offset, 5.778, 12.462],
-          [14.543 + offset, 5.319, 12.648],
-          [14.543 + offset, 4.382, 12.648],
+          [startX - 0.174 + offset, 4.613, startZ - 0.605],
+          [startX - 0.174 + offset, 5.401, startZ - 0.605],
+          [startX - 0.134 + offset, 5.779, startZ - 0.328],
+          [startX + offset, h, startZ],
+          [endX + offset, h, endZ],
+          [endX + 0.229 + offset, 5.778, endZ + 0.422],
+          [endX + 0.291 + offset, 5.319, endZ + 0.608],
+          [endX + 0.291 + offset, 4.382, endZ + 0.608],
         ]
         s.pipe(points, r, i ? grey : large, 'paint', 12, 31)
         for (const j of [0, 7]) {
@@ -73,9 +81,8 @@ export function returns(s: Stage) {
           s.rod([x, y, z], [x, y + 0.214, z], r + 0.127, steel, 'paint', 12)
           s.rod([x, y + 0.441, z], [x, y + 0.564, z], r + 0.079, rust, 'paint', 12)
         }
-        const a = 0.683
-        for (const t of [0.111, 0.431, 0.891]) {
-          s.at([10.861 + offset + 3.391 * t, h, 7.871 + 4.169 * t], a, () => {
+        for (const t of [0.081, 0.363, 0.645, 0.927]) {
+          s.at([startX + offset + dx * t, h, startZ + dz * t], angle, () => {
             s.rod([0, 0, -0.083], [0, 0, 0.083], r + 0.066, dark, 'paint', 12)
             s.rod([0, 0, -0.036], [0, 0, 0.036], r + 0.077, 0xaba595, 'paint', 12)
             if (i === 0)
@@ -87,23 +94,21 @@ export function returns(s: Stage) {
           })
         }
       }
-      s.beam([10.874, 5.452, 7.703], [14.978, 5.452, 12.641], 0.126, steel)
-      s.beam([10.874, 5.095, 7.703], [14.978, 5.095, 12.641], 0.118, steel)
-      for (let j = 0; j <= 10; j++) {
-        const t = j / 11,
-          u = (j + 1) / 11
+      const beam = (t: number, y: number): XYZ => [
+        startX + 0.013 + t * (dx + 0.713),
+        y,
+        startZ - 0.168 + t * (dz + 0.769),
+      ]
+      s.beam(beam(0, 5.452), beam(1, 5.452), 0.126, steel)
+      s.beam(beam(0, 5.095), beam(1, 5.095), 0.118, steel)
+      for (let j = 0; j < 17; j++) {
+        const t = j / 17,
+          u = (j + 1) / 17
         const a = j % 2 ? 5.095 : 5.452
-        s.beam(
-          [10.874 + t * 4.104, a, 7.703 + t * 4.938],
-          [10.874 + u * 4.104, 10.547 - a, 7.703 + u * 4.938],
-          0.073,
-          grey,
-        )
+        s.beam(beam(t, a), beam(u, 10.547 - a), 0.073, grey)
       }
       for (const t of [0, 0.5, 1]) {
-        const x = 10.874 + t * 4.104,
-          z = 7.703 + t * 4.938
-        s.at([x, 0, z], 0.683, () => {
+        s.at(beam(t, 0), angle, () => {
           s.box(0, 5.564, 0, 1.34, 0.134, 0.258, grey)
           if (t !== 0.5) {
             s.box(0, 4.892, 0, 0.232, 0.953, 0.298, grey)

@@ -53,8 +53,8 @@ test('shield blocks incoming damage until the player acts', () => {
 
 test('solid walls block fire and friendly players do not take damage', () => {
   const { m, a, b } = duel()
-  place(a, 3.2, 2)
-  place(b, 3.2, -5)
+  place(a, 4.8, 1.3)
+  place(b, 4.8, -6.2)
   input(m, a, { shoot: true })
   advance(m, 1.2)
   assert.equal(b.hp, 100)
@@ -146,9 +146,9 @@ test('a pad swaps only the active slot, clears immunity, is shared and regenerat
 test('weapons on decks cannot be taken from below', () => {
   const m = game('tdm', 'spillway'),
     p = m.state.players[0]
-  place(p, 0, -6.15)
+  place(p, 0, -9.225)
   assert.equal(nearbyPad(m.state, p), undefined)
-  place(p, 0, -6.15, 3.35)
+  place(p, 0, -9.225, 3.35)
   assert.equal(nearbyPad(m.state, p)?.weapon, 'scout')
 })
 
@@ -205,7 +205,7 @@ test('stance changes affect head clearance, body hits and prone legs near walls'
   const across = direction(-Math.PI / 2, 0)
   assert.ok(hitTest(m.plan, point(-1, 2.1, 0.18), across, b).t < 1)
   assert.equal(proneSpan(m.plan, b).length, 1.33)
-  b.z = 13.55
+  b.z = m.plan.halfZ - 0.45
   assert.ok(proneSpan(m.plan, b).length < 0.4)
 })
 
@@ -213,14 +213,14 @@ test('prone hit volumes follow ramp pitch and leave clear space above the boots'
   const m = game('tdm', 'spillway')
   const p = m.state.players[1],
     ray = direction(-Math.PI / 2, 0)
-  place(p, 0, 12.5, 1.675)
+  place(p, 0, 18.75, 1.675)
   p.stance = 'prone'
   for (const sign of [-1, 1]) {
     p.yaw = sign === 1 ? 0 : Math.PI
     const span = proneSpan(m.plan, p)
     const z = p.z + span.length * sign
     const footY = p.y + span.rise
-    assert.ok(Math.abs(span.rise + (sign * span.length * 3.35) / 7) < 1e-5)
+    assert.ok(Math.abs(span.rise + (sign * span.length * 3.35) / 10.5) < 1e-5)
     assert.ok(hitTest(m.plan, point(-1, z, footY + 0.16), ray, p).t < 1)
     assert.equal(hitTest(m.plan, point(-1, z, footY + 0.67), ray, p).t, Infinity)
     assert.equal(hitTest(m.plan, point(-1, z, footY - 0.28), ray, p).t, Infinity)
@@ -257,8 +257,8 @@ test('GL2 travels over time, bursts on contact and cannot damage through walls',
   assert.equal(b.hp, 0)
   assert.ok(a.hp < 100 && a.hp > 0)
   const other = duel()
-  place(other.a, 3.2, 1.8)
-  place(other.b, 3.2, -4.05)
+  place(other.a, 4.8, 1.3)
+  place(other.b, 4.8, -5.82)
   other.a.slots[0] = equip('launcher')
   input(other.m, other.a, { shoot: true })
   advance(other.m, 0.3)

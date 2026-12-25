@@ -31,7 +31,9 @@ export async function feedback(browser: Browser) {
       return checkArt()
     })
     assert.deepEqual(artErrors, [])
-    console.log('Rendered geometry passed all marked sightlines, spawn floors, spawn views and arena teardown.')
+    console.log(
+      'Rendered geometry passed all marked sightlines, spawn floors, spawn views and arena teardown.',
+    )
     await page.evaluate(async () => {
       const root = '/src/'
       const { soundOn, soundFiles } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
@@ -139,7 +141,8 @@ export async function feedback(browser: Browser) {
       advance(23)
       const blasts = s.blasts.length
       advance(45)
-      place(a, 7.3, 1)
+      // Face the metal trolley from two metres away.
+      place(a, 10.95, -2.4)
       place(b, -4, 0)
       const before = sounds.length
       shoot(a, 'shotgun', -0.29)

@@ -103,9 +103,24 @@ function tank(s: Stage, w: number, d: number, h: number, tint: number) {
     })
     s.at([0, 0, a * (d / 2 + 0.042)], a === 1 ? 0 : Math.PI, () => {
       for (const t of sides) s.rod([t * 0.287, 0.79, 0.032], [t * 0.287, h + 0.111, 0.032], 0.043, frame)
-      for (let i = 0; i < 9; i++)
+      for (let i = 0; 1.051 + i * 0.262 < h + 0.08; i++)
         s.rod([-0.294, 1.051 + i * 0.262, 0.035], [0.294, 1.051 + i * 0.262, 0.035], 0.024, rim)
       s.rod([-w / 2, 0.981, -0.014], [w / 2, 0.981, -0.014], 0.045, steel)
+      // The wider flatbed leaves an inspection walk outside the cylindrical tank.
+      if (d / 2 - r > 0.28) {
+        for (const t of sides) {
+          const length = w / 2 - 0.5
+          const mid = t * (length / 2 + 0.36)
+          s.box(mid, 0.878, -0.24, length, 0.05, 0.427, 0xb6a789, 'grate')
+          for (const y of [1.384, 1.849])
+            s.rod([t * 0.36, y, -0.11], [t * (w / 2 - 0.14), y, -0.11], 0.032, rim)
+          for (let i = 0; i <= 4; i++) {
+            const x = t * (0.36 + (i * length) / 4)
+            s.rod([x, 0.856, -0.11], [x, 1.854, -0.11], 0.037, frame)
+          }
+        }
+      }
+      s.box(w * 0.121, y, -0.078, 0.064, 0.248, 0.171, frame)
       s.at(
         [w * 0.121, y, 0],
         0,
@@ -134,8 +149,9 @@ function boxcar(s: Stage, w: number, d: number, h: number, color: number, code: 
   for (const k of sides) {
     s.at([0, 0, (k * d) / 2], k > 0 ? 0 : Math.PI, () => {
       const width = w > 5 ? 2.721 : w * 0.49
-      for (let i = 0; i <= 6; i++) {
-        const x = (i / 6 - 0.5) * w
+      const panels = Math.max(6, Math.round(w / 1.14))
+      for (let i = 0; i <= panels; i++) {
+        const x = (i / panels - 0.5) * w
         s.box(x, y, 0.009, 0.085, h - 0.831, 0.098, color)
         for (const v of [h - 0.274, 0.998]) s.rod([x, v, 0.053], [x, v, 0.079], 0.029, 0x927965, 'paint', 6)
       }

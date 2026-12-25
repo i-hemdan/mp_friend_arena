@@ -72,10 +72,10 @@ export function ridge(s: Stage, b: Block) {
 export function outcrop(s: Stage, b: Block) {
   const { w, d, x, z, top: h } = b
   const r = sequence(4 * x - z * 19)
-  if (d > 4.591 && Math.abs(z) + d / 2 > 20.96) {
+  if (d > 6.9 && Math.abs(z) + d / 2 >= s.plan.halfZ - 0.04) {
     // A narrow spur continues down the slope beyond the visible fence.
     for (let i = 0; i < 3; i++) {
-      const v = Math.sign(z) * (23.535 + i * 0.79)
+      const v = Math.sign(z) * (s.plan.halfZ + 2.535 + i * 0.79)
       stone(s, x + (i - 1) * 1.978, h * 0.364, v, 5.181 + i, 1.24 * h + r() * 2.764, 5.026, 0xb2b1a7)
     }
   }
@@ -109,7 +109,10 @@ export function outcrop(s: Stage, b: Block) {
   // Falloff and chips at the base of a wall leave a distinct apron.
   // Small ledges and plants follow the fractures in the larger mass.
   faces(s, b, (l, side, across) => {
-    if ((across ? z : x) * side > 0 && (across ? Math.abs(z) + d / 2 : Math.abs(x) + w / 2) > 20.94) return
+    const atFence = across
+      ? Math.abs(z) + d / 2 >= s.plan.halfZ - 0.06
+      : Math.abs(x) + w / 2 >= s.plan.halfX - 0.06
+    if ((across ? z : x) * side > 0 && atFence) return
     for (let j = 0; j <= Math.floor(l / 1.74); j++) {
       const u = (r() - 0.5) * (l - 0.49),
         y = h * (0.24 + r() * 0.622)
@@ -158,13 +161,14 @@ function tracks(s: Stage, points: XYZ[]) {
     uv: number[] = [],
     indices: number[] = []
   const length = curve.getLength()
+  const steps = Math.ceil(length / 0.643)
   for (const k of sides) {
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40,
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps,
         p = curve.getPointAt(t),
         dir = curve.getTangentAt(t)
       const j = positions.length / 3
-      const span = 0.203 * Math.min(1, i / 4, (40 - i) / 5)
+      const span = 0.203 * Math.min(1, i / 4, (steps - i) / 5)
       for (const a of sides) {
         const u = k * 0.734 + a * span
         positions.push(p.x + dir.z * u, 0.005, p.z - dir.x * u)
@@ -186,34 +190,39 @@ export function roads(s: Stage) {
     s.at([0, 0, 0], k < 0 ? Math.PI : 0, () => {
       planks(s)
       tracks(s, [
-        [28.74, 0, 1.262],
-        [24.123, 0, 1.831],
-        [18.147, 0, 2.167],
-        [15.813, 0, 3.374],
-        [11.755, 0, 3.796],
-        [8.196, 0, 5.318],
-        [5.821, 0, 7.65],
-        [4.275, 0, 11.69],
-        [2.938, 0, 15.026],
-        [0.624, 0, 16.672],
+        [42.92, 0, 1.88],
+        [36.18, 0, 2.748],
+        [31.147, 0, 3.425],
       ])
       tracks(s, [
-        [2.376, 0, -16.967],
-        [4.214, 0, -13.592],
-        [6.074, 0, -10.284],
-        [8.217, 0, -7.338],
-        [12.341, 0, -6.802],
-        [15.188, 0, -8.541],
-        [16.221, 0, -13.418],
+        [25.79, 0, 2.835],
+        [22.36, 0, 5.009],
+        [17.633, 0, 5.666],
+        [12.39, 0, 6.821],
+        [11.234, 0, 9.65],
+        [8.825, 0, 11.653],
+        [6.874, 0, 17.535],
+        [4.929, 0, 22.539],
+        [0.936, 0, 25.008],
       ])
-      for (let i = 0; i < 6; i++) {
-        const x = 17.14 + i * 1.817
-        s.box(x, 0.006, 3.29, 1.062, 0.012, 0.091, 0xbfb29a, 'concrete')
-        s.box(x, 0.006, -3.338, 1.062, 0.012, 0.091, 0xafa48b, 'concrete')
+      tracks(s, [
+        [3.564, 0, -25.451],
+        [6.321, 0, -20.388],
+        [9.111, 0, -15.426],
+        [12.326, 0, -11.23],
+        [18.512, 0, -10.541],
+        [22.358, 0, -12.811],
+        [23.124, 0, -20.127],
+      ])
+      for (let i = 0; i < 10; i++) {
+        const x = 25.71 + i * 1.817
+        s.box(x, 0.006, 4.947, 1.062, 0.012, 0.091, 0xbfb29a, 'concrete')
+        s.box(x, 0.006, -5.007, 1.062, 0.012, 0.091, 0xafa48b, 'concrete')
       }
       // A steel culvert drains the apron below the ramp.
-      s.box(16.262, 0.011, 0, 0.52, 0.022, 7.946, 0x767d78, 'grate')
-      for (const a of sides) s.box(16.262 + a * 0.274, 0.014, 0, 0.062, 0.023, 7.974, steel)
+      s.box(24.393, 0.011, 0, 0.52, 0.022, 11.92, 0x767d78, 'grate')
+      for (const a of sides) s.box(24.393 + a * 0.274, 0.014, 0, 0.062, 0.023, 11.961, steel)
+      for (let i = -3; i <= 3; i++) s.box(24.393, 0.023, i * 1.683, 0.586, 0.015, 0.062, steel)
     })
   }
 }
@@ -307,19 +316,22 @@ export function logs(s: Stage, b: Block) {
 
 function planks(s: Stage) {
   const rand = sequence(827)
+  const floor = s.plan.floors.find(f => f.surface === 'wood' && f.x > 0)!
+  const count = Math.round(floor.w / 0.543),
+    pitch = floor.w / count
   // Break the straight line where the timber apron meets bare gravel.
   for (const a of sides) {
-    const v = 15 + a * 3
-    for (let j = 0; j < 35; j++) {
-      const x = 5.73 + j * 0.543
+    const v = floor.z + (a * floor.d) / 2
+    for (let j = 0; j < count; j++) {
+      const x = floor.x - floor.w / 2 + (j + 0.5) * pitch
       const ext = 0.116 + rand() * 0.33
-      s.box(x, 0.008, v, 0.527, 0.017, ext, rand() < 0.45 ? 0x916c4f : 0xad8462, 'wood')
+      s.box(x, 0.008, v, pitch - 0.016, 0.017, ext, rand() < 0.45 ? 0x916c4f : 0xad8462, 'wood')
       s.rod([x, 0.013, v], [x, 0.027, v], 0.032, 0x574339, 'paint', 6)
       if (rand() < 0.37) s.flat(x, 0.022, v + 0.118 * a, 2.03, 0.961, 0x502f19, 'dirt', rand() * 0.246)
     }
-    for (let j = 0; j < 4; j++) {
-      const x = 10.662 + j * 4.102
-      if (a > 0) s.box(x, 0.006, 15, 0.035, 0.014, 5.994, 0x5f4a39)
+    for (let j = 1; j < 7; j++) {
+      const x = floor.x + floor.w * (j / 7 - 0.5)
+      if (a > 0) s.box(x, 0.006, floor.z, 0.035, 0.014, floor.d - 0.006, 0x5f4a39)
       for (const t of sides)
         s.rod(
           [x + t * 0.074, 0.012, v - a * 0.414],
@@ -331,9 +343,9 @@ function planks(s: Stage) {
         )
     }
   }
-  for (let j = 0; j < 14; j++) {
-    const x = 17.394 + j * 0.396
-    if (j % 2 === 0) plant(s, x, 16.83, 0.35 + rand() * 0.193, 0, j % 6 === 0)
-    s.flat(x, 0.006, 16.839, 1.49, 0.79, 0x4d3723, 'dirt', rand())
+  for (let j = 0; j < 21; j++) {
+    const x = 26.091 + j * 0.396
+    if (j % 2 === 0) plant(s, x, 25.245, 0.35 + rand() * 0.193, 0, j % 6 === 0)
+    s.flat(x, 0.006, 25.259, 1.49, 0.79, 0x4d3723, 'dirt', rand())
   }
 }

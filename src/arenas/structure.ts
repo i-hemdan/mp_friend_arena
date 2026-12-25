@@ -146,8 +146,10 @@ export function incline(s: Stage, b: Block) {
         const g = new T.BoxGeometry(width, height, length - 0.118).rotateX(-theta)
         s.mesh(g.translate(u + k * offset, h / 2 + y, 0), tint)
       }
-      for (let j = 1; j <= 4; j++) {
-        const t = j / 4,
+      const bays = Math.max(4, Math.round(l / 1.75)),
+        span = l / bays
+      for (let j = 1; j <= bays; j++) {
+        const t = j / bays,
           v = (t - 0.5) * l - 0.102,
           y = t * h - 0.13
         s.box(u, y / 2, v, 0.175, y, 0.208, girder)
@@ -163,8 +165,8 @@ export function incline(s: Stage, b: Block) {
             6,
           )
         if (j > 1) {
-          s.beam([u, 0.111, v - l / 4], [u, y - 0.318, v], 0.122, girder)
-          if (!wood) s.box(u, 0.154, v - l / 8, 0.078, 0.231, l / 4 - 0.09, 0xad702d, 'hazard')
+          s.beam([u, 0.111, v - span], [u, y - 0.318, v], 0.122, girder)
+          if (!wood) s.box(u, 0.154, v - span / 2, 0.078, 0.231, span - 0.09, 0xad702d, 'hazard')
         }
       }
       s.box(u, 0.094, 0, 0.105, 0.188, l, wood ? 0x704631 : dark)

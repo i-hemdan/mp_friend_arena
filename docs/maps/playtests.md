@@ -1,6 +1,24 @@
 # Playtest log
 
+## Expanded arenas
+
+Each arena grew by 50% in both horizontal dimensions. Player movement, weapons, difficulty profiles and upper floor heights stayed the same. The figures below use eight seeds for every combination of five maps, three modes, two through six players and three difficulty levels. Each match ran at 60 ticks per second with a 900 s cutoff. Times are median simulated seconds for each mode.
+
+| Level | Finished | Free for all | Team deathmatch | Capture the flag | Respawns | Deaths within 3 s | Stuck |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Easy | 600 / 600 | 99.5 | 173.5 | 96.5 | 16,080 | 113 | 0 |
+| Medium | 600 / 600 | 97 | 160.5 | 101.5 | 17,490 | 287 | 0 |
+| Hard | 600 / 600 | 90 | 160 | 134 | 20,653 | 576 | 0 |
+
+All 54,223 respawns passed the team, visibility and 5.5 m enemy clearance checks. One Medium bot in The Vault died within three seconds and less than four metres of travel. In the replay of team deathmatch seed `504402`, the bot left cover, fired ten shots and died after 2.45 s. No early deaths within four metres of travel went unanswered.
+
+The initial run caught two problems on High Relay. In capture the flag seed `503416`, a flag slipped below the lip of the fort while the carrier was still standing on the deck. In team deathmatch seed `307406`, a narrow ledge caught a bot behind the sandbags. The flag now lands on the supporting surface and the sandbags sit flush with the outside of the fort. Both seeds and the full run passed after the fixes. Stuck means a living player recorded no steps or shots for over six seconds.
+
+The [playtest tool](../../tools/playtest.ts) reproduces a group of 120 matches with `node tools/playtest.ts 8 900 5 results.json --difficulty medium`. Change the player count and difficulty for the other groups.
+
 ## Bot difficulty
+
+The calibration and match results below were recorded on the compact plans before expansion.
 
 Medium is the default. Each level changes the time to react to a newly visible opponent, how quickly aim follows a moving target, turn speed, aim error, rifle bursts and strafing. The profiles in [bots.ts](../../src/bots.ts) use the same health, weapon stats, sight and hearing checks, navigation and objective rules.
 

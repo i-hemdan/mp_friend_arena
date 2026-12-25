@@ -2,7 +2,9 @@ import { type Command, type Member, type Rules } from './rules.ts'
 import { clamp } from './physics.ts'
 
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-export const prefix = 'sublevel-v4-'
+// Peers predict motion against the local floor plan. Keep rooms from
+// earlier builds with different collision geometry on a separate prefix.
+export const prefix = 'sublevel-v5-'
 export function inviteCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), n => alphabet[n % 32]).join('')
 }

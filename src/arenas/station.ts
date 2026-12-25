@@ -44,18 +44,18 @@ function stripe(s: Stage, x: number, y: number, w: number, h: number, ink: numbe
 }
 
 function door(s: Stage, x: number) {
-  s.box(x, 1.382, 0.041, 1.561, 2.764, 0.075, trim, 'wood')
-  s.box(x, 1.326, 0.091, 1.437, 2.644, 0.051, 0x252820)
-  s.box(x, 1.291, 0.122, 1.321, 2.591, 0.041, olive)
-  s.box(x, 1.962, 0.141, 0.741, 0.58, 0.041, 0x222827)
-  s.panel(x, 1.961, 0.167, 0.617, 0.454, 0xb39a72, 'amber')
-  s.tile(x, 1.96, 0.176, 0.647, 0.458, 0x373733, 'wire')
-  s.box(x, 0.223, 0.146, 1.316, 0.319, 0.048, 0xa8a28d, 'plate')
-  s.box(x + 0.441, 1.162, 0.163, 0.137, 0.31, 0.039, 0x534f3d)
-  s.rod([x + 0.438, 1.201, 0.172], [x + 0.438, 1.201, 0.229], 0.059, birch)
-  s.box(x + 0.378, 1.211, 0.224, 0.189, 0.042, 0.06, 0x373126)
-  for (const a of sides) s.box(x - 0.656, 1.335 + a * 0.821, 0.153, 0.093, 0.246, 0.064, 0x423e31)
-  s.box(x, 0.029, 0.135, 1.56, 0.057, 0.318, 0x635949, 'plate')
+  s.box(x, 1.191, 0.041, 1.271, 2.382, 0.075, trim, 'wood')
+  s.box(x, 1.143, 0.091, 1.151, 2.278, 0.051, 0x252820)
+  s.box(x, 1.112, 0.122, 1.049, 2.224, 0.041, olive)
+  s.box(x, 1.711, 0.141, 0.741, 0.58, 0.041, 0x222827)
+  s.panel(x, 1.71, 0.167, 0.617, 0.454, 0xb39a72, 'amber')
+  s.tile(x, 1.709, 0.176, 0.647, 0.458, 0x373733, 'wire')
+  s.box(x, 0.223, 0.146, 1.037, 0.319, 0.048, 0xa8a28d, 'plate')
+  s.box(x + 0.384, 1.007, 0.163, 0.137, 0.31, 0.039, 0x534f3d)
+  s.rod([x + 0.381, 1.046, 0.172], [x + 0.381, 1.046, 0.229], 0.059, birch)
+  s.box(x + 0.321, 1.056, 0.224, 0.189, 0.042, 0.06, 0x373126)
+  for (const a of sides) s.box(x - 0.518, 1.113 + a * 0.788, 0.153, 0.093, 0.246, 0.064, 0x423e31)
+  s.box(x, 0.029, 0.135, 1.271, 0.057, 0.318, 0x635949, 'plate')
   s.cut(x, 0.013, 0.659, 1.431, 0.026, 0.76, 0.065, 0x60523e, 'grate')
   s.flat(x - 0.098, 0.03, 0.842, 1.174, 0.892, 0x292317, 'dirt', 0.117)
   s.flat(x + 0.173, 0.006, 1.308, 1.667, 2.222, 0x413220, 'dirt', -0.28)
@@ -63,9 +63,9 @@ function door(s: Stage, x: number) {
   for (const k of sides) s.box(x + k * 0.734, 0.025, 0.655, 0.043, 0.049, 0.774, steel)
   s.box(x + 0.874, 1.393, 0.062, 0.128, 0.218, 0.091, 0x45463d)
   s.box(x + 0.874, 1.393, 0.113, 0.073, 0.098, 0.029, 0xcda779)
-  fixture(s, x, 2.973, 0.119, 0.861, 0xffd37c)
-  for (const a of sides) s.beam([x + a * 0.842, 2.971, 0.044], [x + a * 0.842, 3.266, 0.642], 0.074, trim)
-  const roof = new T.BoxGeometry(2.168, 0.106, 0.917).rotateX(0.146).translate(x, 3.372, 0.384)
+  fixture(s, x, 2.588, 0.119, 0.861, 0xffd37c)
+  for (const a of sides) s.beam([x + a * 0.842, 2.576, 0.044], [x + a * 0.842, 2.871, 0.642], 0.074, trim)
+  const roof = new T.BoxGeometry(2.168, 0.106, 0.917).rotateX(0.146).translate(x, 2.977, 0.384)
   s.mesh(roof, 0x847e64, 'zinc')
 }
 
@@ -126,8 +126,10 @@ export function cabin(s: Stage, b: Block) {
   const { x, z, w, d, top: h } = b
   const l = Math.max(w, d),
     depth = Math.min(w, d)
-  const workshop = l > 8,
-    barracks = h > 6
+  const workshop = b.model === 'workshop',
+    barracks = b.model === 'barracks',
+    woodshed = b.model === 'hut' && Math.abs(z) > 19.5
+  const mast = workshop ? -3 : l * 0.155
   const yaw = w < d ? Math.sign(x) * half : z < 0 ? 0 : Math.PI
   const rise = workshop ? 1.139 : barracks ? 1.061 : 0.877
   const eave = h - rise
@@ -163,37 +165,55 @@ export function cabin(s: Stage, b: Block) {
     }
     s.at([0, 0, depth / 2], 0, () => {
       if (workshop) {
-        shutter(s, -2.318, 0, 0.051, 4.225, 3.432, 0x66705b)
-        door(s, 3.521)
-        windowPane(s, 1.201, 1.916, 1.824, x > 0)
-        spade(s, 2.418)
-        antennaMast(s, -3.772, h - 0.14, -depth / 2)
-        s.rod([-4.693, 0, 0.077], [-4.693, 3.941, 0.077], 0.066, steel)
+        for (const k of sides) {
+          const center = mast + k * 2.143
+          shutter(s, center, 0, 0.051, 3.796, 3.432, k < 0 ? 0x66705b : 0x868368)
+          fixture(s, center, 3.666, 0.141, 1.052)
+        }
+        door(s, 5.474)
+        windowPane(s, 2.673, 1.792, 1.944, x > 0)
+        spade(s, 4.091)
+        antennaMast(s, mast, h - 0.14, -depth / 2)
+        s.rod([-7.14, 0, 0.077], [-7.14, 3.941, 0.077], 0.066, steel)
       } else {
-        const entry = l * 0.226
+        const entry = l * 0.25
         door(s, entry)
-        windowPane(s, -l * 0.209, 1.894, l * 0.331, x * z < 0)
-        if (Math.abs(z) > 13) kindling(s, -l * 0.214, x)
+        for (const k of sides)
+          windowPane(
+            s,
+            l * (-0.222 + k * 0.122),
+            1.782,
+            Math.min(1.811, l * 0.183),
+            x * z < 0 && (k < 0 || barracks),
+          )
+        if (woodshed) kindling(s, -l * 0.214, x)
         if (barracks) {
-          skis(s, 0.184, x < 0 ? 0xd49c27 : 0xb53122)
-          s.box(0, 3.458, 0.054, l, 0.172, 0.164, trim, 'wood')
-          for (const k of sides) windowPane(s, k * l * 0.228, 4.341, 1.811, k * x > 0)
-          antennaMast(s, l * 0.314, h - 0.044, -depth / 2)
+          skis(s, 0.633, x < 0 ? 0xd49c27 : 0xb53122)
+          s.box(0, 3.302, 0.054, l, 0.172, 0.164, trim, 'wood')
+          for (const k of [-1, 0, 1]) windowPane(s, k * l * 0.311, 4.252, 1.811, k * x > 0)
+          antennaMast(s, mast, h - 0.044, -depth / 2)
         }
       }
       for (const a of sides)
         s.box(a * (l / 2 - 0.137), eave - 0.575, 0.059, 0.254, 0.825, 0.127, trim, 'wood')
     })
     s.at([0, 0, -depth / 2], Math.PI, () => {
-      if (barracks || workshop) {
-        windowPane(s, -l * 0.247, 2.035, 1.561, false)
-        if (workshop) shutter(s, 2.331, 0, 0.039, 3.948, 3.396, 0x8d866e)
-        else stripe(s, l * 0.227, 1.778, l * 0.356, 1.47, team(x))
-      } else if (Math.abs(z) > 13) {
-        shutter(s, 0, 0, 0.037, l - 0.925, 3.073, 0x707965)
+      if (workshop) {
+        for (const u of [-5.592, -2.661, 0.252]) windowPane(s, u, 1.938, 1.976, u < -5)
+        shutter(s, 4.367, 0, 0.039, 4.31, 3.396, 0x8d866e)
+        switchBox(s, -4.154, 1.511, 0.11, 0.548, 0.723, 'breaker', olive)
+      } else if (barracks) {
+        windowPane(s, -l * 0.247, 1.883, 1.791, false)
+        stripe(s, l * 0.227, 1.778, 2.471, 1.35, team(x))
+        s.box(0, 3.302, 0.054, l, 0.172, 0.164, trim, 'wood')
+        for (const k of sides) windowPane(s, k * l * 0.236, 4.252, 1.714, k * x < 0)
+      } else if (woodshed) {
+        for (const k of sides)
+          shutter(s, (k * l) / 4, 0, 0.037, l / 2 - 0.731, 3.073, k < 0 ? 0x707965 : 0x787463)
+        fixture(s, 0, 3.248, 0.071, 0.817)
       } else {
         s.panel(-l * 0.274, 1.749, 0.035, l * 0.318, 1.336, 0xb4b699, 'vent')
-        if (Math.abs(z) < 6) stripe(s, l * 0.215, 2.026, l * 0.329, 1.387, team(x))
+        if (Math.abs(z) < 9) stripe(s, l * 0.215, 2.026, 2.361, 1.387, team(x))
         else windowPane(s, l * 0.234, 1.91, l * 0.275, false)
         switchBox(s, 0.109, 1.518, 0.101, 0.658, 0.834, 'breaker', olive)
         s.rod([0.018, 0, 0.051], [0.018, 1.279, 0.051], 0.052, pine)
@@ -214,7 +234,7 @@ export function cabin(s: Stage, b: Block) {
     const end = depth / 2
     if (workshop || barracks) {
       // Conduit runs from the bulkhead under the eave to the rooftop mast.
-      const v = workshop ? -3.772 : l * 0.314
+      const v = mast
       s.pipe(
         [
           [v, h + 0.098, 0],
@@ -361,7 +381,7 @@ export function screen(s: Stage, b: Block) {
     s.cut(0, -0.042, 0, l + 0.169, 0.098, Math.min(w, d) + 0.162, 0.061, 0x595e55, 'zinc')
     for (const a of sides) {
       const u = l * (a > 0 ? 0.224 : -0.297)
-      if (!wide && a < 0 && Math.abs(x) < 21) continue
+      if (!wide && a < 0 && Math.abs(x) < 31.5) continue
       s.cut(u, 0.131, 0, 0.87, 0.246, 0.872, 0.082, 0x595955, 'plate')
       s.rod([u, 0.234, 0], [u, 0.476, 0], 0.336, dark, 'paint', 12)
       for (const y of [0.307, 0.412]) s.rod([u, y, 0], [u, y + 0.038, 0], 0.388, 0x8c9085, 'paint', 12, 0.364)
@@ -371,7 +391,7 @@ export function screen(s: Stage, b: Block) {
   })
   faces(s, b, (l, k, across) => {
     const outside = (across ? z : x) * k > 0
-    if (l <= 2.46) {
+    if (l === Math.min(w, d)) {
       s.box(0, 1.752, 0.013, l, 0.415, 0.026, team(x), 'concrete')
       s.panel(0, h * 0.661, 0.035, l * 0.784, 0.721, 0xbfc0b8, 'vent')
       s.box(0, h * 0.661 + 0.397, 0.05, l * 0.862, 0.093, 0.157, steel)
@@ -404,7 +424,7 @@ export function screen(s: Stage, b: Block) {
         s.panel(-l * 0.249, 2.784, 0.064, 0.77, 0.439, 0xafa98d, 'plate')
         s.panel(-l * 0.249, 2.784, 0.068, 0.571, 0.279, 0xe7c77b, 'hazard')
       } else {
-        if (Math.abs(x) > 24) stripe(s, -l * 0.251, 1.847, l * 0.415, 1.376, team(x))
+        if (Math.abs(x) > 36) stripe(s, -l * 0.251, 1.847, 2.629, 1.376, team(x))
         else {
           s.tile(-l * 0.236, 1.711, 0.051, l * 0.387, 1.273, 0x706f62, 'vent')
           s.box(-l * 0.236, 2.529, 0.056, l * 0.392, 0.136, 0.129, 0x514f48)
@@ -438,22 +458,26 @@ export function station(s: Stage, b: Block) {
   s.cut(x, ground + 0.198, z, w + 0.079, 0.396, d + 0.079, 0.138, steel)
   s.cut(x, h - 0.145, z, w + 0.088, 0.29, d + 0.088, 0.145, 0x565f63)
   s.box(x, h - 0.621, z, w + 0.036, 0.429, d + 0.036, 0xe4752d, 'concrete')
-  faces(s, b, (_l, k, across) => {
+  faces(s, b, (l, k, across) => {
     s.at([0, ground, 0], 0, () => {
-      for (const a of sides) s.box(a * 1.291, height / 2, 0.034, 0.114, height - 0.061, 0.084, steel)
+      for (const a of sides)
+        s.box(a * (l / 2 - 0.117), height / 2, 0.034, 0.114, height - 0.061, 0.084, steel)
       if (across) {
-        switchBox(s, 0.514, 1.439, 0.14, 0.847, 1.282, k === 1 ? 'radio' : 'breaker', pine)
-        s.panel(-0.512, 1.504, 0.048, 0.782, 0.762, 0xd3cfc6, 'vent')
+        switchBox(s, 0.802, 1.439, 0.14, 0.847, 1.282, k === 1 ? 'radio' : 'breaker', pine)
+        s.panel(-0.802, 1.504, 0.048, 1.066, 0.762, 0xd3cfc6, 'vent')
         for (const a of sides)
-          s.rod([0.521 + a * 0.14, 0.186, 0.084], [0.521 + a * 0.14, 0.854, 0.084], 0.047, steel)
+          s.rod([0.809 + a * 0.14, 0.186, 0.084], [0.809 + a * 0.14, 0.854, 0.084], 0.047, steel)
         s.rod([-0.041, 2.316, 0.108], [-0.041, h - ground, 0.108], 0.061, steel)
         fixture(s, 0, 2.254, 0.078, 1.141)
       } else if (k > 0) {
-        s.box(0, 1.247, 0.039, 1.624, 2.494, 0.078, trim)
-        s.box(0, 1.218, 0.094, 1.44, 2.367, 0.054, olive)
-        s.panel(0, 1.621, 0.135, 0.749, 0.57, 0xc3bca5, 'grate')
-        s.box(0.528, 1.074, 0.161, 0.157, 0.054, 0.082, cream)
-        s.sign('RX 17', 0, 2.131, 0.132, 0.822, 0.171, 0xe4d3a7)
+        s.box(0, 1.174, 0.039, 1.351, 2.348, 0.078, trim)
+        s.box(0, 1.138, 0.094, 1.157, 2.213, 0.054, olive)
+        s.panel(0, 1.556, 0.135, 0.749, 0.57, 0xc3bca5, 'grate')
+        s.box(0.409, 1.045, 0.161, 0.157, 0.054, 0.082, cream)
+        switchBox(s, 1.304, 1.469, 0.087, 0.416, 0.604)
+        s.rod([1.304, 0.274, 0.076], [1.304, 1.301, 0.076], 0.042, pine)
+        s.box(0, 0.177, 0.131, 1.127, 0.238, 0.038, steel, 'plate')
+        s.sign('RX 17', 0, 2.041, 0.132, 0.822, 0.171, 0xe4d3a7)
       } else {
         s.tile(0, 1.448, 0.029, 1.863, 1.514, 0xb9b4a1, 'vent', 2, 1)
         for (const a of sides) s.rod([a * 0.337, 0.17, 0.129], [a * 0.337, height, 0.129], 0.046, steel)

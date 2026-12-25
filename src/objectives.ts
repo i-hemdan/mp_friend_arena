@@ -1,5 +1,5 @@
 import type { Plan, Team } from './maps/plan.ts'
-import { gap, inside, topAt, visible } from './physics.ts'
+import { clamp, gap, inside, radius, topAt, visible } from './physics.ts'
 import { home, modes, opposite, teams, type Player, type State } from './rules.ts'
 
 export function announce(s: State, message: string) {
@@ -16,9 +16,16 @@ export function dropFlag(s: State, plan: Plan, p: Player) {
     f.x = p.x
     f.z = p.z
     f.y = 0
-    // Death while jumping must leave a reachable flag on the correct deck.
+    // At the lip of a fort or bridge the carrier's feet can still be on
+    // the deck after their centre has crossed the edge. Keep the socket
+    // over the supporting surface instead of in the corner below it.
     for (const b of plan.blocks) {
-      if (inside(p, b, 0.001) && topAt(b, p) <= p.y + 0.1) f.y = Math.max(f.y, topAt(b, p))
+      if (!inside(p, b, b.kind === 'deck' || b.up ? radius : 0.001)) continue
+      const y = topAt(b, p)
+      if (y <= f.y || y > p.y + 0.1) continue
+      f.x = clamp(p.x, b.x - b.w / 2, b.x + b.w / 2)
+      f.z = clamp(p.z, b.z - b.d / 2, b.z + b.d / 2)
+      f.y = y
     }
     f.carrier = ''
     f.dropped = 15

@@ -33,8 +33,9 @@ function ramp(s: Stage, b: Block) {
       .rotateX(-slope)
       .translate(0, h / 2 - 0.015, 0)
     s.mesh(surface, 0xc0c3b3, 'metal')
-    for (let i = 1; i <= 18; i++) {
-      const t = i / 19
+    const treads = Math.round(span / 0.5)
+    for (let i = 1; i < treads; i++) {
+      const t = i / treads
       s.box(0, h * t + 0.006, (t - 0.5) * l, width - 0.128, 0.036, 0.073, i % 6 === 0 ? 0xad8c46 : 0x747566)
     }
     for (const k of sides) {
@@ -54,11 +55,14 @@ function ramp(s: Stage, b: Block) {
           z = (t: number) => (t - 0.5) * l
         const a = 0.383,
           e = 0.961
+        const posts = Math.ceil((l * (e - a)) / 1.7)
+        const uprights = Array.from({ length: posts - 1 }, (_, i) => a + ((e - a) * (i + 1)) / posts)
         s.pipe(
           [
             [u, h * a + 0.11, z(a)],
             [u, y(a) - 0.091, z(a)],
             [u, y(a) + 0.055, z(a) + 0.135],
+            ...uprights.map(t => [u, y(t), z(t)] as [number, number, number]),
             [u, y(e) - 0.063, z(e) - 0.136],
             [u, y(e) - 0.142, z(e)],
             [u, h * e + 0.118, z(e)],
@@ -67,17 +71,18 @@ function ramp(s: Stage, b: Block) {
           0xe2b14e,
           'paint',
           8,
-          24,
+          36,
         )
-        for (const t of [a, 0.579, 0.764, e]) {
-          s.rod([u, h * t + 0.105, z(t)], [u, y(t) - 0.015, z(t)], 0.041, 0x6a6345)
+        for (const t of [a, ...uprights, e]) {
+          if (t !== a && t !== e) s.rod([u, h * t + 0.105, z(t)], [u, y(t) - 0.015, z(t)], 0.041, 0x6a6345)
           s.box(u, h * t + 0.147, z(t), 0.184, 0.191, 0.136, beam)
         }
         s.rod([u, y(a) - 0.341, z(a)], [u, y(e) - 0.341, z(e)], 0.031, 0xa59863)
       }
       s.box(u, 0.124, 0, 0.159, 0.241, l, beam)
-      for (let i = 1; i <= 5; i++) {
-        const t = i / 5,
+      const bays = Math.round(l / 1.76)
+      for (let i = 1; i <= bays; i++) {
+        const t = i / bays,
           v = (t - 0.5) * l - 0.108,
           y = t * h - 0.096
         s.box(u, y * 0.5, v, 0.219, y, 0.157, 0x6e6754)
@@ -93,8 +98,8 @@ function ramp(s: Stage, b: Block) {
             6,
           )
         if (i > 1) {
-          s.beam([u, 0.156, v - l / 5 + 0.033], [u, y - 0.34, v], 0.107, beam)
-          if (i >= 4) s.beam([u, 0.152, v], [u, y - h / 5 - 0.342, v - l / 5], 0.105, beam)
+          s.beam([u, 0.156, v - l / bays + 0.033], [u, y - 0.34, v], 0.107, beam)
+          if (t >= 0.65) s.beam([u, 0.152, v], [u, y - h / bays - 0.342, v - l / bays], 0.105, beam)
         }
       }
     }
@@ -104,8 +109,28 @@ function ramp(s: Stage, b: Block) {
 function foundation(s: Stage, b: Block) {
   shell(s, b, 0xc0bdb0)
   const { top: h } = b
+  const ramp = s.plan.blocks.find(block => block.up)!
+  const opening = Math.min(ramp.w, ramp.d)
   faces(s, b, (l, k, across) => {
+    const bay = (l - opening) / 2
     for (const a of sides) {
+      // Fill the space beside the wider ramps with a drain and cable risers.
+      // Retain the original intake sizes out at the corners.
+      const width = bay - 4.07
+      s.at([a * (opening / 2 + width / 2), 0, 0], 0, () => {
+        s.box(0, 0.282, 0.029, width, 0.564, 0.124, 0x767769, 'concrete')
+        s.box(0, h - 0.215, 0.029, width, 0.421, 0.126, beam)
+        s.box(0, h - 0.172, 0.103, width, 0.162, 0.032, edge, 'concrete')
+        s.box(-a * (width / 2 - 0.164), 1.689, 0.048, 0.223, 3.373, 0.182, 0x9b988b, 'concrete')
+        s.tile(a * 0.243, 1.372, 0.035, 0.871, 1.326, 0x767e77, 'grate')
+        s.panel(a * 0.243, 0.709, 0.049, 1.229, 1.33, 0x5c4c37, 'leak')
+        for (const t of sides) {
+          const u = a * (-0.515 + t * 0.107)
+          s.rod([u, 0.064, 0.123], [u, h - 0.389, 0.123], 0.069, t < 0 ? steel : oxide)
+          for (const y of [0.664, 2.208, 3.203]) s.rod([u, y, 0.121], [u, y + 0.081, 0.121], 0.091, beam)
+        }
+        if (a > 0) fixture(s, 0.163, 2.81, 0.079, 0.846, 0xffdc93)
+      })
       // Each of the eight bays has a drain, intake or a service panel.
       s.at([a * (l / 2 - 2.035), 0, 0], 0, () => {
         s.box(0, 0.282, 0.029, 4.111, 0.564, 0.124, 0x767769, 'concrete')
@@ -137,13 +162,24 @@ function foundation(s: Stage, b: Block) {
         }
       })
     }
-    s.box(0, h + 0.008, -0.133, 4.786, 0.026, 0.229, steel)
-    for (const a of sides) s.box(a * 4.415, h + 0.004, -0.225, 3.81, 0.016, 0.155, 0xbf8146, 'concrete')
+    s.box(0, h + 0.008, -0.133, opening - 0.014, 0.026, 0.229, steel)
+    for (const a of sides)
+      s.box((a * (opening + bay)) / 2, h + 0.004, -0.225, bay - 0.31, 0.016, 0.155, 0xbf8146, 'concrete')
   })
   for (const a of sides) {
-    s.box(a * 2.581, h + 0.008, 0, 0.092, 0.019, 12.852, 0x766657)
-    s.box(0, h + 0.008, a * 2.581, 12.853, 0.019, 0.092, 0x766657)
-    s.flat(a * 3.923, h + 0.017, a * 3.862, 2.121, 1.694, 0x553c2b, 'scuff', a * 0.624)
+    const line = opening / 2 + 0.176
+    s.box(a * line, h + 0.008, 0, 0.092, 0.019, b.d - 0.148, 0x766657)
+    s.box(0, h + 0.008, a * line, b.w - 0.148, 0.019, 0.092, 0x766657)
+    s.flat(a * 5.86, h + 0.017, a * 5.793, 2.121, 1.694, 0x553c2b, 'scuff', a * 0.624)
+    s.at([a * 5.294, h, -a * 5.125], 0, () => {
+      s.cut(0, 0.008, 0, 1.543, 0.02, 1.237, 0.061, beam)
+      s.box(0, 0.021, 0, 1.395, 0.016, 1.106, 0x777767, 'plate')
+      for (const k of sides) {
+        s.box(k * 0.531, 0.035, 0, 0.069, 0.014, 0.281, dark)
+        for (const t of sides)
+          s.rod([k * 0.692, 0.021, t * 0.536], [k * 0.692, 0.044, t * 0.536], 0.034, steel, 'paint', 6)
+      }
+    })
   }
 }
 

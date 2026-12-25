@@ -8,18 +8,25 @@ export class Navigation {
   plan: Plan
   nodes: Node[] = []
   private columns: Node[][] = []
-  private width: number
+  private halfX: number
+  private halfZ: number
   private queue: Int32Array
   private previous: Int32Array
 
   constructor(plan: Plan) {
     this.plan = plan
-    this.width = 2 * plan.halfX + 1
-    for (let z = -plan.halfZ; z <= plan.halfZ; z++)
-      for (let x = -plan.halfX; x <= plan.halfX; x++) {
+    // An odd number of metres puts the perimeter halfway between cells.
+    // Keep world zero on the grid so lookup and construction agree.
+    this.halfX = Math.floor(plan.halfX)
+    this.halfZ = Math.floor(plan.halfZ)
+    for (let z = -this.halfZ; z <= this.halfZ; z++)
+      for (let x = -this.halfX; x <= this.halfX; x++) {
         const col: Node[] = []
-        const add = (y: number) => {
-          if (support(plan, { x, z }, y) !== y || col.some(n => n.y === y)) return
+        const add = (sample: number) => {
+          // At the lip of a ramp the player's feet may still touch the
+          // higher deck. Use the actual support height on both sides.
+          const y = support(plan, { x, z }, sample)
+          if (!Number.isFinite(y) || col.some(n => n.y === y)) return
           col.push({ x, z, y, index: this.nodes.length, neighbors: [] })
           this.nodes.push(col[col.length - 1])
         }
@@ -48,8 +55,8 @@ export class Navigation {
     this.previous = new Int32Array(this.nodes.length)
   }
   private column(x: number, z: number) {
-    if (Math.abs(x) > this.plan.halfX || Math.abs(z) > this.plan.halfZ) return
-    return this.columns[(z + this.plan.halfZ) * this.width + x + this.plan.halfX]
+    if (Math.abs(x) > this.halfX || Math.abs(z) > this.halfZ) return
+    return this.columns[(z + this.halfZ) * (2 * this.halfX + 1) + x + this.halfX]
   }
   nearest(p: Position) {
     let best: Node | undefined,

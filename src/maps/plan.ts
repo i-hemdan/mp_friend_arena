@@ -29,6 +29,8 @@ export type Model =
   | 'logs'
   | 'station'
   | 'hut'
+  | 'barracks'
+  | 'workshop'
   | 'radio'
   | 'sandbags'
   | 'cases'
@@ -56,6 +58,8 @@ const finish: Partial<Record<Model, Surface>> = {
   crate: 'wood',
   coil: 'wood',
   hut: 'wood',
+  barracks: 'wood',
+  workshop: 'wood',
   logs: 'wood',
   sandbags: 'gravel',
   radio: 'wood',

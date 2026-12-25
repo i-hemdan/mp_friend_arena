@@ -12,7 +12,11 @@ function label(x: number, z: number, text: string, size: number, fill: string) {
 export function diagram(plan: Plan, detail = true, routes = true) {
   const { halfX: x, halfZ: z } = plan
   const size = x / 24
+  // Keep the annotations legible as the floor plan grows. World geometry
+  // and the 2 m grid keep their measured coordinates.
+  const mark = z / 21
   const margin = 1.4
+  let elevations = ''
   let art = rect({ x: 0, z: 0, w: x * 2, d: z * 2 }, '#142022')
   for (const s of [-1, 1]) {
     art += rect(
@@ -22,9 +26,9 @@ export function diagram(plan: Plan, detail = true, routes = true) {
     )
   }
   if (detail) {
-    for (let i = -x + 2; i < x; i += 2)
+    for (let i = 2 - 2 * Math.ceil(x / 2); i < x; i += 2)
       art += `<path d="M${i},${-z} v${z * 2}" stroke="#d2fafa" opacity=".09" stroke-width=".06"/>`
-    for (let i = -z + 2; i < z; i += 2)
+    for (let i = 2 - 2 * Math.ceil(z / 2); i < z; i += 2)
       art += `<path d="M${-x},${i} h${x * 2}" stroke="#d2fafa" opacity=".09" stroke-width=".06"/>`
   }
   for (const b of plan.blocks) {
@@ -53,19 +57,25 @@ export function diagram(plan: Plan, detail = true, routes = true) {
           : '',
     )
     if (b.up) {
-      art += `<g transform="translate(${b.x} ${b.z}) rotate(${{ N: 0, E: 90, S: 180, W: 270 }[b.up]})" stroke="#96d2d5" stroke-width=".18" fill="none"><path d="M-1 0L0 -1L1 0M-1 1L0 0L1 1"/></g>`
+      art += `<g transform="translate(${b.x} ${b.z}) rotate(${{ N: 0, E: 90, S: 180, W: 270 }[b.up]}) scale(${mark})" stroke="#96d2d5" stroke-width=".18" fill="none"><path d="M-1 0L0 -1L1 0M-1 1L0 0L1 1"/></g>`
     }
-    if (b.kind === 'deck' && detail) art += label(b.x, b.z - b.d / 2 + 0.88, '+' + b.top, 0.8, '#c6ffff')
+    if (b.kind === 'deck' && detail) {
+      // Leave the siding cargo and gallery firing positions visible.
+      const u = plan.id === 'switchyard' ? b.x - b.w / 4 : b.x
+      const v = plan.id === 'turbine' ? b.z : b.z - b.d / 2 + 1.18 * mark
+      elevations += `<g transform="translate(${u} ${v}) scale(${mark})"><rect x="-1.68" y="-.63" width="3.36" height="1.26" rx=".18" fill="#142f38"/>${label(0, 0, '+' + b.top, 0.98, '#c6ffff')}</g>`
+    }
   }
   if (detail && routes) {
     for (const r of plan.routes) {
       const ink = { lane: '#ffaf59', flank: '#a8efa4', sight: '#ff7294' }[r.kind]
-      const dash = { lane: '', flank: '0.65 0.32', sight: '0.16 0.31' }[r.kind]
-      art += `<polyline points="${r.points.map(p => p.join(',')).join(' ')}" stroke="${ink}" fill="none" opacity=".93" stroke-linecap="round" stroke-linejoin="round" stroke-width="${r.kind === 'sight' ? 0.14 : 0.2}" stroke-dasharray="${dash}"/>`
+      const dash = { lane: [], flank: [0.65, 0.4], sight: [0.12, 0.36] }[r.kind]
+      art += `<polyline points="${r.points.map(([x, z]) => x + ',' + z).join(' ')}" stroke="${ink}" fill="none" opacity=".93" stroke-linecap="round" stroke-linejoin="round" stroke-width="${mark * (r.kind === 'sight' ? 0.16 : 0.22)}" stroke-dasharray="${dash.map(n => n * mark).join(' ')}"/>`
     }
     for (const p of plan.vantages)
-      art += `<g transform="translate(${p.x},${p.z})" stroke="#ff94ad" stroke-width=".16" fill="none"><circle r=".56"/><path d="M-.9 0H.9M0 -.9V.9"/></g>`
+      art += `<g transform="translate(${p.x},${p.z}) scale(${mark})" stroke="#ff94ad" stroke-width=".16" fill="none"><circle r=".56"/><path d="M-.9 0H.9M0 -.9V.9"/></g>`
   }
+  art += elevations
   if (detail)
     for (const s of plan.spawns)
       art += `<g transform="translate(${s.x} ${s.z}) rotate(${(-s.yaw * 180) / Math.PI}) scale(${size})"><path d="M0 -.69L.42 .45L0 .28L-.42 .45Z" fill="${team[s.side]}" stroke="#122425" stroke-width=".08"/></g>`

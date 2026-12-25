@@ -216,7 +216,22 @@ export function load(s: Stage, b: Block) {
           lumber(s, w, d, h)
           break
         case 'covered':
-          tarp(s, w, d, h, b.x < 0 ? 0xe9e8dc : 0x98b7c7)
+          if (w > 4.5) {
+            // Break the long loads into separately strapped pallets.
+            const count = Math.ceil(w / 3.5)
+            for (let i = 0; i < count; i++) {
+              const x = ((i + 0.5) / count - 0.5) * w
+              s.at([x, 0, 0], 0, () =>
+                tarp(
+                  s,
+                  w / count - 0.047,
+                  d,
+                  h - (i % 2) * 0.082,
+                  b.x < 0 ? (i % 2 ? 0xcfbea2 : 0xe9e8dc) : i % 2 ? 0x768eb1 : 0x98b7c7,
+                ),
+              )
+            }
+          } else tarp(s, w, d, h, b.x < 0 ? 0xe9e8dc : 0x98b7c7)
           break
         case 'coil':
           reel(s, w, d, h, b.x > 0 ? 0x875633 : 0x343939)
@@ -232,7 +247,7 @@ export function load(s: Stage, b: Block) {
 // The side of a pipe stack has a compact silhouette. Model the hollow
 // ends individually with a recessed cap and a retaining collar.
 export function pipeLoad(s: Stage, w: number, d: number, h: number) {
-  const nx = 4,
+  const nx = Math.round(d / 0.6),
     ny = 4,
     r = Math.min(d / nx, h / ny) / 2 - 0.013
   s.box(0, h / 2, 0, w - 0.161, h - 0.261, d - 0.428, 0x1c1917, 'plate')

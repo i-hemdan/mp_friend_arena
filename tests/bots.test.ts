@@ -91,7 +91,7 @@ test('every level stops a burst immediately at cover or spawn protection and mus
         return c.shoot
       }
       while (!step()) assert.ok(g.state.time < 1.5)
-      if (cover) foe.x = 4
+      if (cover) place(foe, 5, -6.4)
       else foe.shield = 1
       assert.ok(!sees(g.plan, bot, foe))
       assert.equal(step(), false)
@@ -111,8 +111,8 @@ test('bots need line of sight in their forward arc and cannot target shielded en
   assert.ok(sees(g.plan, bot, foe))
   foe.shield = 0.5
   assert.ok(!sees(g.plan, bot, foe))
-  place(bot, 3.2, 2)
-  place(foe, 3.2, -5)
+  place(bot, 4.8, 1.3)
+  place(foe, 4.8, -6.2)
   assert.ok(!sees(g.plan, bot, foe))
 })
 
@@ -142,11 +142,18 @@ test('a lone attacker uses the underpass and both banks at every difficulty', ()
       const g = new Match(members(), { mode: 'ctf', map: 'spillway', difficulty }, seed(i * 100))
       const [p, foe] = g.state.players
       p.bot = true
-      place(p, -20, 0)
-      place(foe, 25.5, 0)
+      place(p, -30, 0)
+      place(foe, 38.25, 0)
       for (let frame = 0; frame < 12 * 60 && p.x < -0.25; frame++) g.tick(dt)
       assert.ok(p.x >= -0.25)
-      crossings.add(Math.abs(p.z) < 3 ? 0 : Math.sign(p.z))
+      const deck = g.plan.blocks.find(b => b.kind === 'deck' && b.bottom > 0)!
+      if (Math.abs(p.z - deck.z) < deck.d / 2) {
+        assert.equal(p.y, 0, 'the direct attack goes under the bridge')
+        crossings.add(0)
+      } else {
+        assert.ok(Math.abs(p.z) >= 24, 'the flank goes around the end of the ramp')
+        crossings.add(Math.sign(p.z))
+      }
     }
     assert.deepEqual(crossings, new Set([0, -1, 1]))
   }
@@ -174,7 +181,7 @@ test('walls muffle step sounds, and quiet movement is audible only within range'
   assert.ok(!audibleStep(g.plan, a, b))
   b.stepStance = 'stand'
   assert.ok(audibleStep(g.plan, a, b))
-  place(a, 3.2, 2)
-  place(b, 3.2, -5)
+  place(a, 4.8, 1.3)
+  place(b, 4.8, -6.2)
   assert.ok(stepMix(g.plan, a, b).blocked)
 })

@@ -5,8 +5,9 @@ import { dark, steel } from './structure.ts'
 import { roads } from './highland.ts'
 
 export function pines(s: Stage, axis: number, edge: number, extent: number) {
-  for (let i = 0; i < 26; i++) {
-    const x = (i / 25 - 0.5) * extent * 2
+  const gaps = Math.round((extent * 2) / 2.32)
+  for (let i = 0; i <= gaps; i++) {
+    const x = (i / gaps - 0.5) * extent * 2
     const z = edge + Math.sign(edge) * (6 + Math.sin(i * 5) * 1.4)
     const y = 11 + Math.sin(i * 43 + axis * 12) * 3.3 + Math.cos(i * 12) * 2
     const a = axis ? z : x,
@@ -171,7 +172,7 @@ function windsock(s: Stage, x: number, z: number) {
 export function relay(s: Stage) {
   const { halfZ: Z } = s.plan
   for (const k of sides) {
-    const x = k * 23,
+    const x = k * 34.5,
       z = -k * (Z + 4),
       h = k < 0 ? 17 : 21
     antenna(s, x, z, h)
@@ -181,30 +182,24 @@ export function relay(s: Stage) {
       s.rod([x + a * 0.407, h * 0.698, z], [x + a * 0.411, h + 0.619, z], 0.048, 0x44494b)
     }
     // An elevated feed carries power out to the field beyond the logging road.
-    const x1 = 4 * k,
+    const x1 = 6 * k,
+      end = -36.72 * k,
       z1 = -k * (Z + 2.64)
     s.rod([x1, 0, z1], [x1, 9.612, z1], 0.165, 0x967657, 'wood', 9, 0.119)
     s.box(x1, 8.904, z1, 0.193, 0.151, 2.339, 0x774b37)
-    s.rod(
-      [-24.48 * k, 0, z1 - 4.715 * k],
-      [-24.48 * k, 10.87, z1 - 4.715 * k],
-      0.18,
-      0x84654b,
-      'wood',
-      9,
-      0.137,
-    )
-    s.box(-24.48 * k, 10.565, z1 - 4.715 * k, 0.234, 0.161, 2.254, 0x644532)
+    s.rod([end, 0, z1 - 4.715 * k], [end, 10.87, z1 - 4.715 * k], 0.18, 0x84654b, 'wood', 9, 0.137)
+    s.box(end, 10.565, z1 - 4.715 * k, 0.234, 0.161, 2.254, 0x644532)
+    s.box(x, 9.13, z, 0.217, 0.188, 1.918, steel)
     for (const a of sides) {
       const zz = z1 + a * 0.869
       s.rod([x1, 8.933, zz], [x1, 9.25, zz], 0.116, 0x878276)
       s.pipe(
         [
           [x, 9.23, z + a * 0.779],
-          [k * 13.372, 7.478, zz - k * 0.681],
+          [(x + x1) / 2, 7.478, zz - k * 0.681],
           [x1, 9.229, zz],
-          [-6.431 * k, 6.884, zz - 0.919 * k],
-          [-24.48 * k, 10.591, zz - 4.715 * k],
+          [-9.647 * k, 6.884, zz - 0.919 * k],
+          [end, 10.591, zz - 4.715 * k],
         ],
         0.031,
         dark,
@@ -214,7 +209,7 @@ export function relay(s: Stage) {
       )
     }
   }
-  windsock(s, -8.116, -Z - 1.67)
+  windsock(s, -12.174, -Z - 1.67)
   tram(s)
   roads(s)
   pivot(s)

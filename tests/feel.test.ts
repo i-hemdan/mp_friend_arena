@@ -109,7 +109,7 @@ test('a guest recovers from a denied jump, a new life and a stalled connection',
 
 test('guest smoothing stays on the ramp and cannot pull a player through cover', () => {
   const { a, m } = duel()
-  place(a, 7.3, 2.34)
+  place(a, 10.95, 4.04)
   a.vz = 5.45
   const inCover = body(a),
     predict = new GuestMotion()
@@ -118,8 +118,8 @@ test('guest smoothing stays on the ramp and cannot pull a player through cover',
     assert.ok(Number.isFinite(support(m.plan, inCover, inCover.y)))
   }
   predict.reset()
-  place(a, 0, 12.5, 1.675)
-  const onRamp = { ...body(a), z: 13, y: (3.35 * 3) / 7 }
+  place(a, 0, 18.75, 1.675)
+  const onRamp = { ...body(a), z: 19.5, y: (3.35 * 3) / 7 }
   for (let i = 0; i < 48; i++) {
     predict.update(maps.spillway, onRamp, a, idle(), i * dt, dt)
     near(onRamp.y, support(maps.spillway, onRamp, onRamp.y))
@@ -132,7 +132,7 @@ test('ledge grace is brief and consumed by takeoff even with a second press', ()
   const m = game('ffa', 'spillway'),
     [a, b] = m.state.players
   for (const p of [a, b]) {
-    place(p, 2.57, 0, 3.35)
+    place(p, 3.695, 0, 3.35)
     move(m.plan, p, 0.07, 0, dt)
     assert.ok(!p.grounded && p.vy < 0)
   }
@@ -186,19 +186,20 @@ test('view lags rapid turns, settles at rest, honours all motion controls and ha
 test('surface rays match the damage sweep on slopes, undersides, metal, wood and open sky', () => {
   const down = { x: 0, y: -1, z: 0 },
     up = { x: 0, y: 1, z: 0 }
-  const ramp = traceMap(maps.spillway, point(0, 12.5, 6), down)
-  near(ramp.t, rayMap(maps.spillway, point(0, 12.5, 6), down))
+  const ramp = traceMap(maps.spillway, point(0, 18.75, 6), down)
+  near(ramp.t, rayMap(maps.spillway, point(0, 18.75, 6), down))
   near(ramp.at.y, 1.675)
-  assert.ok(ramp.normal.z > 0.4 && ramp.normal.y > 0.89)
+  near(ramp.normal.z, 3.35 / Math.hypot(10.5, 3.35))
+  near(ramp.normal.y, 10.5 / Math.hypot(10.5, 3.35))
   const lower = traceMap(maps.spillway, point(0, 0, 1), up)
   near(lower.at.y, 2.99)
   assert.equal(lower.normal.y, -1)
-  assert.equal(traceMap(maps.spillway, point(7, 0, 2), up).surface, 'sky')
-  assert.equal(traceMap(maps.vault, point(0, -9, 1), down).surface, 'wood')
+  assert.equal(traceMap(maps.spillway, point(10.5, 0, 2), up).surface, 'sky')
+  assert.equal(traceMap(maps.vault, point(0, -13.5, 1), down).surface, 'wood')
   assert.equal(traceMap(maps.vault, point(0, 0, 1), down).surface, 'metal')
-  assert.equal(traceMap(maps.spillway, point(5, 13, 1), down).surface, 'gravel')
-  assert.equal(traceMap(maps.vault, point(0, -9, 1), up).surface, 'concrete')
-  const side = traceMap(maps.vault, point(7.3, 1, 1), direction(Math.PI, 0))
+  assert.equal(traceMap(maps.spillway, point(7.5, 19.5, 1), down).surface, 'gravel')
+  assert.equal(traceMap(maps.vault, point(0, -13.5, 1), up).surface, 'concrete')
+  const side = traceMap(maps.vault, point(10.95, 2.7, 1), direction(Math.PI, 0))
   assert.equal(side.surface, 'metal')
   assert.equal(side.normal.z, -1)
 })
@@ -264,9 +265,9 @@ test('near misses require an exposed listener beside a finite bullet path', () =
   ray.impacts[0].target = b.id
   assert.equal(closestPass(m.plan, b, ray), undefined)
   // A line over low cover can pass close to a prone ear with metal between.
-  place(b, 7.3, 2.3)
+  place(b, 10.95, 4)
   b.stance = 'prone'
-  assert.equal(closestPass(m.plan, b, shot(point(5, 3.28, 1.19), point(9, 3.28, 1.19))), undefined)
+  assert.equal(closestPass(m.plan, b, shot(point(8.65, 4.98, 1.19), point(12.65, 4.98, 1.19))), undefined)
 })
 
 test('gun reports crossfade with range, reflections change between buildings, decks and open ground', () => {
@@ -290,12 +291,12 @@ test('debris rests on either bridge level, cannot launch through low cover and s
     assert.ok(p.touches > 0 && p.stopped)
     near(p.pos.y, floor + 0.017, 0.003)
   }
-  const blocked = safeStart(maps.vault, point(7.3, 2, 0.8), new Vector3(7.3, 0.9, 3.5), 0.05)
-  assert.ok(blocked.z < 2.66)
-  const ramp = new Loose(new Vector3(0, 2.4, 12.5), new Vector3(), 0.017, 0.3, 11)
+  const blocked = safeStart(maps.vault, point(10.95, 3.7, 0.8), new Vector3(10.95, 0.9, 5.2), 0.05)
+  assert.ok(blocked.z < 4.36)
+  const ramp = new Loose(new Vector3(0, 2.4, 18.75), new Vector3(), 0.017, 0.3, 11)
   ramp.advance(maps.spillway, 3)
   assert.ok(ramp.stopped && ramp.touches > 0)
-  near(ramp.pos.y, 0.017 + ((16 - ramp.pos.z) * 3.35) / 7, 0.003)
+  near(ramp.pos.y, 0.017 + ((24 - ramp.pos.z) * 3.35) / 10.5, 0.003)
 })
 
 test('a fall releases a separate gun, reports one body contact and leaves player state untouched', () => {

@@ -45,16 +45,23 @@ function inspection(s: Stage) {
 }
 
 function hoist(s: Stage, z: number) {
-  const h = 6.818
+  const h = 6.818,
+    rail = 15.54,
+    run = s.plan.halfZ - 3.8
   for (const k of sides) {
-    s.box(k * 10.358, h + 0.174, 0, 0.265, 0.259, 37, navy)
-    s.box(k * 10.358, h + 0.045, z, 0.973, 0.297, 1.572, steel)
-    s.box(0, h, z + 0.283 * k, 20.75, 0.41, 0.211, 0xb76a1d)
-    for (const a of sides) s.box(0, h + 0.214 * a, z + 0.283 * k, 20.98, 0.076, 0.289, gold)
-    for (let i = -5; i <= 5; i++) s.box(i * 1.91, h, z + 0.391 * k, 0.083, 0.395, 0.103, 0x8b4218)
+    s.box(k * rail, h + 0.174, 0, 0.265, 0.259, run * 2, navy)
+    for (let j = -4; j <= 4; j++) {
+      const v = j * 6.27
+      s.box(k * rail, 7.54, v, 0.137, 0.93, 0.183, steel)
+      s.box(k * rail, 7.175, v, 0.42, 0.107, 0.313, navy)
+    }
+    s.box(k * rail, h + 0.045, z, 0.973, 0.297, 1.572, steel)
+    s.box(0, h, z + 0.283 * k, rail * 2 + 0.034, 0.41, 0.211, 0xb76a1d)
+    for (const a of sides) s.box(0, h + 0.214 * a, z + 0.283 * k, rail * 2 + 0.264, 0.076, 0.289, gold)
+    for (let i = -8; i <= 8; i++) s.box(i * 1.86, h, z + 0.391 * k, 0.083, 0.395, 0.103, 0x8b4218)
   }
   // The hook hangs beside the tool trolley, above head height.
-  const x = z > 0 ? 3.393 : -1.847
+  const x = z > 0 ? 4.41 : -2.77
   s.cut(x, h - 0.461, z, 1.63, 0.526, 1.173, 0.085, 0x756245)
   s.box(x, h - 0.491, z, 1.461, 0.252, 1.202, 0xffdfaf, 'hazard')
   for (const k of sides) {
@@ -163,11 +170,11 @@ function spindle(s: Stage) {
         s.pipe(
           [
             [u, 7.557, 2.177],
-            [u, 7.557, 10.917],
-            [u, 7.541, 11.793],
-            [u, 7.337, 12.267],
-            [u, 6.84, 12.526],
-            [u, 5.464, 12.526],
+            [u, 7.557, 17.217],
+            [u, 7.541, 18.093],
+            [u, 7.337, 18.567],
+            [u, 6.84, 18.826],
+            [u, 5.464, 18.826],
           ],
           r,
           color,
@@ -175,39 +182,58 @@ function spindle(s: Stage) {
           10,
           20,
         )
-        for (const z of [2.74, 5.54, 8.54, 11.471]) {
+        for (const z of [2.74, 5.54, 8.54, 11.471, 14.481, 17.52]) {
           s.rod([u, 7.567, z - 0.047], [u, 7.567, z + 0.047], r + 0.073, smoke, 'paint', 10)
           s.rod([u, 7.567, z + 0.044], [u, 7.567, z + 0.073], r + 0.058, 0xba9072, 'paint', 10)
         }
         for (const y of [5.571, 6.342])
-          s.rod([u, y - 0.085, 12.526], [u, y + 0.074, 12.526], r + 0.098, steel, 'paint', 10)
-        for (const z of [5.518, 8.509])
+          s.rod([u, y - 0.085, 18.826], [u, y + 0.074, 18.826], r + 0.098, steel, 'paint', 10)
+        for (const z of [5.518, 8.509, 11.445, 14.465, 17.5])
           s.rod([a * 0.885, 7.197, z], [a * 0.885, 7.973, z], 0.023, steel, 'paint', 5)
       }
-      for (const z of [5.518, 8.509]) s.box(0, 7.183, z, 1.913, 0.092, 0.118, steel)
+      for (const z of [5.518, 8.509, 11.445, 14.465, 17.5]) s.box(0, 7.183, z, 1.913, 0.092, 0.118, steel)
     })
 }
 
 // Spindle, cooling jacket and inspection ports sit inside the stepped
 // set of solids shared with the simulation.
 export function turbine(s: Stage) {
-  hoist(s, 11.45)
+  hoist(s, 16.87)
   for (const a of sides) {
     // Removable covers for the instrument lines run to the ends of the
     // core. A row of fasteners marks where each plate can be lifted.
-    const z = 10.462 * a
-    for (let j = -3; j <= 3; j++) {
+    const z = 15.675 * a
+    for (let j = -5; j <= 5; j++) {
       const x = j * 1.834
       s.box(x, 0.006, z, 1.825, 0.012, 0.229, 0x5c5862, 'plate')
       s.box(x, 0.009, z - 0.105, 1.825, 0.009, 0.021, 0x383840)
       for (const t of sides)
         s.rod([x + t * 0.821, 0.013, z], [x + t * 0.821, 0.023, z], 0.033, 0x9b9284, 'paint', 6)
     }
-    s.box(0, 0.006, a * 10.593, 13.615, 0.012, 0.034, 0x4d515c)
+    s.box(0, 0.006, a * 15.806, 20.16, 0.012, 0.034, 0x4d515c)
     for (const t of sides) {
-      const u = t * 4.594
-      s.flat(u, 0.007, 9.955 * a, 1.712, 1.193, 0x211d2c, 'scuff', a * t * 0.417)
-      s.flat(t * 2.193, 0.008, 12.906 * a, 0.176, 3.748, 0x382828, 'tread', 0.156 * a)
+      const u = t * 6.894
+      s.flat(u, 0.007, 14.955 * a, 1.712, 1.193, 0x211d2c, 'scuff', a * t * 0.417)
+      s.flat(t * 3.17, 0.008, 19.18 * a, 0.176, 3.748, 0x382828, 'tread', 0.156 * a)
+      // A covered instrument duct turns towards the switchgear at the
+      // corner of the machine. The access lids sit flush with the floor.
+      const conduit = t * 5.986
+      s.box(conduit, 0.005, a * 11.012, 0.282, 0.012, 9.089, smoke)
+      for (let i = 0; i < 6; i++) {
+        const v = a * (7.22 + i * 1.516)
+        s.box(conduit, 0.012, v, 0.219, 0.007, 1.497, 0x666573, 'plate')
+        s.box(conduit, 0.017, v + 0.66 * a, 0.113, 0.006, 0.034, navy)
+      }
+      s.at([conduit, 0, a * 5.984], t === a ? 0 : half, () => {
+        s.box(0, 0.006, 0, 1.124, 0.014, 1.075, smoke)
+        s.box(0, 0.014, 0, 1.028, 0.009, 0.976, 0x737282, 'plate')
+        s.flat(0, 0.02, 0, 0.647, 0.543, 0x44414a, 'grate')
+        for (const k of sides) {
+          s.box(0, 0.022, k * 0.368, 0.271, 0.012, 0.058, smoke)
+          for (const j of sides)
+            s.rod([k * 0.438, 0.017, j * 0.401], [k * 0.438, 0.037, j * 0.401], 0.037, brass, 'paint', 6)
+        }
+      })
     }
     s.box(0, 0.006, a * 5.598, 8.981, 0.012, 0.077, 0xbe8c4b, 'concrete')
     s.box(a * 5.598, 0.006, 0, 0.077, 0.012, 8.981, 0xbe8c4b, 'concrete')
@@ -617,24 +643,25 @@ function hallWall(s: Stage, b: Block) {
     s,
     b,
     l => {
-      const bays = 6,
+      const bays = 2 * Math.round(l / 12.75),
         pitch = l / bays
       s.box(0, 0.237, 0.018, l, 0.474, 0.044, steel)
       for (let i = 0; i < bays; i++) {
         const u = l * ((i + 0.5) / bays - 0.5)
         s.box(u, h - 1.525, 0.056, pitch - 0.547, 2.166, 0.112, smoke)
         s.tile(u, h - 1.531, 0.119, pitch - 0.774, 1.981, i % 3 ? 0x969bff : 0x6b78d1, 'glass', 3)
-        if (i === 2 || i === 3) s.panel(u, h - 1.371, 0.175, pitch, 5.811, 0x465dec, 'glow')
+        const centre = Math.abs(i + 0.5 - bays / 2)
+        if (centre < 1) s.panel(u, h - 1.371, 0.175, pitch, 5.811, 0x465dec, 'glow')
         for (const k of sides)
           s.box(u + (k * (pitch - 0.774)) / 6, h - 1.531, 0.152, 0.091, 2.031, 0.089, smoke)
         s.box(u, h - 2.611, 0.107, pitch - 0.391, 0.143, 0.198, steel)
         s.box(u + pitch * 0.5, h * 0.5, 0.039, 0.351, h, 0.162, 0x82858f, 'concrete')
         s.pool(u, h - 1.59, 1.924, 0x3c5bff, 4.844, 2.321)
-        if (i === 0 || i === 5 || (!axial && (i === 1 || i === 4))) continue
-        if (axial && (i === 2 || i === 3)) {
+        if (Math.abs(u) > (axial ? 24 : 12)) continue
+        if (axial && centre < 1) {
           shutter(s, u, 0, 0.062, 5.129, 3.734, 0x6a707c)
           fixture(s, u, 4.118, 0.139, 1.681, 0x94bcff)
-        } else if (i === 2 || i === 4) {
+        } else if (i % 2 === 0) {
           s.at([u, 0, 0], 0, () => bankOfMeters(s, pitch * 0.672, 4.865, 0xce9627))
         } else {
           s.at([u, 0, 0], 0, () => {
@@ -667,14 +694,18 @@ export function plantWall(s: Stage, b: Block) {
       if (outward || l < 2.65) return
       s.box(0, 4.542, 0.035, l, 0.23, 0.123, 0x726b65)
       if (l >= 4) {
-        s.tile(0, 6.23, 0.042, l - 0.356, 1.79, 0x7b6b5c, 'brick', 2, 1)
-        if (Math.abs(z) < 15 && x * z > 0) {
+        s.tile(0, 6.23, 0.042, l - 0.356, 1.79, 0x7b6b5c, 'brick', Math.ceil(l / 2.85), 1)
+        if (Math.abs(z) < 21 && x * z > 0) {
           toolWall(s, 0)
           fixture(s, 0, 3.044, 0.114, 1.874)
           mat(s, 3.174)
           s.panel(-0.856, 3.83, 0.035, 1.524, 1.109, 0x492513, 'leak')
         } else if (z > 0) bankOfMeters(s, l - 0.738, 4.642, copper)
-        else shutter(s, 0, 0, 0.023, l - 0.428, 3.88, 0x748287)
+        else {
+          const doors = Math.ceil(l / 6.8)
+          for (let i = 0; i < doors; i++)
+            shutter(s, l * ((i + 0.5) / doors - 0.5), 0, 0.023, l / doors - 0.528, 3.88, 0x748287)
+        }
       } else {
         pressureLine(s, -0.593, 4.677, 1.131, copper)
         pressureLine(s, 0.047, 4.677, 1.513, 0x94432b)
@@ -752,6 +783,8 @@ export function gallery(s: Stage, b: Block) {
   } else {
     const { x, z, w, d, bottom, top } = b
     shell(s, b, 0xd5ddf1, 'grate')
+    const count = Math.floor((d / 2 - 1.35) / 1.5)
+    const span = (d / 2 - 1.55) / count
     for (const k of sides) {
       s.box(x + k * w * 0.5, top - 0.158, z, 0.123, 0.331, d, steel)
       s.box(x + k * (w / 2 - 0.103), top + 0.006, z, 0.129, 0.012, d, 0xbb8532)
@@ -768,14 +801,14 @@ export function gallery(s: Stage, b: Block) {
           'paint',
           6,
         )
-      for (let j = -3; j <= 3; j++) s.box(u, bottom - 0.084, z + 1.57 * j, 0.382, 0.038, 0.079, grey)
+      for (let j = -count; j <= count; j++) s.box(u, bottom - 0.084, z + span * j, 0.382, 0.038, 0.079, grey)
     }
-    for (let j = -3; j <= 3; j++) {
-      const v = z + j * 1.571
+    for (let j = -count; j <= count; j++) {
+      const v = z + j * span
       s.box(x, top + 0.005, v, w - 0.241, 0.012, 0.069, steel)
-      if (j < 3) {
-        const g = new T.BoxGeometry(0.062, 0.014, Math.hypot(w - 0.434, 1.57))
-        g.rotateY((j % 2 ? 1 : -1) * Math.atan2(w - 0.434, 1.57)).translate(x, top + 0.012, v + 0.785)
+      if (j < count) {
+        const g = new T.BoxGeometry(0.062, 0.014, Math.hypot(w - 0.434, span))
+        g.rotateY((j % 2 ? 1 : -1) * Math.atan2(w - 0.434, span)).translate(x, top + 0.012, v + span / 2)
         s.mesh(g, 0x9098a2)
       }
       s.box(x, bottom + 0.039, v, w, 0.097, 0.119, navy)

@@ -327,12 +327,17 @@ function vestibule(s: Stage, x: number) {
     s.box(0, 0.017, 1.538 + k * 1.073, 3.749, 0.006, 0.015, brass, 'brass')
     s.box(k * 1.873, 0.017, 1.538, 0.015, 0.006, 2.157, brass, 'brass')
     s.box(k * 1.712, 1.726, 0.114, 0.086, 3.451, 0.157, bronze, 'brass')
-    s.box(k * 0.875, 2.29, 0.176, 1.201, 0.083, 0.058, bronzeDark)
-    for (const a of sides) s.box(k * 0.811 + a * 0.536, 2.29, 0.178, 0.071, 0.861, 0.077, bronzeDark)
-    for (const v of [0.496, 2.813])
-      s.rod([k * 1.559, v, 0.196], [k * 1.559, v + 0.241, 0.196], 0.05, bronze, 'brass')
-    s.box(k * 0.814, 1.17, 0.182, 0.158, 0.437, 0.049, 0x6b4d31, 'brass')
+    s.box(k * 1.16, 1.224, 0.146, 0.086, 2.448, 0.092, bronze, 'brass')
+    s.box(k * 1.409, 1.144, 0.09, 0.401, 2.285, 0.054, bronzeDark)
+    s.panel(k * 1.409, 1.68, 0.126, 0.322, 1.259, 0x997246, 'grille')
+    for (const v of [0.247, 1.125, 2.037])
+      s.rod([k * 1.097, v, 0.193], [k * 1.097, v + 0.163, 0.193], 0.036, bronze, 'brass')
+    s.box(k * 0.239, 1.043, 0.171, 0.154, 0.331, 0.044, 0x6b4d31, 'brass')
   }
+  // A framed transom fits the two pedestrian leaves into the high stone reveal.
+  s.tile(0, 2.906, 0.139, 3.24, 0.795, 0xe4ba79, 'grille', 3)
+  for (const y of [2.431, 3.343]) s.box(0, y, 0.16, 3.39, 0.119, 0.095, bronze, 'brass')
+  for (const k of [-1, 0, 1]) s.box(k * 0.849, 2.908, 0.16, 0.051, 0.859, 0.065, bronzeDark)
   s.box(0, 0.025, 0.136, 3.585, 0.05, 0.283, steel)
   s.box(1.974, 1.453, 0.107, 0.262, 0.479, 0.143, bronzeDark)
   for (let i = -1; i <= 1; i++)
@@ -354,10 +359,11 @@ function gallery(s: Stage, b: Block) {
         // Secure access doors pick up the accent of this side of the bank.
         s.box(0, 1.71, 0.054, 3.6, 3.42, 0.105, dark)
         for (const k of sides) {
-          s.box(k * 0.811, 1.61, 0.124, 1.595, 3.22, 0.084, team(x))
-          s.panel(k * 0.811, 2.29, 0.173, 1.01, 0.702, 0xe0c892, 'grille')
-          s.box(k * 0.811, 1.321, 0.2, 1.25, 0.113, 0.11, bronze, 'brass')
-          s.box(k * 0.811, 0.24, 0.181, 1.59, 0.451, 0.024, 0xb2a797, 'blued')
+          s.box(k * 0.562, 1.199, 0.124, 1.095, 2.398, 0.084, team(x))
+          s.box(k * 0.562, 1.701, 0.176, 0.827, 0.799, 0.057, bronzeDark)
+          s.panel(k * 0.562, 1.701, 0.207, 0.742, 0.71, 0xe0c892, 'grille')
+          s.box(k * 0.562, 1.053, 0.206, 0.851, 0.091, 0.09, bronze, 'brass')
+          s.box(k * 0.562, 0.197, 0.181, 1.074, 0.36, 0.024, 0xb2a797, 'blued')
           sconce(s, k * 2.29, 2.3, 0.083)
         }
         s.box(0, 3.595, 0.03, 3.96, 0.19, 0.178, bronzeDark)
@@ -367,21 +373,28 @@ function gallery(s: Stage, b: Block) {
           s.flat(a * 0.608, 0.024, 2.816, 0.176, 4.119, 0x302417, 'tread', -0.064)
         }
       }
+      // Leave the doors and lift at their original size. Repeat full
+      // window bays up to each corner, skipping the partition abutments.
+      const run = (end ? s.plan.halfZ : s.plan.halfX) - 2.82
+      const count = Math.round(run / 3.65),
+        bay = run / count
       for (const k of sides)
-        for (let i = 0; i < (end ? 3 : 4); i++) {
-          const u = k * (4.349 + i * 3.694)
-          if (Math.abs(u) > l * 0.5 - 1.5) continue
-          s.box(u + k * 1.73, h * 0.5, 0.045, 0.19, h, 0.103, stone, 'concrete')
-          s.box(u + k * 1.73, h - 0.247, 0.066, 0.328, 0.334, 0.143, bronze, 'brass')
-          if (end ? i === 0 || i === 2 : i === 0 && z > 0) {
-            s.tile(u, 2.493, 0.061, 2.64, 1.861, 0xceae71, 'grille', 2, 1)
-            s.box(u, 1.502, 0.092, 2.85, 0.103, 0.211, bronzeDark)
+        for (let i = 0; i < count; i++) {
+          const u = k * (2.82 + (i + 0.5) * bay)
+          if (!end && Math.abs(Math.abs(u) - 14.58) < 2.6) continue
+          s.box(u + k * (bay / 2 - 0.12), h * 0.5, 0.045, 0.19, h, 0.103, stone, 'concrete')
+          s.box(u + k * (bay / 2 - 0.12), h - 0.247, 0.066, 0.328, 0.334, 0.143, bronze, 'brass')
+          if (end ? i % 2 === 0 : (i === 0 || i === 4) && z > 0) {
+            s.tile(u, 2.359, 0.061, 2.64, 2.129, 0xceae71, 'grille', 2, 1)
+            s.box(u, 1.226, 0.124, 2.85, 0.103, 0.267, bronzeDark)
             if (i === 0) {
-              wicket(s, u)
-              dispatch(s, u + (end ? -k : k) * 0.923, (end ? x : z) * k > 0)
+              s.at([0, -0.276, 0.013], 0, () => {
+                wicket(s, u)
+                dispatch(s, u + (end ? -k : k) * 0.923, (end ? x : z) * k > 0)
+              })
             }
             sconce(s, u + k * 1.49, 2.48, 0.084)
-          } else if ((i === 3 || end) && z >= 0) {
+          } else if ((i === 2 || i === 5 || end) && z >= 0) {
             deposit(s, 2.87, 1.785, u, 1.965, 0.072)
           } else {
             s.panel(u, 2.871, 0.045, 2.13, 0.74, 0xc2b7a4, 'vent')
@@ -403,7 +416,7 @@ function gallery(s: Stage, b: Block) {
 export function bankWall(s: Stage, b: Block) {
   if (b.kind === 'edge') return gallery(s, b)
   const { w, d, x, z, top: h } = b
-  const center = Math.abs(x) < 4
+  const center = Math.abs(x) < 6
   shell(s, b, center ? 0xe5d7c1 : stone)
   s.at([x, 0, z], 0, () => {
     wainscot(s, w, d, h)
@@ -448,9 +461,13 @@ export function bankWall(s: Stage, b: Block) {
       } else {
         const files = across && z > 0
         if (files) records(s, l - 0.789, 2.034, 1.449, x * 4 + k * 13)
-        else s.tile(0, 2.466, 0.048, l - 0.789, 2.034, 0xe9dbbf, 'grille', 3, 1)
+        else {
+          const openings = Math.round((l - 0.789) / 1.72)
+          s.tile(0, 2.466, 0.048, l - 0.789, 2.034, 0xe9dbbf, 'grille', openings, 1)
+          for (let j = 1; j < openings; j++)
+            s.box((j / openings - 0.5) * (l - 0.789), 2.466, 0.089, 0.075, 2.116, 0.091, bronzeDark)
+        }
         for (const i of sides) {
-          if (!files) s.box((i * (l - 0.789)) / 6, 2.466, 0.089, 0.075, 2.116, 0.091, bronzeDark)
           s.box(0, 2.466 + i * 1.048, 0.095, l - 0.68, 0.105, 0.144, gilt, 'brass')
         }
         if (!files && x * k > 0) sconce(s, 0, 3.824, 0.093, 0.496)
@@ -516,13 +533,18 @@ function drawers(s: Stage, w: number, d: number, h: number) {
     })
     const y = (h - 0.19) / 2
     s.at([0, 0.06, k * (d / 2 - 0.035)], k === 1 ? 0 : Math.PI, () => {
-      for (const t of sides) {
-        const v = y + (t * (y - 0.045)) / 2
-        s.box(0, v, 0.01, w - 0.113, y - 0.076, 0.06, 0x5e6960)
-        s.box(0, v + 0.064, 0.046, 0.297, 0.118, 0.021, bronze, 'brass')
-        s.box(0, v + 0.064, 0.059, 0.24, 0.071, 0.012, 0xe0d5bc)
-        s.box(0, v - 0.068, 0.084, 0.259, 0.044, 0.078, bronzeDark)
-      }
+      const count = Math.round(w / 0.83)
+      const width = (w - 0.096) / count
+      for (let i = 0; i < count; i++)
+        s.at([(i + 0.5 - count / 2) * width, 0, 0], 0, () => {
+          for (const t of sides) {
+            const v = y + (t * (y - 0.045)) / 2
+            s.box(0, v, 0.01, width - 0.017, y - 0.076, 0.06, 0x5e6960)
+            s.box(0, v + 0.064, 0.046, 0.297, 0.118, 0.021, bronze, 'brass')
+            s.box(0, v + 0.064, 0.059, 0.24, 0.071, 0.012, 0xe0d5bc)
+            s.box(0, v - 0.068, 0.084, 0.259, 0.044, 0.078, bronzeDark)
+          }
+        })
     })
   }
   s.cut(0, h - 0.043, 0, w, 0.087, d, 0.051, 0x825435, 'wood')
@@ -675,37 +697,41 @@ function stacks(s: Stage, b: Block) {
         s.box(u, h / 2, 0.049, 0.101, h, 0.119, iron)
         s.box(0, h * 0.5 + a * 0.943, 0.047, l - 0.123, 0.122, 0.092, bronze, 'brass')
       }
-      for (let j = 0; j < 3; j++) {
-        const y = 0.568 + j * 0.658
-        const open = across && k > 0 && j === (x > 0 ? 2 : 1)
-        const z = open ? 0.134 : 0.023
-        s.box(0, y, 0.038, l - 0.374, 0.611, 0.053, 0x192925)
-        if (open) {
-          s.box(0, y - 0.233, 0.152, l - 0.471, 0.03, 0.187, iron)
-          for (let t = 0; t < 5; t++)
-            s.box(
-              0,
-              y + 0.049,
-              0.073 + 0.023 * t,
-              l - 0.593,
-              0.479 + Math.cos(t * 7) * 0.025,
-              0.017,
-              [0xad6e3a, 0x877555, 0xb0935d, 0x778066, 0xb06939][t],
-            )
-          for (const a of sides) s.box(a * (l / 2 - 0.249), y - 0.042, 0.141, 0.047, 0.481, 0.135, bronzeDark)
+      // A wider bank holds more files. Each drawer keeps a short pull,
+      // separate lock and card slot at arm's reach.
+      const count = Math.round((l - 0.31) / 0.85)
+      const width = (l - 0.31) / count
+      for (let i = 0; i < count; i++)
+        for (let j = 0; j < 5; j++) {
+          const open = across && k > 0 && i === 1 && j === (x > 0 ? 2 : 1)
+          const y = 0.444 + j * 0.391
+          s.at([(i + 0.5 - count / 2) * width, y, 0.036], 0, () => {
+            s.box(0, 0, 0.01, width - 0.014, 0.381, 0.031, 0x192925)
+            if (open) {
+              s.box(0, -0.157, 0.14, width - 0.045, 0.03, 0.237, iron)
+              for (let t = 0; t < 6; t++)
+                s.box(
+                  0,
+                  0.032,
+                  0.061 + 0.024 * t,
+                  width - 0.149,
+                  0.313 + Math.cos(t * 7) * 0.032,
+                  0.016,
+                  [0xad6e3a, 0x877555, 0xb0935d, 0x778066, 0xb06939, 0xb6a473][t],
+                )
+              for (const a of sides)
+                s.box(a * (width / 2 - 0.058), -0.02, 0.137, 0.038, 0.281, 0.202, bronzeDark)
+            }
+            s.at([0, 0, open ? 0.164 : 0], 0, () => {
+              s.box(0, 0, 0.057, width - 0.039, 0.344, 0.072, j % 2 ? 0x3a5246 : 0x455d51)
+              for (const a of sides) s.box(0.105 * a, -0.039, 0.116, 0.025, 0.058, 0.05, bronze, 'brass')
+              s.box(0, -0.039, 0.147, 0.234, 0.033, 0.036, bronze, 'brass')
+              s.box(0, 0.076, 0.101, 0.194, 0.074, 0.021, bronzeDark)
+              s.box(0, 0.076, 0.114, 0.159, 0.048, 0.009, 0xdfd6b8)
+              s.rod([width * 0.339, 0, 0.089], [width * 0.339, 0, 0.115], 0.028, brass, 'paint', 6)
+            })
+          })
         }
-        s.at([0, y, z], 0, () => {
-          s.box(0, 0, 0.069, l - 0.409, 0.573, 0.073, 0x3a5246)
-          s.box(0, 0.166, 0.102, l - 0.485, 0.018, 0.019, 0x718171)
-          for (const a of sides) s.box(0.213 * a, 0.019, 0.138, 0.056, 0.141, 0.091, bronze, 'brass')
-          s.box(0, 0.019, 0.171, 0.444, 0.049, 0.052, bronze, 'brass')
-          s.box(-l * 0.309, 0.048, 0.125, 0.266, 0.137, 0.037, bronzeDark)
-          s.box(-l * 0.309, 0.048, 0.149, 0.222, 0.093, 0.024, 0xe0dcc1)
-          s.box(-l * 0.309, 0.045, 0.164, 0.127, 0.018, 0.016, 0x5c5143)
-          s.rod([l * 0.283, 0.017, 0.102], [l * 0.283, 0.017, 0.153], 0.048, brass)
-          s.box(l * 0.283, 0.006, 0.156, 0.012, 0.053, 0.013, dark)
-        })
-      }
     }
   })
   for (const y of [0.075, h - 0.083]) s.box(x, y, z, w + 0.054, 0.151, d + 0.054, bronzeDark)
@@ -723,19 +749,21 @@ export function vault(s: Stage) {
   crossing(s)
   // Flush door swing and a pair of brass runners set into the parquet.
   s.mesh(
-    new T.RingGeometry(2.003, 2.064, 32, 1, Math.PI, Math.PI).rotateX(-half).translate(0, 0.007, -13.817),
+    new T.RingGeometry(2.003, 2.064, 32, 1, Math.PI, Math.PI)
+      .rotateX(-half)
+      .translate(0, 0.007, -s.plan.halfZ + 0.183),
     gilt,
     'brass',
   )
   for (const a of sides) {
-    s.box(2.093 * a, 0.005, -10.53, 0.049, 0.01, 6.704, brass, 'brass')
-    s.box(2.183 * a, 0.006, -10.53, 0.019, 0.01, 6.704, brass, 'brass')
+    s.box(2.093 * a, 0.005, -15.75, 0.049, 0.01, 10.18, brass, 'brass')
+    s.box(2.183 * a, 0.006, -15.75, 0.019, 0.01, 10.18, brass, 'brass')
   }
   // Break up the long soffit with return ducts and service junctions.
   for (const a of sides) {
-    const x = 9.21 * a
-    s.box(x, 4.411, 0, 0.77, 0.346, 27.98, 0x696962, 'blued')
-    for (let u = -4; u <= 4; u++) {
+    const x = 13.27 * a
+    s.box(x, 4.411, 0, 0.77, 0.346, 2 * s.plan.halfZ - 0.02, 0x696962, 'blued')
+    for (let u = -6; u <= 6; u++) {
       s.box(x, 4.39, u * 3, 0.81, 0.405, 0.064, 0x908775)
       if (u % 2 === 0)
         s.mesh(
@@ -748,7 +776,7 @@ export function vault(s: Stage) {
         )
     }
     for (const i of [-1, 0, 1]) {
-      s.at([i * 6, 0, a * 13.64], a < 0 ? 0 : Math.PI, () => {
+      s.at([i * 9.2, 0, a * (s.plan.halfZ - 0.36)], a < 0 ? 0 : Math.PI, () => {
         if (i === 0) return
         securityCamera(s, 1.513, 3.685, -0.311, -0.581)
         s.box(0, 4.29, 0.103, 2.859, 0.402, 1.023, 0x4b4337, 'blued')
@@ -759,18 +787,19 @@ export function vault(s: Stage) {
   const rand = sequence(11)
   // A spill at the archive end trails off between the file cabinets.
   for (let i = 0; i < 12; i++) {
-    const x = -3.62 - rand() * 2.19,
-      z = 7.12 + rand() * 4
+    const x = -6.65 - rand() * 2.37,
+      z = 10.63 + rand() * 4
     paper(s, x, 0.002 + 0.0009 * i, z, rand() * 3, 0.007, i % 4 ? 0xfffcec : 0xffd298)
   }
   for (const k of sides) {
-    s.box(0, 0.004, k * 2.515, 15.16, 0.008, 0.071, bronze, 'brass')
-    for (const x of k === 1 ? [0, 2.5, 5, 7.5] : [2.5, 5, 7.5]) {
-      s.box(k * x, 0.004, 0, 0.036, 0.008, 4.974, 0x262520)
-      for (let j = 0; j < 8; j++)
+    s.box(0, 0.004, k * 3.765, 22.66, 0.008, 0.071, bronze, 'brass')
+    for (let i = k === 1 ? 0 : 1; i <= 5; i++) {
+      const x = i * 2.25
+      s.box(k * x, 0.004, 0, 0.036, 0.008, 7.474, 0x262520)
+      for (let j = 0; j < 12; j++)
         s.rod(
-          [k * (x - 0.079), 0.002, j * 0.64 - 2.24],
-          [k * (x - 0.079), 0.011, j * 0.64 - 2.24],
+          [k * (x - 0.079), 0.002, (j - 5.5) * 0.63],
+          [k * (x - 0.079), 0.011, (j - 5.5) * 0.63],
           0.029,
           0xa09a88,
           'paint',
@@ -778,14 +807,14 @@ export function vault(s: Stage) {
         )
     }
     for (const a of sides) {
-      s.box(9.075 * k, 0.006, 8.682 * a, 0.053, 0.01, 8.85, bronze, 'brass')
-      s.box(15.81 * k, 0.006, 9.469 * a, 0.071, 0.01, 7.477, bronze, 'brass')
-      s.box(0, 0.004, 10.048 * a, 13.16, 0.007, 0.039, bronzeDark)
+      s.box(13.61 * k, 0.006, 13.02 * a, 0.053, 0.01, 13.275, bronze, 'brass')
+      s.box(23.715 * k, 0.006, 14.2 * a, 0.071, 0.01, 11.21, bronze, 'brass')
+      if (k === 1) s.box(0, 0.004, 15.072 * a, 19.74, 0.007, 0.039, bronzeDark)
     }
-    s.flat(1.283 * k, 0.004, -6.57, 0.18, 5.2, 0x413a32, 'tread', 0.058)
+    s.flat(1.67 * k, 0.004, -9.85, 0.18, 7.8, 0x413a32, 'tread', 0.058)
     for (const a of sides) {
-      const x = 5.32 * k,
-        z = 3.413 * a
+      const x = 8.07 * k,
+        z = 4.74 * a
       s.rod([x, 4.56, z], [x, 4.13, z], 0.033, bronzeDark)
       s.rod([x, 4.126, z], [x, 3.941, z], 0.081, bronze, 'brass', 12, 0.296)
       s.rod([x, 3.948, z], [x, 3.882, z], 0.236, 0xffd595, 'lamp', 12, 0.168)

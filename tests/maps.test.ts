@@ -47,12 +47,61 @@ test('five original arenas with all three contested pickups', () => {
   }
 })
 
+test('the expanded footprints retain the original heights of all playable levels', () => {
+  for (const [id, w, d, height, deck] of [
+    ['vault', 54, 42, 4.6, 0],
+    ['spillway', 81, 54, 7.5, 3.35],
+    ['switchyard', 75, 60, 6.6, 2.4],
+    ['turbine', 63, 63, 8, 3.1],
+    ['relay', 87, 63, 8.5, 3.8],
+  ] as const) {
+    const plan = maps[id]
+    assert.deepEqual([plan.halfX * 2, plan.halfZ * 2, plan.height], [w, d, height], id)
+    const raised = plan.blocks.filter(b => b.kind === 'deck' || b.up)
+    assert.equal(raised.length > 0, deck > 0, id)
+    for (const block of raised) {
+      // Solid piers use the same block type as the deck. They finish at
+      // its underside, while both the ramps and deck meet the player.
+      const overhead = raised.find(other => other.bottom > 0 && other !== block && inside(block, other))
+      assert.equal(block.top, overhead?.bottom ?? deck, id)
+    }
+  }
+})
+
+test('every navigation point is supported and connected to the rest of the arena', () => {
+  for (const plan of Object.values(maps)) {
+    const nav = navigation(plan)
+    const reached = new Set([nav.nearest(plan.flags.blue).index])
+    for (const index of reached) {
+      const node = nav.nodes[index]
+      assert.equal(support(plan, node, node.y), node.y, plan.id)
+      for (const neighbor of node.neighbors) reached.add(neighbor)
+    }
+    assert.equal(reached.size, nav.nodes.length, plan.id)
+  }
+})
+
+test('all four fort approaches meet the walkable deck without a ledge behind the sandbags', () => {
+  const plan = maps.relay,
+    nav = navigation(plan)
+  for (const side of [-1, 1]) {
+    for (const p of [point(10 * side, 0, 3.8), point(0, 10 * side, 3.8)]) {
+      const n = nav.nearest(p)
+      assert.deepEqual([n.x, n.z, n.y], [p.x, p.z, p.y])
+      assert.equal(support(plan, n, n.y), 3.8)
+      assert.ok(canWalk(plan, n, point(p.x * 0.9, p.z * 0.9, 3.8)))
+    }
+    for (const p of [point(9.83 * side, 6 * side), point(6 * side, -9.83 * side)])
+      assert.equal(support(plan, p, 3.8), Infinity)
+  }
+})
+
 test('valley, quay and dam openings suppress floating bullet marks but still stop movement', () => {
   const north = point(0, -1)
   for (const [id, x, z, height] of [
-    ['relay', -9.5, -20, 1.17],
-    ['switchyard', 0, -19, 1.28],
-    ['spillway', 0, -17, 4.785],
+    ['relay', -14.25, -30, 1.17],
+    ['switchyard', 0, -28.5, 1.28],
+    ['spillway', 0, -25.5, 4.785],
   ] as const) {
     const plan = maps[id]
     const origin = point(x, z, height + 0.2)
@@ -64,18 +113,18 @@ test('valley, quay and dam openings suppress floating bullet marks but still sto
     assert.equal(traceMap(plan, point(x, z, height + 0.02), north, 0.05).surface, 'concrete', id)
     assert.equal(support(plan, point(x, -plan.halfZ), 0), Infinity, id)
   }
-  assert.equal(traceMap(maps.switchyard, point(16, -19, 2), north).surface, 'concrete')
-  assert.equal(traceMap(maps.switchyard, point(12.18, -19, 2), north, 0.04).surface, 'concrete')
-  assert.equal(traceMap(maps.relay, point(28, 1, 1.8), point(1, 0)).surface, 'sky')
+  assert.equal(traceMap(maps.switchyard, point(24, -28.5, 2), north).surface, 'concrete')
+  assert.equal(traceMap(maps.switchyard, point(18.28, -28.5, 2), north, 0.04).surface, 'concrete')
+  assert.equal(traceMap(maps.relay, point(42, 1.5, 1.8), point(1, 0)).surface, 'sky')
 })
 
 test('equipment and cover use their model materials for hits and steps', () => {
-  assert.equal(traceMap(maps.switchyard, point(13, -4, 1.4), point(0, -1)).surface, 'metal')
-  assert.equal(traceMap(maps.turbine, point(0, -7, 1.6), point(0, 1)).surface, 'metal')
-  assert.equal(traceMap(maps.relay, point(21.6, -10, 1.5), point(-1, 0)).surface, 'wood')
+  assert.equal(traceMap(maps.switchyard, point(19.5, -6, 1.4), point(0, -1)).surface, 'metal')
+  assert.equal(traceMap(maps.turbine, point(0, -10.5, 1.6), point(0, 1)).surface, 'metal')
+  assert.equal(traceMap(maps.relay, point(32.4, -15, 1.5), point(-1, 0)).surface, 'wood')
   for (const [p, surface] of [
-    [point(16, 12, 1.2), 'wood'],
-    [point(4, -5.95, 4.92), 'gravel'],
+    [point(24, 18, 1.2), 'wood'],
+    [point(6, -9.2, 4.92), 'gravel'],
   ] as const) {
     assert.equal(materialAt(maps.relay, p), surface)
     const hit = traceMap(maps.relay, { ...p, y: p.y + 0.26 }, point(0, 0, -1))
@@ -85,10 +134,10 @@ test('equipment and cover use their model materials for hits and steps', () => {
 })
 
 test('the turbine shoulders allow a shot from the gallery while the spindle blocks the centre', () => {
-  const p = point(-8.5, 4.42, 4.7)
-  assert.ok(visible(maps.turbine, p, point(8.5, 4.42, 4.7)))
-  assert.ok(!visible(maps.turbine, point(-8.5, 0, 4.7), point(8.5, 0, 4.7)))
-  assert.ok(!visible(maps.turbine, { ...p, y: 3.94 }, point(8.5, 4.42, 3.94)))
+  const p = point(-12.75, 4.42, 4.7)
+  assert.ok(visible(maps.turbine, p, point(12.75, 4.42, 4.7)))
+  assert.ok(!visible(maps.turbine, point(-12.75, 0, 4.7), point(12.75, 0, 4.7)))
+  assert.ok(!visible(maps.turbine, { ...p, y: 3.94 }, point(12.75, 4.42, 3.94)))
 })
 
 for (const plan of Object.values(maps)) {
@@ -156,20 +205,20 @@ for (const plan of Object.values(maps)) {
 
 test('a player can cross Spillway on two levels and a projectile cannot pass through the deck', () => {
   const plan = maps.spillway
-  const p = body(0, 16.5)
-  move(plan, p, 0, -16.5, 2.5)
+  const p = body(0, 24.75)
+  move(plan, p, 0, -24.75, 3.75)
   assert.ok(Math.abs(p.y - 3.35) < 0.001)
   assert.equal(materialAt(plan, p), 'metal')
   assert.ok(!visible(plan, eye(p), eye(point(0, 0))))
   assert.equal(support(plan, point(0, 0), 0), 0)
   assert.equal(support(plan, point(0, 0), 3.35), 3.35)
-  const q = body(-3, 0)
-  move(plan, q, 6, 0, 1)
+  const q = body(-4.5, 0)
+  move(plan, q, 9, 0, 1.5)
   assert.equal(q.y, 0)
-  assert.ok(q.x > 2.99)
-  const floor = point(0, 12.5)
+  assert.ok(q.x > 4.49)
+  const floor = point(0, 18.75)
   assert.ok(Math.abs(rayMap(plan, point(floor.x, floor.z, 5), { x: 0, y: -1, z: 0 }) - 3.325) < 1e-5)
-  move(plan, p, 0, -16.5, 2.5)
+  move(plan, p, 0, -24.75, 3.75)
   assert.ok(p.grounded && p.y < 0.01)
 })
 
@@ -191,12 +240,12 @@ test('diagonals have no speed bonus, high velocity cannot tunnel through walls, 
 })
 
 test('low cover protects a crouched player and blocks walking even when a shot can pass', () => {
-  const a = point(7.3, 1.55),
-    b = point(7.3, 4.9)
+  const a = point(10.95, 3.25),
+    b = point(10.95, 6.6)
   assert.ok(!canWalk(maps.vault, a, b))
   assert.ok(visible(maps.vault, eye(a), eye(b)))
   assert.ok(!visible(maps.vault, { ...a, y: 1.04 }, { ...b, y: 1.04 }))
   const p = body(a.x, a.z)
   move(maps.vault, p, 0, 3, dt)
-  assert.ok(p.z < 2.5)
+  assert.ok(p.z < 4.2)
 })

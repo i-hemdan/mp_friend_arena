@@ -27,6 +27,8 @@ function relayBlock(s: Stage, b: Block) {
     case 'station':
       return station(s, b)
     case 'hut':
+    case 'barracks':
+    case 'workshop':
       return cabin(s, b)
     case 'outcrop':
       return outcrop(s, b)

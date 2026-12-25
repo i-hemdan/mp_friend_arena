@@ -1,14 +1,14 @@
 # Sublevel in-game environments
 
-[First and second passes, side by side](second-pass.jpg) · [Original concept boards](README.md) · [Tactical plans](../../maps/README.md)
+[Earlier compact art passes](second-pass.jpg) · [Original concept boards](README.md) · [Tactical plans](../../maps/README.md)
 
-The camera views come from the game with the HUD hidden. The north-up views use the same Three.js models with a one-metre margin around each arena. The ceilings of The Vault and Turbine are cut away, with dark caps on the sliced walls. Use the tactical plans for paths under the bridges and gallery floors.
+These views show the expanded arenas. Width and depth are both 50% larger than in the [original boards](README.md). The decks, walkways and upper floors remain at the original heights. Doors, shutters, windows, rails and equipment are fitted to each building. The camera views come from the game with the HUD hidden. The north-up views use the same Three.js models with a one-metre margin around each arena. The ceilings of The Vault and Turbine are cut away, with dark caps on the sliced walls. Use the tactical plans for paths under the bridges and gallery floors.
 
 ## 01 · The Vault
 
 The central light picks out a brass ring in the floor. Follow the rows of deposit boxes north to the safe, or use the bookcases and loaded trolleys for cover in the south aisle.
 
-| The crossing | Overhead · 36 × 28 m |
+| The crossing | Overhead · 54 × 42 m |
 | --- | --- |
 | ![The Vault from the player camera](vault-game.jpg) | ![The Vault from above](vault-above.jpg) |
 
@@ -22,7 +22,7 @@ The central light picks out a brass ring in the floor. Follow the rows of deposi
 
 Twin releases spill over the eastern dam. Below the crossing, water runs past the flood marks into a trench drain. A temporary pump and hoses trace the route back up the gravel bank.
 
-| Eastern dam | Overhead · 54 × 36 m |
+| Eastern dam | Overhead · 81 × 54 m |
 | --- | --- |
 | ![Spillway from the player camera](spillway-game.jpg) | ![Spillway from above](spillway-above.jpg) |
 
@@ -36,7 +36,7 @@ Twin releases spill over the eastern dam. Below the crossing, water runs past th
 
 A tug sits just offshore beneath the gantry. From the siding, follow the rails past the freight cars to a forklift midway through a delivery of timber.
 
-| Freight lanes | Overhead · 50 × 40 m |
+| Freight lanes | Overhead · 75 × 60 m |
 | --- | --- |
 | ![Switchyard from the player camera](switchyard-game.jpg) | ![Switchyard from above](switchyard-above.jpg) |
 
@@ -50,7 +50,7 @@ A tug sits just offshore beneath the gantry. From the siding, follow the rails p
 
 The generator narrows to a rotating spindle above the gallery. Cooling fans mark the lower passage. On the south side, a technician has left the oscilloscope connected and a mug on the bench.
 
-| Upper gallery | Overhead · 42 × 42 m |
+| Upper gallery | Overhead · 63 × 63 m |
 | --- | --- |
 | ![Turbine from the player camera](turbine-game.jpg) | ![Turbine from above](turbine-above.jpg) |
 
@@ -64,7 +64,7 @@ The generator narrows to a rotating spindle above the gallery. Cooling fans mark
 
 The dish marks the high road. Look west from the fort for a supply tram above the valley. Follow the low road past the wood stacks to the lit barracks, where someone left their skis outside.
 
-| Fort approach | Overhead · 58 × 42 m |
+| Fort approach | Overhead · 87 × 63 m |
 | --- | --- |
 | ![High Relay from the player camera](relay-game.jpg) | ![High Relay from above](relay-above.jpg) |
 
@@ -82,11 +82,11 @@ The dish marks the high road. Look west from the fort for a supply tram above th
 
 | Arena | Environment meshes | Triangles |
 | --- | ---: | ---: |
-| The Vault | 21 | 144,450 |
-| Spillway | 31 | 220,612 |
-| Switchyard | 39 | 213,914 |
-| Turbine | 24 | 256,310 |
-| High Relay | 40 | 198,036 |
+| The Vault | 21 | 226,258 |
+| Spillway | 31 | 299,390 |
+| Switchyard | 39 | 278,290 |
+| Turbine | 24 | 374,972 |
+| High Relay | 40 | 281,420 |
 
 These counts include the sky and animated scenery. They exclude the HUD, players, pickups, flags and combat effects. Run `npm run test:browser` to check the marked sightlines against the actual triangles, sample spawn floors and forward views, and verify map cleanup.
 

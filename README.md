@@ -132,6 +132,8 @@ The [Pages workflow](.github/workflows/pages.yml) tests the game and publishes t
 
 Use the [public game](https://i-hemdan.github.io/mp_friend_arena/) to create a room for friends. Invite links carry only the lobby code in the URL fragment and use the address where you opened the game. A link from `localhost` points to the recipient's own machine.
 
+After the arena expansion, refresh the game on every device and create a new room. The compact and expanded builds keep rooms and rejoin codes separate because each client predicts movement against its own local floorplan.
+
 The host tab runs a 60 Hz simulation. Guests send input, predict local movement at the same fixed step and receive authoritative snapshots. Guest jumps follow a full local arc while the host confirms takeoff. Movement prediction stops when updates stall. Both browsers must use the same game version. Each guest receives fresh shot paths on the reliable data channel. Smoke, spent brass and falls are cosmetic and run on each client. The game has no dedicated application server. You can also serve `dist/` from a different HTTPS host, including a project subdirectory.
 
 Keep the host tab active. Leaving as host ends the room. The public PeerJS signalling service helps browsers establish WebRTC connections. Some network configurations may prevent a direct connection. There is no host migration or dedicated relay configured by this project.

@@ -1,7 +1,7 @@
-import { inviteFromHash } from './protocol.ts'
+import { inviteFromHash, prefix } from './protocol.ts'
 
 type Ticket = { code: string; key: string; saved: number; hidden?: boolean }
-const storageKey = 'sublevel.rooms'
+const storageKey = prefix + 'rooms'
 const day = 24 * 60 * 60 * 1000
 let memory: Ticket[] | undefined
 

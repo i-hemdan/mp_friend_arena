@@ -1,8 +1,8 @@
 # Sublevel arena concepts
 
-[View the current models from above and at eye level](in-game.md) · [Compare both art passes](second-pass.jpg)
+[View the expanded models from above and at eye level](in-game.md) · [Compare the two earlier art passes](second-pass.jpg)
 
-Each board pairs a north-up floorplan with two Image Gen concepts and a suggested palette. These boards preserve the original layouts and visual targets. Use the [current measured plans](../../maps/README.md) for modelling. The second pass revised the bank counters, freight, generator profile and relay buildings.
+Each board pairs a north-up floorplan with two Image Gen concepts and a suggested palette. These boards preserve the original compact layouts and visual targets. The second pass revised the bank counters, freight, generator profile and relay buildings. The playable arenas now span 1.5 times the original width and depth. Use the [current measured plans](../../maps/README.md) for modelling.
 
 The clean floorplans below were the guides for the paintings. Image Gen interpreted lines on the tactical plans as walls and railings in early drafts. The clean plans show the upper surface of each bridge and omit the piers underneath. See the [generation prompts](prompts.md) for the reference sequence.
 

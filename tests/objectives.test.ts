@@ -94,6 +94,25 @@ test('a dropped flag falls onto the same floor even along stacked routes', () =>
   }
 })
 
+test('a flag dropped at the lip of the fort stays reachable from the deck', () => {
+  const m = game('ctf', 'relay')
+  const [runner, defender] = m.state.players
+  const f = m.state.flags.red
+  Object.assign(runner, m.plan.flags.red)
+  m.tick(dt)
+  assert.ok(carrying(m.state, runner))
+  // Just outside the north ramp, the centre is over air but the player's
+  // feet still touch the deck. The corner below cannot be reached.
+  place(runner, -3.82, -9.78, 3.8)
+  dropFlag(m.state, m.plan, runner)
+  assert.deepEqual([f.x, f.z, f.y], [-3.82, -9.75, 3.8])
+  place(runner, 0, -26)
+  place(defender, -4.1, -9, 3.8)
+  m.tick(dt)
+  assert.equal(defender.returns, 1)
+  assert.ok(home(f))
+})
+
 test('non-objective modes never grant or score flags', () => {
   for (const mode of ['tdm', 'ffa'] as const) {
     const m = game(mode)

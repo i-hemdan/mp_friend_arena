@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { prefix } from '../src/protocol.ts'
 import { hideLobby, lastLobby, rejoinKey, remember } from '../src/tickets.ts'
 
 test('the menu remembers recent rooms without sharing keys across codes or losing hidden invitations', t => {
@@ -9,8 +10,9 @@ test('the menu remembers recent rooms without sharing keys across codes or losin
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: {
-      getItem: () => raw,
-      setItem(_name: string, value: string) {
+      getItem: (name: string) => (name === prefix + 'rooms' ? raw : null),
+      setItem(name: string, value: string) {
+        assert.equal(name, prefix + 'rooms')
         if (readOnly) throw Error('Quota exceeded')
         raw = value
       },

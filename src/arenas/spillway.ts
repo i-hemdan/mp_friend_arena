@@ -109,9 +109,9 @@ function dam(s: Stage) {
   railing(s, 0, 18.14, -6.67, 79, 0.95, 0x47515f)
 }
 function plant(s: Stage) {
-  s.box(0, 5.5, -7.84, 46, 11, 8.42, 0xb1b4b6, 'concrete')
-  s.box(0, 11, -7.84, 46.51, 0.41, 9, steel)
-  for (let i = -3; i <= 3; i++) {
+  s.box(0, 5.5, -7.84, 58, 11, 8.42, 0xb1b4b6, 'concrete')
+  s.box(0, 11, -7.84, 58.51, 0.41, 9, steel)
+  for (let i = -4; i <= 4; i++) {
     s.tile(i * 6, 9.09, -3.606, 5.546, 2.5, 0x87a6ac, 'glass', 2)
     s.box(i * 6, 7.728, -3.57, 5.827, 0.231, 0.422, 0x424a47)
     if (i > 0) continue
@@ -122,7 +122,7 @@ function plant(s: Stage) {
     s.rod([x, y - 0.1, -6], [x, y + 0.188, -6], 0.711, steel, 'paint', 12)
   }
   for (const k of sides) {
-    const x = k * 19.8
+    const x = k * 25.4
     s.box(x, 13.1, -6.9, 2.19, 4.27, 1.46, 0xc0c1af, 'concrete')
     for (let j = 0; j < 3; j++)
       s.rod([x + (j - 1) * 0.576, 14.94, -6.9], [x + (j - 1) * 0.576, 16, -6.9], 0.164, dark)
@@ -147,14 +147,15 @@ function plant(s: Stage) {
 // Overflow stains spread down the concrete, with silt on the uphill lip.
 function catchBasins(s: Stage, k: number) {
   const random = sequence(k * 743)
-  const z = k * 10
-  for (let j = -6; j <= 6; j++) {
-    const x = j * 4.133
+  const z = k * 15
+  const spacing = (2 * s.plan.halfX) / 19
+  for (let j = -9; j <= 9; j++) {
+    const x = j * spacing
     if (!j) continue
-    s.box(x, 0.006, z, 4.111, 0.012, 0.152, 0x6c6861, 'concrete')
+    s.box(x, 0.006, z, spacing - 0.022, 0.012, 0.152, 0x6c6861, 'concrete')
     s.flat(x, 0.016, z, 5.493, 1.622 + random() * 0.639, 0x433624, 'dirt', k * (0.142 - random() * 0.286))
     if (Math.abs(j) % 2 === 1) continue
-    const u = Math.abs(j) === 6 ? 22.961 * Math.sign(j) : x + 0.412 * k
+    const u = x + 0.412 * k
     s.box(u, 0.014, z, 1.451, 0.026, 0.737, 0x464948)
     s.flat(u, 0.028, z, 1.323, 0.612, 0xc5b99e, 'grate')
     for (const a of sides) {
@@ -175,14 +176,14 @@ export function spillway(s: Stage) {
     catchBasins(s, k)
     s.box(0, 0.009, k * 0.615, X * 2, 0.017, 0.123, 0x65554f)
     s.box(0, 0.014, k * 0.575, X * 2, 0.009, 0.036, 0x2f3033)
-    for (let j = -13; j <= 13; j++) {
+    for (let j = -Math.floor(X / 2); j <= X / 2; j++) {
       const u = j * 2
       s.rod([u, 0.017, k * 0.628], [u, 0.024, k * 0.628], 0.038, 0xa1978a, 'paint', 6)
       if (k < 0) s.box(u, 0.014, 0, 0.055, 0.01, 1.13, 0x342928)
     }
     pines(s, 0, k * Z, X + 2)
     const r = sequence(k * 8371)
-    for (let j = 0; j < 19; j++) {
+    for (let j = 0; j <= (2 * X) / 3; j++) {
       const x = -X + 3 * j + r() * 0.69
       const height = 5.6 + 1.85 * Math.sin(x * 0.246 + k * 3) + r() * 1.95
       stone(s, x, 1.87, k * (Z + 5.21), 6.6 + r() * 3.82, 2 * height, 6.79, 0xa6aca9)
@@ -197,8 +198,8 @@ export function spillway(s: Stage) {
       }
     }
     for (const a of sides) {
-      const x = 12.69 * k,
-        z = a * 7.218
+      const x = 18.87 * k,
+        z = a * 10.82
       tuft(s, x + 0.46 * k, z + 0.641 * a, 0.431)
       debris(s, x + 0.224 * k, z + 0.448 * a, 1.837, a)
     }
@@ -344,7 +345,7 @@ function retaining(s: Stage, b: Block) {
     s,
     b,
     l => {
-      const count = bank ? 9 : 6
+      const count = bank ? 15 : 9
       for (let i = 0; i < count; i++) {
         const u = l * ((i + 0.5) / count - 0.5)
         if (i > 0) {
@@ -354,28 +355,31 @@ function retaining(s: Stage, b: Block) {
         if (bank) {
           s.box(u, 2.095, 0.013, l / count - 0.005, 0.269, 0.018, 0xc27534, 'concrete')
           if (i % 3 === 1) {
-            outlet(s, u, 1.762, 1.286, i === 4 ? Math.sign(z) : 0)
-            if (i === 4) staff(s, u + 1.822)
+            outlet(s, u, 1.762, 1.286, i === Math.floor(count / 2) ? Math.sign(z) : 0)
+            if (i === Math.floor(count / 2)) staff(s, u + 1.822)
           }
         }
       }
       if (bank) {
         railing(s, 0, height, -0.41, l - 0.269, 1.098, 0x615d59)
-        lifeRing(s, -7.715, 1.633)
-        ladder(s, 6.461, height)
-        for (const k of sides)
-          s.at([k * 19.45, 0, 0.067], 0, () => switchBox(s, 0, 1.56, 0.034, 0.786, 0.873))
+        for (const k of sides) {
+          lifeRing(s, k < 0 ? -7.715 : 28.27, 1.633)
+          ladder(s, k < 0 ? -27.24 : 6.461, height)
+          s.at([k * 19.12, 0, 0.067], 0, () => switchBox(s, 0, 1.56, 0.034, 0.786, 0.873))
+        }
         for (const a of sides) {
           riser(s, a * 11.594, 3.717, 0.311)
           for (const y of [3.84, 4.156]) {
-            s.rod([a * 11.68, y, 0.068], [a * 26.978, y, 0.068], 0.128, rust)
-            for (const u of [13, 18, 23, 26])
+            s.rod([a * 11.68, y, 0.068], [a * (s.plan.halfX - 0.022), y, 0.068], 0.128, rust)
+            for (const u of [13, 18, 23, 28, 33, 38, 40])
               s.rod([a * u, y, 0.068], [a * (u + 0.103), y, 0.068], 0.176, 0x7f7060)
           }
         }
       } else {
         for (const a of sides) {
-          s.at([a * 11.42, 0, 0], 0, () => sluice(s, 6.281, 5.771, oxide))
+          for (const u of [11.42, 20.12]) s.at([a * u, 0, 0], 0, () => sluice(s, 6.281, 5.771, oxide))
+          ladder(s, a * 15.68, h)
+          lifeRing(s, a * 24.65, 1.55)
           riser(s, a * 5.55, 5.943, 0.396)
           staff(s, a * 7.16)
         }
@@ -557,12 +561,17 @@ export function basinWall(s: Stage, b: Block) {
   if (kind === 'edge') return retaining(s, b)
   shell(s, b, 0xe9e4d5, 'floodwall')
   s.cut(x, h - 0.126, z, w + 0.072, 0.261, d + 0.072, 0.115, 0xb7b5a9, 'concrete')
-  const lock = Math.abs(x) > 16 && z === 0
+  const lock = z === 0
   const long = Math.max(w, d)
   faces(s, b, (l, k, across) => {
     const inward = (across ? z : x) * k < 0
     if (lock && l === long && inward && h >= 5) {
-      sluice(s, l - 0.785, h - 0.427, team(x))
+      // Keep the threaded gate the same width and use the extra concrete
+      // for the ladder, water staff and service fittings.
+      sluice(s, 5.72, h - 0.427, team(x))
+      ladder(s, -l * 0.387, h)
+      staff(s, l * 0.376)
+      lifeRing(s, l * 0.444, 1.43)
       return
     }
     if (l === long && long >= 4 && !across && !inward) {
@@ -647,10 +656,10 @@ function pier(s: Stage, b: Block) {
       s.at([0, 0, k * w * 0.5], k > 0 ? 0 : Math.PI, () => {
         s.box(0, 1.822, -0.047, d - 0.141, 1.908, 0.058, 0x6b8981, 'patina')
         for (const t of sides) {
-          s.beam([t * 0.616, 0.881, 0], [t * 0.605, 2.787, 0], 0.146, oxide, 0.135)
+          s.beam([t * (d / 2 - 0.134), 0.881, 0], [t * (d / 2 - 0.145), 2.787, 0], 0.146, oxide, 0.135)
           s.beam(
-            [t * 0.466, 0.898, 0.007],
-            [-t * 0.557, 2.766, 0.007],
+            [t * (d / 2 - 0.284), 0.898, 0.007],
+            [-t * (d / 2 - 0.193), 2.766, 0.007],
             0.144,
             t > 0 ? 0x547774 : 0x405554,
             0.076,
@@ -659,7 +668,14 @@ function pier(s: Stage, b: Block) {
         s.box(0, 0.997, 0.017, d, 0.144, 0.08, 0x78908b)
         for (const a of sides)
           for (const j of [0.975, 2.755]) {
-            s.rod([a * 0.592, j, 0.073], [a * 0.592, j, 0.112], 0.047, 0xb09b80, 'paint', 6)
+            s.rod(
+              [a * (d / 2 - 0.158), j, 0.073],
+              [a * (d / 2 - 0.158), j, 0.112],
+              0.047,
+              0xb09b80,
+              'paint',
+              6,
+            )
           }
       })
     }
@@ -686,8 +702,9 @@ export function basinPlatform(s: Stage, b: Block) {
           s.rod([u, y - 0.288, v], [u + 0.097 * k, y - 0.288, v], 0.05, 0xbc9e75, 'paint', 6)
         }
       }
-      for (let i = 1; i <= 16; i++)
-        s.box(0, (h * i) / 17 + 0.006, d * (i / 17 - 0.5), w - 0.428, 0.029, 0.058, 0x76746c)
+      const bars = Math.round(d / 0.407)
+      for (let i = 1; i < bars; i++)
+        s.box(0, (h * i) / bars + 0.006, d * (i / bars - 0.5), w - 0.428, 0.029, 0.058, 0x76746c)
       s.box(0, 0.021, -d * 0.5, w, 0.034, 0.102, steel)
     })
     return
@@ -695,18 +712,37 @@ export function basinPlatform(s: Stage, b: Block) {
   // Girder webs, splices and flanges are offset from the actual bridge,
   // keeping the full running width clear.
   const dh = h - bottom
+  // Break the long run of diamond plate into replaceable sections.
+  // Runoff exits through pairs of slot drains beside the kick plates.
+  for (let i = -2; i <= 2; i++) {
+    const v = z + (i * (d - 0.254)) / 4
+    s.box(x, h + 0.005, v, w - 0.502, 0.011, 0.152, iron)
+    for (const k of sides) {
+      s.box(x, h + 0.012, v + k * 0.047, w - 0.505, 0.013, 0.046, 0x788581)
+      for (const t of sides) {
+        const u = x + k * (w / 2 - 0.584)
+        s.rod([u, h + 0.011, v + t * 0.047], [u, h + 0.031, v + t * 0.047], 0.037, 0xb4a484, 'paint', 6)
+      }
+      if (i === 2) continue
+      const u = x + k * (w / 2 - 0.719),
+        drain = v + (d - 0.254) / 8
+      s.box(u, h + 0.005, drain, 0.387, 0.012, 1.082, iron)
+      s.flat(u, h + 0.013, drain, 0.335, 1.031, 0x889894, 'grate')
+      s.flat(u - k * 0.179, h + 0.007, drain + 0.09 * k, 1.393, 2.141, 0x392717, 'dirt', k * 0.243)
+    }
+  }
   for (const k of sides) {
     s.at([x + (k * w) / 2, bottom, z], half * k, () => {
-      s.tile(0, dh / 2, 0.011, d, dh + 0.038, 0x7b9993, 'patina', 7, 0.31)
+      s.tile(0, dh / 2, 0.011, d, dh + 0.038, 0x7b9993, 'patina', Math.round(d / 2.6), 0.31)
       for (const a of [0, dh]) s.box(0, a, 0.038, d, 0.061, 0.128, 0x435960)
-      for (let j = -5; j <= 5; j++) {
-        const u = j * 1.689
+      for (let j = -8; j <= 8; j++) {
+        const u = (j * d) / 17
         s.box(u, dh / 2, 0.062, 0.088, dh, 0.121, 0x42605e)
         for (const a of sides)
           s.rod([u, 0.18 + a * 0.102, 0.114], [u, 0.18 + a * 0.102, 0.142], 0.029, 0x978674, 'paint', 6)
       }
       for (const t of sides) {
-        const u = t * 7.551
+        const u = t * 11.325
         s.box(u, -0.056, 0.064, 0.478, 0.766, 0.091, 0x93a29d, 'patina')
         for (const a of sides)
           for (let i = 0; i < 4; i++)
@@ -721,25 +757,27 @@ export function basinPlatform(s: Stage, b: Block) {
       }
     })
     s.box(x + k * (w / 2 - 0.147), h + 0.006, z, 0.124, 0.012, d, 0xce8629)
-    s.box(x + k * 1.845, bottom - 0.019, z, 0.226, 0.046, d, 0x344849)
+    s.box(x + k * (w / 2 - 0.405), bottom - 0.019, z, 0.226, 0.046, d, 0x344849)
     if (k === 1)
-      for (let u = -4; u <= 4; u++) {
-        const v = u * 1.921
+      for (let u = -6; u <= 6; u++) {
+        const v = z + (u * d) / 14
         s.box(x, bottom - 0.028, v, w - 0.075, 0.067, 0.124, iron)
       }
-    s.box(k * 1.0624, bottom - 0.055, 0, 0.137, 0.082, d, oxide)
-    s.rod([k * 1.567, bottom - 0.068, -d / 2], [k * 1.567, bottom - 0.068, d / 2], 0.043, rust)
+    s.box(k * 1.62, bottom - 0.055, 0, 0.137, 0.082, d, oxide)
+    s.rod([k * 2.286, bottom - 0.068, -d / 2], [k * 2.286, bottom - 0.068, d / 2], 0.043, rust)
     const y = bottom - 0.087
-    s.box(0, y, k * 3.843, 1.775, 0.109, 0.314, iron)
-    s.box(0, y - 0.069, k * 3.843, 1.478, 0.041, 0.19, 0xffefbe, 'lamp')
-    s.mesh(
-      new T.PlaneGeometry(4, 2.5).rotateX(half).translate(0, y - 0.104, k * 3.843),
-      0xffda94,
-      'glow',
-      false,
-      undefined,
-      true,
-    )
-    s.pool(0, y - 0.571, k * 3.843, 0xffd897, 3.872, 1.74)
+    for (const v of [d / 7, (2 * d) / 7]) {
+      s.box(0, y, k * v, 1.775, 0.109, 0.314, iron)
+      s.box(0, y - 0.069, k * v, 1.478, 0.041, 0.19, 0xffefbe, 'lamp')
+      s.mesh(
+        new T.PlaneGeometry(4, 2.5).rotateX(half).translate(0, y - 0.104, k * v),
+        0xffda94,
+        'glow',
+        false,
+        undefined,
+        true,
+      )
+      s.pool(0, y - 0.571, k * v, 0xffd897, 3.872, 1.74)
+    }
   }
 }

@@ -49,7 +49,7 @@ function pylon(s: Stage, x: number, h: number) {
   s.rod([x, h + 1.425, 0], [x, h + 1.731, 0], 0.151, 0xf64e2c, 'beacon')
 }
 
-function carriage(s: Stage) {
+function carriage(s: Stage, cableAngle: number) {
   s.cut(0, 0.681, 0, 3.951, 1.346, 2.387, 0.361, 0xc46b21)
   s.cut(0, 0.124, 0, 3.731, 0.264, 2.292, 0.31, iron)
   s.cut(0, 1.273, 0, 3.993, 0.233, 2.412, 0.363, bone)
@@ -72,14 +72,25 @@ function carriage(s: Stage) {
   }
   s.box(0, 2.971, 0, 2.973, 0.208, 0.647, iron)
   s.box(0, 4.179, 0, 0.191, 2.564, 0.139, iron)
-  s.box(0, 5.328, 0, 1.646, 0.243, 0.362, dark)
-  for (const k of sides)
-    s.rod([k * 0.572, 5.652, -0.219], [k * 0.572, 5.652, 0.221], 0.214, iron, 'paint', 10)
+  // The wheel carrier follows the slope of the rope. The cabin hangs level.
+  s.at(
+    [0, 5.47, 0],
+    0,
+    () => {
+      s.box(0, -0.142, 0, 1.646, 0.243, 0.362, dark)
+      for (const k of sides) {
+        const x = k * 0.572
+        s.box(x, 0.048, 0, 0.106, 0.423, 0.337, iron)
+        s.rod([x, 0.229, -0.219], [x, 0.229, 0.221], 0.214, iron, 'paint', 10)
+      }
+    },
+    cableAngle,
+  )
 }
 
 export function tram(s: Stage) {
-  s.at([-32.54, 0, -14.719], -1.859, () => {
-    const span = 35
+  s.at([-s.plan.halfX - 4.4, 0, -s.plan.halfZ * 0.7], -1.859, () => {
+    const span = 45
     const line = (t: number) => 16.44 - 7.861 * t - 4.172 * t * (1 - t)
     // The upper haul cables enter slots in the winch shed on the crag.
     stone(s, -22, 0.19, 0, 14.851, 15.43, 15.276, 0xa19780)
@@ -98,14 +109,15 @@ export function tram(s: Stage) {
         [-4, 15.119, z],
       ]
       for (let i = 0; i <= 8; i++) cable.push([(span * i) / 8, line(i / 8), z])
-      cable.push([41, 4.165, z], [63, -18.361, z])
+      cable.push([span + 6, 4.165, z], [span + 28, -18.361, z])
       s.pipe(cable, 0.049, dark, 'paint', 5, 38)
     }
     pylon(s, 0, line(0) - 0.795)
     pylon(s, span, line(1) - 0.795)
     stone(s, 0, 0.32, 0, 9.131, 8.691, 8.563, 0xada995)
     stone(s, span, -9.628, 0, 13.137, 12.637, 13.126, 0x8f948b)
-    const t = 0.374
-    s.at([span * t, line(t) - 5.47, 2.615], 0, () => carriage(s))
+    const t = 0.295
+    const angle = Math.atan2(line(t + 0.01) - line(t - 0.01), span * 0.02)
+    s.at([span * t, line(t) - 5.47, 2.615], 0, () => carriage(s, angle))
   })
 }

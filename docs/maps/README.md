@@ -2,13 +2,15 @@
 
 Each map starts as a measured [plan](../../src/maps/plan.ts). Start positions include a facing direction. Cover has a height, bridges have an underside, and ramps have a direction. The menu, collision system, pathfinding and [environment renderer](../art/arenas/in-game.md) use the same definitions. Select **Routes** on the map preview to see the tactical view in a lobby or solo setup.
 
+The expanded plans use 1.5 times the original width and depth, giving each arena 2.25 times its original footprint. Deck heights, player speed and jump height are unchanged. The extra distance makes the ramps gentler. Doors, stairs, equipment and vehicles use human-scale dimensions. Longer walls and platforms have more window bays, trusses and supports.
+
 | Arena | Footprint | Upper level | Starts per team | Additional FFA starts | Main decision |
 | --- | --- | --- | --- | --- | --- |
-| [The Vault](vault.svg) | 36 × 28 m | Flat | 9 | 4 | Risk the crossing or take the aisle |
-| [Spillway](spillway.svg) | 54 × 36 m | +3.35 m | 11 | 4 | Contest the bridge or fight underneath |
-| [Switchyard](switchyard.svg) | 50 × 40 m | +2.4 m | 9 | 4 | Hold the long dock or cut between cars |
-| [Turbine](turbine.svg) | 42 × 42 m | +3.1 m | 11 | 4 | Follow the inner loop or flank the galleries |
-| [High Relay](relay.svg) | 58 × 42 m | +3.8 m | 10 | 2 | Take the fort or circle the perimeter |
+| [The Vault](vault.svg) | 54 × 42 m | Flat | 9 | 4 | Risk the crossing or take the aisle |
+| [Spillway](spillway.svg) | 81 × 54 m | +3.35 m | 11 | 4 | Contest the bridge or fight underneath |
+| [Switchyard](switchyard.svg) | 75 × 60 m | +2.4 m | 9 | 4 | Hold the long dock or cut between cars |
+| [Turbine](turbine.svg) | 63 × 63 m | +3.1 m | 11 | 4 | Follow the inner loop or flank the galleries |
+| [High Relay](relay.svg) | 87 × 63 m | +3.8 m | 10 | 2 | Take the fort or circle the perimeter |
 
 North is up. The grid spacing is 2 m. Pale grey blocks break sightlines, darker blocks provide low cover, and blue decks with dashed edges have an underpass. Chevrons point uphill. Triangles mark starts and their facing direction. Team modes use the matching colour. Free for all uses every colour. Flags mark the bases, and the gold letters mark the Pump (P), Scout (S) and GL2 (G).
 
@@ -34,7 +36,7 @@ The firing positions at the ends of the aisle are on the ground. Widening the tw
 
 ![Spillway bridge and underpass](spillway.svg)
 
-The central deck runs north to south above the east–west flag run. A player on the bridge can cover the two basins, but must leave the rail to look into the underpass. The Scout and Pump sit on opposite ends of the upper deck. GL2 sits on the floor below. Both gravel banks offer a narrow bypass around the ramps.
+The 27 m central deck runs north to south above the east–west flag run. A player on the bridge can cover the two basins, but must leave the rail to look into the underpass. The Scout and Pump sit on opposite ends of the upper deck. GL2 sits on the floor below. Both gravel banks offer a narrow bypass around the ramps.
 
 A central screen and offset return walls shelter each flag room. Rear and corner starts spread defenders between the banks. Early one-on-one CTF tests produced repeated trades under the bridge, so a solo bot now varies its route on successive attacks. [Edit Spillway](../../src/maps/spillway.ts)
 
@@ -42,7 +44,7 @@ A central screen and offset return walls shelter each flag room. Rear and corner
 
 ![Switchyard siding and freight lanes](switchyard.svg)
 
-The northern siding offers a long view and the Scout. Both teams can climb it. The freight lanes screen the starts and create short crossing opportunities by the GL2. The forklift and timber stacks in the south offer shorter angles around the Pump. A carrier who spots a defender on the siding can change lanes behind the central cars. [Edit Switchyard](../../src/maps/switchyard.ts)
+The 24 m northern siding offers a long view and the Scout. Both teams can climb it. The freight lanes screen the starts and create short crossing opportunities by the GL2. The forklift and timber stacks in the south offer shorter angles around the Pump. A carrier who spots a defender on the siding can change lanes behind the central cars. [Edit Switchyard](../../src/maps/switchyard.ts)
 
 ## 04 · Turbine
 
@@ -56,7 +58,7 @@ The Scout sits north of the core and GL2 to the south. The long southern route o
 
 ![High Relay diagonal flag rooms and fort](relay.svg)
 
-The offset flag rooms and stepped cabin walls change the angle of the return trip. Four ramps lead onto the fort. Its central pillar keeps a single player from covering all four at once. The Scout and GL2 are on opposite sides of the pillar. Corner parapets protect a crouched player overlooking the low road.
+The offset flag rooms and stepped cabin walls change the angle of the return trip. Four 13.5 m ramps lead onto the 19.5 m square fort. Its central pillar keeps a single player from covering all four at once. The Scout and GL2 are on opposite sides of the pillar. Corner parapets protect a crouched player overlooking the low road.
 
 The low perimeter bends have a Pump each. The additional pad rewards a carrier for taking the longer route in either direction. A pair of screens at each end separates the flag approach from the backfield starts. [Edit High Relay](../../src/maps/relay.ts)
 

@@ -49,7 +49,7 @@ function hull(s: Stage) {
 }
 
 export function tug(s: Stage) {
-  s.at([-4.46, -0.886, -36.474], -0.029, () => {
+  s.at([-4.46, -0.886, -s.plan.halfZ - 16.474], -0.029, () => {
     hull(s)
     s.cut(0.953, 2.416, 0, 6.216, 1.747, 3.327, 0.34, ivory, 'zinc')
     s.cut(0.974, 3.272, 0, 6.673, 0.178, 3.898, 0.396, navy)
