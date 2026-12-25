@@ -325,11 +325,65 @@ dialog.tactics h2 {
 .match-options .step {
   min-height: 58px;
   border-top: 1px solid #ffffff20;
-  margin: 6px 0 12px;
+  margin: 6px 0 0;
 }
 .match-options .step button {
   height: 34px;
   width: 34px;
+}
+.bot-difficulty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid #ffffff20;
+  margin-bottom: 12px;
+}
+.bot-difficulty strong {
+  color: #ff9859;
+  text-transform: uppercase;
+  font: var(--mono);
+  letter-spacing: 0.08em;
+}
+.bot-difficulty [role='radiogroup'] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  width: min(65%, 228px);
+  gap: 4px;
+}
+.bot-difficulty label {
+  position: relative;
+  cursor: pointer;
+}
+.bot-difficulty input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.bot-difficulty label span {
+  display: grid;
+  place-items: center;
+  min-height: 33px;
+  font-size: 17px;
+  border: 1px solid #ffffff36;
+  background: #e5efde08;
+  color: #c5cfca;
+}
+.bot-difficulty label:hover span {
+  color: #fff;
+  border-color: var(--orange);
+}
+.bot-difficulty input:checked + span {
+  background: var(--orange);
+  border-color: var(--orange);
+  color: #100c08;
+}
+.bot-difficulty input:focus-visible + span {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
 }
 #balance {
   width: auto;
@@ -441,6 +495,10 @@ dialog.tactics h2 {
   .match-options .step {
     min-height: 48px;
   }
+  .bot-difficulty {
+    padding: 7px 0;
+    margin-bottom: 9px;
+  }
   .objective {
     margin: 9px 0 6px;
   }
@@ -495,9 +553,36 @@ dialog.tactics h2 {
     padding: 15px 23px;
   }
   .match-options .step {
-    margin: 0 0 8px;
+    margin: 0;
+  }
+  .bot-difficulty {
+    padding: 5px 0;
+    margin-bottom: 6px;
+  }
+  .bot-difficulty label span {
+    min-height: 29px;
   }
   .match-options .caption.players {
+    display: none;
+  }
+  .match-options:has(#leave) .primary {
+    height: 42px;
+  }
+  .match-options:has(#leave) .text {
+    margin-top: 2px;
+  }
+}
+@media (max-height: 580px) and (min-width: 721px) {
+  .match-options:has(#leave) .modes:has(button + button) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .match-options:has(#leave) .modes:has(button + button) button {
+    padding: 0 4px;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+  }
+  .match-options:has(#leave) .modes:has(button + button) svg {
     display: none;
   }
 }
@@ -760,6 +845,12 @@ dialog.results {
 #board h2 {
   max-width: 100%;
   margin-bottom: 12px;
+}
+#board .caption,
+dialog.results .caption {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
 }
 .score {
   min-height: 36px;

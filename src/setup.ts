@@ -21,11 +21,15 @@ import { warmTextures } from './models/kit.ts'
 import { warmSurfaces } from './arenas/materials.ts'
 import {
   assign,
+  botDifficulty,
   capacity,
   defaults,
+  difficulties,
+  difficultyIds,
   modes,
   roster,
   teamName,
+  type Difficulty,
   type Mode,
   type Member,
   type Rules,
@@ -39,6 +43,7 @@ const modeIds = Object.keys(modes) as Mode[]
 export const selected: Rules = {
   map: mapIds.find(key => key === localStorage.map) ?? defaults.map,
   mode: modeIds.find(key => key === localStorage.mode) ?? defaults.mode,
+  difficulty: botDifficulty(localStorage.botDifficulty),
 }
 export function preview(rules: Rules) {
   const plan = maps[rules.map]
@@ -102,6 +107,40 @@ export function bindInvite(code: string) {
   share.onclick = () => copyInvite(share, link)
 }
 
+const difficultyHints: Record<Difficulty, string> = {
+  easy: 'Slow reactions, loose tracking and short bursts',
+  medium: 'Steady aim and controlled bursts',
+  hard: 'Quick reactions, precise tracking and longer bursts',
+}
+
+export function difficultyControl(current: Difficulty, host: boolean, count: number) {
+  const label = count ? 'Bot difficulty' : 'Stand-in bots'
+  const options = difficultyIds.map(
+    key =>
+      `<label title="${difficultyHints[key]}">
+      <input type="radio" name="difficulty" id="difficulty-${key}" value="${key}" ${key === current ? 'checked' : ''}>
+      <span>${difficulties[key]}</span>
+    </label>`,
+  )
+  const control = host
+    ? `<div role="radiogroup" aria-label="Bot difficulty">${options.join('')}</div>`
+    : `<strong>${difficulties[current]}</strong>`
+  return `<div class="bot-difficulty"><span>${label}</span>${control}</div>`
+}
+
+export function bindDifficulty(data: Rules, refresh?: () => void) {
+  for (const key of difficultyIds) {
+    const id = 'difficulty-' + key
+    get(id).onchange = () => {
+      localStorage.botDifficulty = selected.difficulty = data.difficulty = key
+      if (refresh) {
+        refresh()
+        get(id).focus({ preventScroll: true })
+      }
+    }
+  }
+}
+
 export function setup(options: Setup) {
   const { id, host, code, data, refresh, start, leave, show } = options
   warmTextures()
@@ -111,6 +150,7 @@ export function setup(options: Setup) {
   const plan = maps[map]
   const members = roster(data.members, data.bots)
   const count = members.length - data.members.length
+  const difficulty = botDifficulty(data.difficulty)
   const min = code ? 0 : 1
   const sides = assign(members, mode)
   const valid = members.length >= 2 && (mode === 'ffa' || new Set(sides).size === 2)
@@ -264,6 +304,7 @@ export function setup(options: Setup) {
     '</div>' +
     (code ? '' : '<p>' + hint + '</p>') +
     botControl +
+    difficultyControl(difficulty, host, count) +
     (code
       ? '<div class="caption players">Players  ' + members.length + ' / ' + capacity + '</div>' + people
       : '<div class="caption solo-count">' +
@@ -318,6 +359,7 @@ export function setup(options: Setup) {
     bindInvite(code)
   }
   if (!host) return
+  bindDifficulty(data, refresh)
   const change = (map: MapId, mode: Mode) => {
     localStorage.map = selected.map = data.map = map
     localStorage.mode = selected.mode = data.mode = mode
@@ -353,6 +395,6 @@ export function setup(options: Setup) {
     }
   }
   get('start').onclick = () => {
-    if (valid) start(members, { map, mode })
+    if (valid) start(members, { map, mode, difficulty })
   }
 }

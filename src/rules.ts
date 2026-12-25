@@ -9,8 +9,14 @@ export const modes = {
   ctf: { name: 'Capture the flag', limit: 3, goal: 'First team to 3 captures' },
 }
 export type Mode = keyof typeof modes
-export type Rules = { map: MapId; mode: Mode }
-export const defaults: Rules = { map: 'vault', mode: 'ffa' }
+export const difficulties = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
+export type Difficulty = keyof typeof difficulties
+export const difficultyIds = Object.keys(difficulties) as Difficulty[]
+export type Rules = { map: MapId; mode: Mode; difficulty?: Difficulty }
+export const defaults: Required<Rules> = { map: 'vault', mode: 'ffa', difficulty: 'medium' }
+export function botDifficulty(value: unknown) {
+  return difficultyIds.find(key => key === value) ?? defaults.difficulty
+}
 export const teams: Team[] = ['blue', 'red']
 export const opposite = (side: Team): Team => (side === 'blue' ? 'red' : 'blue')
 export const teamName = { red: 'Red', blue: 'Blue', free: 'Free' }
@@ -189,7 +195,7 @@ export type Shot = {
   impacts: Impact[]
 }
 export type Blast = Position & { id: number; time: number }
-export type State = Rules & {
+export type State = Required<Rules> & {
   time: number
   waiting: string[]
   players: Player[]

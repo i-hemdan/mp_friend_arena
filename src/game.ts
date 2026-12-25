@@ -7,6 +7,7 @@ import { Spawns } from './spawns.ts'
 import { Bots } from './bots.ts'
 import {
   assign,
+  botDifficulty,
   carrying,
   capacity,
   defaults,
@@ -91,6 +92,7 @@ export class Match {
     this.state = {
       map: rules.map,
       mode: rules.mode,
+      difficulty: botDifficulty(rules.difficulty),
       time: 0,
       waiting: [],
       winner: '',

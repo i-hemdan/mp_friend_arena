@@ -62,7 +62,7 @@ export class HostSeats {
     const match = this.match
     let id = existing
     if (match) {
-      const { players, map, mode, winner } = match.state
+      const { players, map, mode, difficulty, winner } = match.state
       if (winner)
         return { type: 'error', message: 'Round over. Try again when the host returns to the lobby.' }
       if (!id) {
@@ -89,7 +89,7 @@ export class HostSeats {
       }
       const kind = existing ? 'rejoin' : id ? 'replace' : 'spawn'
       if (confirmed?.round !== this.round || confirmed.kind !== kind)
-        return { type: 'offer', round: this.round, map, mode, kind }
+        return { type: 'offer', round: this.round, map, mode, difficulty, kind }
     } else if (!id && members.length >= capacity) {
       return { type: 'error', message: 'Lobby full.' }
     }

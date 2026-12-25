@@ -4,7 +4,9 @@ import { maps } from './maps/index.ts'
 import { zoneAt, type Team, type Position } from './maps/plan.ts'
 import { clamp, eyeOf, poses, visible } from './physics.ts'
 import {
+  botDifficulty,
   carrying,
+  difficulties,
   hostile,
   home,
   modes,
@@ -28,6 +30,12 @@ const allyIcon = createElement(ChevronDown).outerHTML
 const shieldIcon = createElement(Shield).outerHTML
 function label(el: Element, value: string) {
   if (el.textContent !== value) el.textContent = value
+}
+
+export function botSummary(s: State) {
+  return s.difficulty && s.players.some(p => p.bot)
+    ? ' · ' + difficulties[botDifficulty(s.difficulty)] + ' bots'
+    : ''
 }
 
 export function scores(state: State, id: string) {
@@ -291,6 +299,7 @@ export class Hud {
         maps[s.map].name +
         ' · ' +
         modes[s.mode].goal +
+        botSummary(s) +
         '</div>' +
         scores(s, me.id)
       if (this.scoreText !== board) get('board').innerHTML = this.scoreText = board

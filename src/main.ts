@@ -23,14 +23,22 @@ import {
 } from 'lucide'
 import { maps } from './maps/index.ts'
 import { Match } from './game.ts'
-import { modes, teamName, type State } from './rules.ts'
+import { botDifficulty, difficulties, modes, teamName, type State } from './rules.ts'
 import { volume, warmSounds } from './audio.ts'
 import { warmTextures } from './models/kit.ts'
 import { warmSurfaces } from './arenas/materials.ts'
 import { hideLobby, lastLobby } from './tickets.ts'
 import { reservationSeconds, type Offer } from './seats.ts'
-import { get, escapeText, scores } from './hud.ts'
-import { selected, setup, preview, inviteMarkup, bindInvite } from './setup.ts'
+import { get, escapeText, scores, botSummary } from './hud.ts'
+import {
+  selected,
+  setup,
+  preview,
+  inviteMarkup,
+  bindInvite,
+  difficultyControl,
+  bindDifficulty,
+} from './setup.ts'
 import { callsign, inviteFromHash, type Lobby } from './protocol.ts'
 import type { Room } from './room.ts'
 import { config, Play, prepare } from './play.ts'
@@ -286,13 +294,17 @@ function lobby(data: Lobby) {
     show,
   })
 }
-function offer({ map, mode, kind }: Offer, enter: () => void) {
+function offer({ map, mode, kind, difficulty }: Offer, enter: () => void) {
   warmTextures()
   warmSurfaces(map)
   warmSounds()
   const text = {
     rejoin: 'Take back control with your current gear and score.',
-    replace: 'Take over a bot with its current gear and score.',
+    replace: difficulty
+      ? 'Take over a bot with its current gear and score. Bot difficulty is ' +
+        difficulties[botDifficulty(difficulty)] +
+        '.'
+      : 'Take over a bot with its current gear and score.',
     spawn: mode === 'ffa' ? 'Spawn into the current round.' : 'Join the smaller team at a team spawn.',
   }
   show(
@@ -392,7 +404,9 @@ function resume() {
   play?.resume()
 }
 function pause() {
-  const waiting = !!play?.state.waiting.length
+  if (!play) return
+  const { state } = play
+  const waiting = !!state.waiting.length
   const note = !room
     ? ''
     : room.host
@@ -404,7 +418,9 @@ function pause() {
         ' seconds. Rejoin from this browser.'
   show(
     room ? (waiting ? 'Waiting for players' : 'Match live') : 'Paused',
-    (room ? inviteMarkup(room.code) + '<p>' + note + '</p>' : '') +
+    (room
+      ? inviteMarkup(room.code) + '<p>' + note + '</p>'
+      : difficultyControl(state.difficulty, true, state.players.length - 1)) +
       action('Resume') +
       '<button class="text" id="bindings">Controls</button><button class="text" id="options">Settings</button>' +
       (room?.host
@@ -418,6 +434,7 @@ function pause() {
     resume,
   )
   if (room) bindInvite(room.code)
+  else bindDifficulty(state)
   get('start').onclick = resume
   if (get('return')) get('return').onclick = () => room?.sync()
   get('bindings').onclick = () => controls(pause)
@@ -438,6 +455,7 @@ function finish(state: State) {
       maps[state.map].name +
       ' · ' +
       modes[state.mode].name +
+      botSummary(state) +
       '</div>' +
       scores(state, play!.id) +
       (!room

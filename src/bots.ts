@@ -10,16 +10,60 @@ import {
   idle,
   opposite,
   weaponOf,
+  type Difficulty,
   type Pad,
   type Player,
   type State,
 } from './rules.ts'
+
+// Seconds for reaction, tracking and rifle cadence. Turn is in radians per
+// second, error scales each weapon's aim, and strafe is a movement input.
+// All levels share the same senses, navigation, objectives and weapon rules.
+type Skill = {
+  reaction: [number, number]
+  tracking: number
+  turn: number
+  error: number
+  burst: number
+  rest: number
+  strafe: number
+}
+const skills: Record<Difficulty, Skill> = {
+  easy: {
+    reaction: [0.65, 0.99],
+    tracking: 0.125,
+    turn: 4.2,
+    error: 1.38,
+    burst: 0.34,
+    rest: 0.46,
+    strafe: 0.24,
+  },
+  medium: {
+    reaction: [0.44, 0.76],
+    tracking: 0.078,
+    turn: 5.9,
+    error: 1.13,
+    burst: 0.56,
+    rest: 0.41,
+    strafe: 0.34,
+  },
+  hard: {
+    reaction: [0.27, 0.55],
+    tracking: 0.035,
+    turn: 7.9,
+    error: 0.91,
+    burst: 0.72,
+    rest: 0.34,
+    strafe: 0.44,
+  },
+}
 
 type Brain = {
   target: string
   nextThink: number
   nextPath: number
   react: number
+  aim: Position
   dest: Position
   strafe: number
   swapAt: number
@@ -34,6 +78,7 @@ type Brain = {
   patrolUntil: number
   lastSide: number
   crossing?: Position | null
+  pursuing?: string
   previous: Position
   stuck: number
   indirect: boolean
@@ -71,7 +116,8 @@ export class Bots {
       target: '',
       nextThink: 0,
       nextPath: 0,
-      react: t + 0.5,
+      react: 0,
+      aim: position(p),
       dest: position(p),
       strafe: this.rng() < 0.5 ? -1 : 1,
       swapAt: 0,
@@ -146,11 +192,15 @@ export class Bots {
         base = this.plan.flags[p.team]
       const friends = s.players.filter(q => q.team === p.team && q.hp && q.id !== other.carrier)
       friends.sort((a, b) => gap(a, own) - gap(b, own))
+      if (other.carrier !== p.id || !own.carrier) brain.pursuing = undefined
       if (other.carrier === p.id) {
         brain.crossing = undefined
         if (home(own)) return base
-        if (own.dropped || !friends.length || gap(p, own) < 12 || gap(p, base) < 2.8) return own
-        return base
+        if (own.dropped) return own
+        // Once we turn out from home to recover the flag, commit to that
+        // carrier. Reversing as soon as we leave the base creates a loop.
+        if (!friends.length || gap(p, own) < 12 || gap(p, base) < 2.8) brain.pursuing = own.carrier
+        return brain.pursuing === own.carrier ? own : base
       }
       if (!home(own) && (friends[0] === p || other.carrier || gap(p, own) < 10)) return own
       if (other.carrier) {
@@ -198,15 +248,23 @@ export class Bots {
 
   command(s: State, p: Player, dt: number) {
     const c = idle(),
-      t = s.time
+      t = s.time,
+      level = skills[s.difficulty]
     const b = this.brains.get(p.id) ?? this.create(p, t)
     this.brains.set(p.id, b)
     if (t >= b.nextThink) {
       const target = this.perceive(s, p, b)
-      if (target?.id !== b.target) {
-        b.target = target?.id ?? ''
-        b.react = t + 0.29 + this.rng() * 0.32
+      // Keep one reaction roll per search update, as before. This keeps
+      // seeded patrols and CTF approach choices stable before first contact.
+      if (!target || target.id !== b.target) {
+        const [min, max] = level.reaction
+        b.react = t + min + this.rng() * (max - min)
+        if (target) {
+          b.aim = position(target)
+          b.aim.y += poses[target.stance].height * 0.68
+        }
       }
+      b.target = target?.id ?? ''
       b.errorX = this.rng() + this.rng() - 1
       b.errorY = this.rng() + this.rng() - 1
       b.nextThink = t + 0.115 + this.rng() * 0.08
@@ -231,12 +289,16 @@ export class Bots {
         b.nextPath = t + 0.23
       }
     }
-    const q = s.players.find(v => v.id === b.target && v.hp > 0)
-    const combat = !!q && sees(this.plan, p, q)
+    const q = s.players.find(v => v.id === b.target && v.hp > 0 && sees(this.plan, p, v))
+    const combat = !!q
+    if (!combat) b.target = ''
     const range = q ? gap(p, q) : Infinity
     const key = weaponOf(p).key
     const holdSight = key === 'scout' && combat && range >= 11 && s.mode !== 'ctf'
-    const rushing = !holdSight && (s.mode === 'ctf' || b.indirect || range > 14 || !combat)
+    // At arm's length, strafe and shoot instead of running through the
+    // carrier and losing sight of them before the reaction delay elapses.
+    const intercept = q && carrying(s, q) && range < 3.5
+    const rushing = !holdSight && !intercept && (s.mode === 'ctf' || b.indirect || range > 14 || !combat)
     const heading = facing(p, b.dest)
     let targetYaw = heading,
       pitch = 0
@@ -255,22 +317,29 @@ export class Bots {
                 : 'pistol'
       const index = p.slots.findIndex(g => g.key === want)
       if (index >= 0 && index !== p.active && !p.swap) c.select = index === 0 ? 0 : 1
-      const err = key === 'scout' ? 0.027 : key === 'launcher' ? 0.035 : 0.073
-      targetYaw = facing(p, q) + b.errorX * err
-      const aimHeight =
-        key === 'launcher'
-          ? 0.2 + grenadeGravity * 0.5 * (range / grenadeSpeed) ** 2
-          : poses[q.stance].height * 0.68
-      pitch = Math.atan2(q.y + aimHeight - eyeOf(p).y, Math.max(distance(p, q), 0.01)) + b.errorY * err
+      // Track a point in the world so a quick strafe or stance change buys
+      // time. Check real visibility above every tick, even during a burst.
+      const follow = 1 - Math.exp(-dt / level.tracking)
+      const aim = b.aim
+      aim.x += (q.x - aim.x) * follow
+      aim.z += (q.z - aim.z) * follow
+      const height = key === 'launcher' ? 0.2 : poses[q.stance].height * 0.68
+      aim.y += (q.y + height - aim.y) * follow
+      const err = (key === 'scout' ? 0.027 : key === 'launcher' ? 0.035 : 0.073) * level.error
+      targetYaw = facing(p, aim) + b.errorX * err
+      const arc = key === 'launcher' ? grenadeGravity * 0.5 * (range / grenadeSpeed) ** 2 : 0
+      pitch = Math.atan2(aim.y + arc - eyeOf(p).y, Math.max(distance(p, aim), 0.01)) + b.errorY * err
       c.shoot =
         t > b.react &&
         Math.abs(angleDelta(p.yaw, targetYaw)) < 0.13 &&
-        (key !== 'rifle' || (t + p.spawnTime) % 1.08 < 0.73) &&
+        Math.abs(p.pitch - pitch) < 0.13 &&
+        (key !== 'rifle' || (t - b.react) % (level.burst + level.rest) < level.burst) &&
         (key !== 'launcher' || range > 4.5)
       c.aim = range > 10 && (!rushing || key === 'scout')
     } else if (weaponOf(p).ammo <= 3) c.reload = true
-    c.yaw = p.yaw + clamp(angleDelta(p.yaw, targetYaw), -dt * 7.7, dt * 7.7)
-    c.pitch = clamp(p.pitch + clamp(pitch - p.pitch, -dt * 4.5, dt * 4.5), -1.45, 1.45)
+    const turn = dt * (combat ? level.turn : 7.7)
+    c.yaw = p.yaw + clamp(angleDelta(p.yaw, targetYaw), -turn, turn)
+    c.pitch = clamp(p.pitch + clamp(pitch - p.pitch, -turn * 0.58, turn * 0.58), -1.45, 1.45)
     if (rushing) {
       const left = distance(p, b.dest)
       const speed = Math.min(combat && !carrying(s, p) ? 0.72 : 0.98, left / (dt * poses.stand.speed))
@@ -280,7 +349,7 @@ export class Bots {
     } else if (holdSight && q && visible(this.plan, { ...eyeOf(p), y: p.y + poses.prone.eye }, eyeOf(q))) {
       c.stance = 'prone'
     } else {
-      c.right = b.strafe * 0.42
+      c.right = b.strafe * level.strafe
       c.forward = range < 3 ? -0.33 : range > 8 ? 0.31 : 0
       if (range > 8 && b.strafe < 0 && q && visible(this.plan, { ...eyeOf(p), y: p.y + 1.04 }, eyeOf(q)))
         c.stance = 'crouch'

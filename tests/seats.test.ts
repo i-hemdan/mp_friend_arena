@@ -5,7 +5,7 @@ import { HostSeats, type Admission, type Offer } from '../src/seats.ts'
 import type { Lobby } from '../src/protocol.ts'
 import { mapIds, type MapId } from '../src/maps/index.ts'
 import { gap } from '../src/physics.ts'
-import { capacity, equip, roster, type Mode } from '../src/rules.ts'
+import { capacity, defaults, equip, roster, type Difficulty, type Mode } from '../src/rules.ts'
 import { advance, dt, input, seed } from './common.ts'
 
 function welcome(result: Admission) {
@@ -17,15 +17,44 @@ function offer(result: Admission, kind: Offer['kind']) {
   assert.equal(result.kind, kind)
   return result
 }
-function room(humans = 2, bots = 0, mode: Mode = 'ctf', map: MapId = 'vault') {
-  const lobby: Lobby = { members: [{ id: 'host', name: 'Host', bot: false }], bots, mode, map }
+function room(
+  humans = 2,
+  bots = 0,
+  mode: Mode = 'ctf',
+  map: MapId = 'vault',
+  difficulty: Difficulty = defaults.difficulty,
+) {
+  const lobby: Lobby = { members: [{ id: 'host', name: 'Host', bot: false }], bots, mode, map, difficulty }
   const seats = new HostSeats(lobby)
   const guests = Array.from({ length: humans - 1 }, (_, i) => welcome(seats.join('Guest ' + i)))
-  const match = new Match(roster(lobby.members, bots), { map, mode }, seed())
+  const match = new Match(roster(lobby.members, bots), lobby, seed())
   seats.start(match)
   for (const p of match.state.players) match.ready(p.id)
   return { seats, match, lobby, guests, s: match.state }
 }
+
+test('fill bots and stand-ins use the round difficulty across joins, drops and rematches', () => {
+  const {
+    seats,
+    lobby,
+    s,
+    guests: [guest],
+  } = room(2, 1, 'tdm', 'relay', 'hard')
+  assert.equal(s.difficulty, 'hard')
+  assert.equal(offer(seats.join('Late'), 'replace').difficulty, 'hard')
+  seats.drop(guest.id)
+  assert.ok(s.players.find(p => p.id === guest.id)?.bot)
+  const reconnect = offer(seats.join('Guest', guest.key), 'rejoin')
+  assert.equal(reconnect.difficulty, 'hard')
+  welcome(seats.join('Guest', guest.key, reconnect))
+  seats.finish()
+  assert.equal(lobby.difficulty, 'hard')
+  lobby.difficulty = 'easy'
+  const next = new Match(roster(lobby.members, lobby.bots), lobby, seed())
+  seats.start(next)
+  assert.equal(offer(seats.join('Late'), 'replace').difficulty, 'easy')
+  assert.equal(s.difficulty, 'hard')
+})
 
 test('a dropped flag carrier keeps their body, weapons, score and grenade when the controls change', () => {
   const {

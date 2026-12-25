@@ -26,6 +26,20 @@ Skip the first two commands if the pinned version is already active and dependen
 - **Esc → Copy link** lets anyone in a multiplayer match invite a friend. The host can also end the round and return everyone to the lobby.
 - Click **Routes** on the floorplan to expand the tactical view. It includes cover, spawns, bases, direct routes, flanks, sightlines, vantages and weapon locations.
 
+## Bot difficulty
+
+Select **Easy**, **Medium** or **Hard** below the bot count. The game starts on Medium and remembers your last choice in this browser. In solo play, press **Esc** to change the level mid-round. Your score, inventory and map stay intact. Hold **Tab** to check the current level while bots are playing.
+
+| Level | What to expect |
+| --- | --- |
+| Easy | Slower turns and short rifle bursts. Change direction to throw off their aim. |
+| Medium | Steady tracking and longer bursts. Use cover between peeks. |
+| Hard | Fast reactions, tighter aim and more lateral movement. Break line of sight and attack from another angle. |
+
+In a private lobby, the host sets one level for both teams before each round. Guests can see the selection. With zero fill bots, **Stand-in bots** sets the level for bots covering disconnected players.
+
+All levels use the same movement limits, weapons, damage, health, hearing, sight checks and objective rules. See the [bot playtest results](docs/maps/playtests.md#bot-difficulty) for the tuning measurements.
+
 ## Portable build
 
 Run `npm run build:portable` to create **builds/Sublevel.html**. Open the file directly in desktop Chrome or Edge and choose **Solo play**. The game includes the five arenas, fonts, artwork and sounds in the file, so bots work offline. For a lobby, everyone needs internet access and the same game version. Share the six-character code when playing from a local file.
@@ -132,7 +146,7 @@ Keep the host tab active. Leaving as host ends the room. The public PeerJS signa
 | `node tools/browser.ts --portable` | Check the portable file with networking disabled after building it |
 | `npm run preview` | Serve the production build locally |
 | `npm run plans` | Regenerate the five SVG floorplans from the live geometry |
-| `npm run playtest -- 8 900 6` | Run eight simulations per map and mode with a 900 s cutoff and six bots |
+| `npm run playtest -- 8 900 6 --difficulty hard` | Run eight simulations per map and mode with six Hard bots and a 900 s cutoff. Omit the flag for Medium. |
 | `npm run test:browser` | Test the production build and stage combat with the live modules in muted headless Chrome |
 | `npm run test:browser -- --peers` | Also test invite copying, rejoining, live spawn, refresh, bot takeover and rematches with three isolated clients |
 | `node tools/browser.ts --published --peers` | Run the solo and three-client checks against the public Pages site |

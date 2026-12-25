@@ -1,5 +1,55 @@
 # Playtest log
 
+## Bot difficulty
+
+Medium is the default. Each level changes the time to react to a newly visible opponent, how quickly aim follows a moving target, turn speed, aim error, rifle bursts and strafing. The profiles in [bots.ts](../../src/bots.ts) use the same health, weapon stats, sight and hearing checks, navigation and objective rules.
+
+| Level | Reaction delay | Tracking time constant | Rifle burst / pause | Median first shot | Hits on moving target |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Easy | 650–990 ms | 125 ms | 340 / 460 ms | 0.85 s | 34% |
+| Medium | 440–760 ms | 78 ms | 560 / 410 ms | 0.63 s | 46% |
+| Previous | 290–610 ms | Instant | 730 / 350 ms | 0.53 s | 59% |
+| Hard | 270–550 ms | 35 ms | 720 / 340 ms | 0.43 s | 63% |
+
+The last two columns measure 128 seeded R30 encounters per profile in The Vault. The shooter stayed in place and the target strafed up to 1.38 m either side of center at a starting distance of 10 m. Each trial ran for up to four seconds or until elimination. The first shot also depends on alignment and the weapon's firing cycle.
+
+### Head-to-head matches
+
+The previous controller is from `0324d62`, the environment pass below. Each pairing played 100 one-on-one free-for-alls and 100 two-on-two team deathmatches. Each mode used ten seeds per arena and exchanged starting sides for every seed. The kill share is the left profile's kills divided by the total kills in that pairing.
+
+| Pairing | Kills | Left profile's share |
+| --- | ---: | ---: |
+| Easy vs Medium | 1,446 to 3,494 | 29.3% |
+| Medium vs previous | 2,299 to 3,452 | 40.0% |
+| Hard vs previous | 3,397 to 2,492 | 57.7% |
+| Hard vs Medium | 3,476 to 1,854 | 65.2% |
+
+Medium earned under half the kills against the previous bots on each of the five maps. Hard earned over half on each map. These matches establish the relative order for bot opponents. Human playtesting will tell us how the steps feel.
+
+### Full matches at one level
+
+Each level played eight seeds for every combination of five maps, three modes and two through six players. Durations are median simulated seconds by mode.
+
+| Level | Finished | Free for all | Team deathmatch | Capture the flag | Respawns | Deaths within 3 s | Stuck |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Easy | 600 / 600 | 85 | 142 | 60.5 | 15,691 | 244 | 0 |
+| Medium | 600 / 600 | 79 | 132 | 70 | 17,424 | 474 | 0 |
+| Hard | 600 / 600 | 73 | 124.5 | 83 | 19,717 | 820 | 0 |
+
+Across 52,832 respawns, no bot spawned in enemy sight or within 5.5 m of an enemy. Two early deaths occurred before the bot travelled four metres, one on Medium and one on Hard. Both had fired. The stuck check flags a living bot after six seconds without a step or shot.
+
+An earlier Turbine replay (Easy, six players, seed `600415`) hit the 900 s cutoff when the two flag carriers kept changing direction near base. Carriers now commit to recovering their own flag, and defenders make space to fire when intercepting at close range. The [regression test](../../tests/bots.test.ts) covers this encounter.
+
+To repeat the full 1,800-match run in PowerShell, use the following loop.
+
+```powershell
+foreach ($level in 'easy', 'medium', 'hard') {
+    foreach ($size in 2..6) {
+        node tools/playtest.ts 8 900 $size --difficulty $level
+    }
+}
+```
+
 ## Second environment pass
 
 This run covers the [revised layouts](README.md) with eight seeds for every combination of arena, mode and room size. On Switchyard the taller loads now sit clear of the rails. The sightline check found that the raised dock could see two starting positions. Moving each one 1.52 m north behind the load closed those angles while keeping the exit open. The results below use the corrected starts.
@@ -63,7 +113,7 @@ All 1,440 matches finished, including 480 free-for-all rounds. Across 49,899 res
 
 ## Reproduce the run
 
-From the project directory, use the pinned Node version and run the following PowerShell loop. Each command prints the match results. An optional fourth argument saves the detailed results and seeds to JSON.
+For the second environment pass, use revision `0324d62`. On the current version this command uses Medium. The [difficulty comparison](#full-matches-at-one-level) above runs all three levels. From the project directory, use the pinned Node version and run the following PowerShell loop. Each command prints the match results. An optional fourth argument saves the detailed results and seeds to JSON.
 
 ```powershell
 foreach ($size in 2..6) {

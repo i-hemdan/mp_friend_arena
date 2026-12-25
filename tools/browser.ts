@@ -36,8 +36,8 @@ const url = portable
 if (!portable) assert.equal(new URL(url).pathname, pages.pathname)
 let browser: Browser | undefined
 
-async function open(name: string, invite?: string) {
-  const page = await browser!.newPage({ viewport: { width: 960, height: 600 } })
+async function open(name: string, invite?: string, deviceScaleFactor = 1) {
+  const page = await browser!.newPage({ viewport: { width: 960, height: 600 }, deviceScaleFactor })
   page.setDefaultTimeout(20000)
   if (portable) {
     await page.context().setOffline(true)
@@ -111,6 +111,7 @@ async function leave(page: Page) {
   await page.waitForSelector('#solo')
 }
 async function exercise(page: Page) {
+  await page.waitForFunction(() => !document.querySelector('#info')?.textContent?.startsWith('Waiting'))
   await page.keyboard.press('2')
   await page.keyboard.press('z')
   await page.waitForFunction(
@@ -118,7 +119,6 @@ async function exercise(page: Page) {
       document.querySelector('#ammo span')?.textContent === 'K12' &&
       document.querySelector('#stance')?.textContent === 'prone',
   )
-  await page.waitForFunction(() => !document.querySelector('#info')?.textContent?.startsWith('Waiting'))
   await page.waitForFunction(n => Reflect.get(window, 'audioProbe').decoded === n, soundFiles.length)
   await page.mouse.down()
   await page.waitForFunction(() => Number(document.querySelector('#ammo b')?.textContent) < 12)
@@ -196,6 +196,15 @@ async function solo() {
   assert.doesNotMatch(await page.innerText('dialog'), /Ctrl|ControlLeft|ControlRight/i)
   await page.click('#start')
   await page.click('#solo')
+  assert.ok(await page.isChecked('#difficulty-medium'))
+  await page.check('#difficulty-easy')
+  await page.keyboard.press('ArrowRight')
+  assert.ok(await page.isChecked('#difficulty-medium'))
+  await page.check('#difficulty-hard')
+  await page.reload()
+  await page.click('#solo')
+  assert.ok(await page.isChecked('#difficulty-hard'))
+  await page.check('#difficulty-easy')
   for (const id of mapIds) {
     await page.click('#map-' + id)
     assert.equal(await page.innerText('h3'), maps[id].name.toUpperCase())
@@ -215,23 +224,32 @@ async function solo() {
   assert.equal(await page.locator('#balance').count(), 0)
   await page.click('#less')
   await page.click('#less')
+  assert.ok(await page.isChecked('#difficulty-easy'))
   await enter(page)
   await exercise(page)
   await checkFrame(page, 'relay')
   await page.keyboard.press('Escape')
   await page.waitForSelector('#exit')
   assert.equal(await page.innerText('dialog h2'), 'PAUSED')
+  assert.ok(await page.isChecked('#difficulty-easy'))
+  await page.check('#difficulty-hard')
   await enter(page)
+  await page.keyboard.down('Tab')
+  await page.waitForSelector('#board .caption')
+  assert.match(await page.innerText('#board .caption'), /Hard bots/i)
+  await page.keyboard.up('Tab')
   await leave(page)
-  for (const [map, mode] of [
-    ['vault', 'ffa'],
-    ['switchyard', 'tdm'],
-    ['turbine', 'ffa'],
-    ['spillway', 'ctf'],
+  for (const [map, mode, level] of [
+    ['vault', 'ffa', 'hard'],
+    ['switchyard', 'tdm', 'easy'],
+    ['turbine', 'ffa', 'medium'],
+    ['spillway', 'ctf', 'hard'],
   ]) {
     await page.click('#solo')
+    if (map === 'vault') assert.ok(await page.isChecked('#difficulty-hard'))
     await page.click('#map-' + map)
     await page.click('#mode-' + mode)
+    await page.check('#difficulty-' + level)
     await enter(page)
     await page.waitForFunction(
       mode => document.querySelector('#goal')?.textContent?.toLowerCase().includes(mode),
@@ -241,15 +259,22 @@ async function solo() {
     await page.waitForTimeout(310)
     await page.keyboard.up('w')
     await checkFrame(page, map)
+    await page.keyboard.down('Tab')
+    await page.waitForSelector('#board .caption')
+    assert.ok((await page.innerText('#board .caption')).toLowerCase().includes(level + ' bots'))
+    await page.keyboard.up('Tab')
     await leave(page)
   }
   assert.deepEqual(outside, [])
   await page.close()
-  console.log('Solo passed on all five maps, including audio decoding, input, pause and resume.')
+  console.log('Solo passed on all five maps, including saved bot levels, pause changes, audio and input.')
 }
 
 async function peers() {
-  const host = await open('Tester')
+  // Three SwiftShader clients can stall the host past the 500 ms input
+  // timeout. Keep the full UI viewport and halve only their render scale.
+  const openPeer = (name: string, invite?: string) => open(name, invite, 0.5)
+  const host = await openPeer('Tester')
   await host.click('#host')
   await host.waitForSelector('#copy')
   const code = (await host.innerText('#copy')).trim()
@@ -266,7 +291,7 @@ async function peers() {
   await host.waitForSelector('#link-fallback', { state: 'hidden' })
   const link = await host.evaluate(() => Reflect.get(window, 'copied') as string)
   assert.equal(link, expected)
-  const guest = await open('Tester', link)
+  const guest = await openPeer('Tester', link)
   assert.equal(guest.url(), url)
   assert.equal(await guest.inputValue('#code'), code)
   assert.equal(await guest.evaluate(() => document.pointerLockElement === null), true)
@@ -278,6 +303,10 @@ async function peers() {
   await host.waitForFunction(() => document.querySelectorAll('.member').length === 4)
   await guest.click('#rejoin')
   await guest.waitForSelector('#copy')
+  await host.check('#difficulty-hard')
+  await guest.waitForFunction(() => document.querySelector('.bot-difficulty strong')?.textContent === 'Hard')
+  assert.equal(await guest.locator('input[name="difficulty"]').count(), 0)
+  assert.equal(await guest.evaluate(() => localStorage.getItem('botDifficulty')), null)
   await host.click('#mode-ctf')
   await host.click('#map-turbine')
   await host.click('#more')
@@ -295,6 +324,7 @@ async function peers() {
   await host.click('#less')
   await host.selectOption('#side-1', 'blue')
   await guest.waitForFunction(() => document.querySelectorAll('.member').length === 2)
+  assert.ok(await host.isChecked('#difficulty-hard'))
   assert.ok(!(await guest.isVisible('#start')))
   await enter(host)
   await guest.waitForSelector('#start')
@@ -303,6 +333,7 @@ async function peers() {
   await exercise(guest)
   await guest.keyboard.press('Escape')
   await guest.waitForSelector('#exit')
+  assert.equal(await guest.locator('input[name="difficulty"]').count(), 0)
   assert.match(await guest.innerText('dialog'), /60 seconds/)
   await guest.click('#exit')
   await guest.waitForSelector('#rejoin')
@@ -310,6 +341,7 @@ async function peers() {
   await host.keyboard.down('Tab')
   const board = host.locator('#board')
   await board.getByText('BOT', { exact: true }).waitFor()
+  assert.match(await board.innerText(), /Hard bots/i)
   assert.equal(await board.locator('.score:not(.heading)').count(), 2)
   assert.match((await board.textContent())!, /Tester #2 BOT/)
   await host.keyboard.up('Tab')
@@ -324,7 +356,7 @@ async function peers() {
   await enter(host)
 
   // A new player can't take the reserved bot but can join below capacity.
-  const late = await open('Late', link)
+  const late = await openPeer('Late', link)
   await late.click('#start')
   await late.waitForSelector('dialog #start')
   assert.match(await late.innerText('dialog'), /smaller team/)
@@ -369,11 +401,15 @@ async function peers() {
   assert.equal(await host.locator('.step b').innerText(), '1')
 
   // A fresh round releases old reservations. A friend can take a fill bot.
+  assert.ok(await host.isChecked('#difficulty-hard'))
+  await host.check('#difficulty-easy')
+  await guest.waitForFunction(() => document.querySelector('.bot-difficulty strong')?.textContent === 'Easy')
   await enter(host)
   await enter(guest)
   await late.click('#rejoin')
   await late.waitForSelector('dialog #start')
   assert.match(await late.innerText('dialog'), /Take over a bot/)
+  assert.match(await late.innerText('dialog'), /difficulty is Easy/)
   await host.keyboard.down('Tab')
   await board.getByText('BOT', { exact: true }).waitFor()
   await enter(late)

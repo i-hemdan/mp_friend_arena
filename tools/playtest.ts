@@ -1,10 +1,19 @@
 // Deterministic bot scrimmages. No browser, network, audio or desktop input.
 import { setPriority, constants } from 'node:os'
 import { writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
 import { exposedAt } from '../src/spawns.ts'
 import { Match } from '../src/game.ts'
 import { mapIds } from '../src/maps/index.ts'
-import { hostile, modes, type Mode, type Member } from '../src/rules.ts'
+import {
+  defaults,
+  difficultyIds,
+  hostile,
+  modes,
+  type Difficulty,
+  type Mode,
+  type Member,
+} from '../src/rules.ts'
 import { distance, eyeOf, gap, inside, support } from '../src/physics.ts'
 
 try {
@@ -12,9 +21,15 @@ try {
 } catch {
   /* optional scheduling hint */
 }
-const reps = Number(process.argv[2] || 1),
-  seconds = Number(process.argv[3] || 600),
-  size = Number(process.argv[4] || 6)
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { difficulty: { type: 'string', default: defaults.difficulty } },
+})
+const difficulty = difficultyIds.find(level => level === values.difficulty)
+if (!difficulty) throw Error('Choose --difficulty easy, medium or hard.')
+const reps = Number(positionals[0] || 1),
+  seconds = Number(positionals[1] || 600),
+  size = Number(positionals[2] || 6)
 if (![reps, seconds, size].every(n => Number.isInteger(n) && n > 0) || size < 2 || size > 6)
   throw Error('Use positive integer trials and seconds with a room size from 2 to 6.')
 const members: Member[] = Array.from({ length: size }, (_, i) => ({
@@ -36,6 +51,7 @@ type Stats =
   | 'pickups'
 type Summary = Record<Stats, number> & {
   size: number
+  difficulty: Difficulty
   map: string
   mode: Mode
   seed: number
@@ -55,7 +71,7 @@ for (const mode of Object.keys(modes) as Mode[])
         seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
         return seed / 4294967296
       }
-      const g = new Match(members, { map, mode }, rng)
+      const g = new Match(members, { map, mode, difficulty }, rng)
       const s = g.state
       let early = 0,
         offside = 0,
@@ -134,6 +150,7 @@ for (const mode of Object.keys(modes) as Mode[])
       const pickups = s.players.reduce((n, p) => n + p.pickupCount, 0)
       results.push({
         size,
+        difficulty,
         mode,
         map,
         seed: initial,
@@ -177,6 +194,7 @@ const sum = (field: Stats) => results.reduce((n, r) => n + r[field], 0)
 console.log(
   JSON.stringify({
     size,
+    difficulty,
     trials: results.length,
     finished: results.filter(r => r.winner).length,
     respawns: sum('respawns'),
@@ -193,4 +211,4 @@ console.log(
     pickups: sum('pickups'),
   }),
 )
-if (process.argv[5]) writeFileSync(process.argv[5], JSON.stringify(results, null, 2) + '\n')
+if (positionals[3]) writeFileSync(positionals[3], JSON.stringify(results, null, 2) + '\n')
