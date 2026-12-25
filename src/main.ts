@@ -169,7 +169,7 @@ function controls(back: () => void) {
     ['Fire / Aim', 'Left / Right click'],
     ['Sprint', 'Shift'],
     ['Jump / Stand', 'Space'],
-    ['Crouch', 'C / Hold Ctrl'],
+    ['Toggle crouch', 'C'],
     ['Prone', 'Z'],
     ['Switch weapon', 'Q / Wheel / 1 2'],
     ['Take weapon', 'E'],

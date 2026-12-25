@@ -106,6 +106,20 @@ async function exercise(page: Page) {
   await page.waitForFunction(() => Number(document.querySelector('#ammo b')?.textContent) === 12)
   await page.keyboard.press('c')
   await page.waitForFunction(() => document.querySelector('#stance')?.textContent === 'crouch')
+  await page.keyboard.press('c')
+  await page.waitForFunction(() => document.querySelector('#stance')?.textContent === '')
+  // Both Ctrl keys belong to the browser. Simulate each key in the page
+  // without sending an OS shortcut or ever trying to close a real tab.
+  for (const code of ['ControlLeft', 'ControlRight']) {
+    const untouched = await page.evaluate(async code => {
+      const event = new KeyboardEvent('keydown', { code, ctrlKey: true, cancelable: true })
+      document.dispatchEvent(event)
+      await new Promise(resolve => setTimeout(resolve, 220))
+      document.dispatchEvent(new KeyboardEvent('keyup', { code }))
+      return !event.defaultPrevented && document.querySelector('#stance')?.textContent === ''
+    }, code)
+    assert.ok(untouched, code + ' must leave the stance unchanged')
+  }
   await page.keyboard.down('Tab')
   await page.waitForSelector('#board')
   assert.match(await page.innerText('#board'), /CAPTURE THE FLAG/)
@@ -136,6 +150,9 @@ async function solo() {
   await page.click('#start')
   await page.click('#controls')
   assert.match(await page.innerText('dialog'), /Prone/i)
+  const crouch = page.locator('.bind').filter({ hasText: /crouch/i })
+  assert.equal(await crouch.locator('kbd').textContent(), 'C')
+  assert.doesNotMatch(await page.innerText('dialog'), /Ctrl|ControlLeft|ControlRight/i)
   await page.click('#start')
   await page.click('#solo')
   for (const id of mapIds) {

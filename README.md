@@ -45,7 +45,7 @@ Friendly fire is off. Health regenerates at 20 HP/s after 4.5 seconds without da
 | Left mouse / hold right mouse | Fire / aim |
 | Shift while moving forward | Sprint |
 | Space | Jump or get up from a toggled low stance |
-| C / hold Ctrl | Toggle crouch / crouch while held |
+| C | Toggle crouch |
 | Z | Toggle prone |
 | Q or mouse wheel / 1 or 2 | Switch weapons / select slot |
 | E | Take or refill a weapon at a pad |

@@ -148,8 +148,6 @@ export class Play {
           [
             'Tab',
             'Space',
-            'ControlLeft',
-            'ControlRight',
             'KeyW',
             'KeyA',
             'KeyS',
@@ -271,7 +269,7 @@ export class Play {
     c.forward = key('KeyW') - key('KeyS')
     c.right = key('KeyD') - key('KeyA')
     c.sprint = !!(key('ShiftLeft') || key('ShiftRight'))
-    c.stance = key('ControlLeft') || key('ControlRight') ? 'crouch' : this.pose
+    c.stance = this.pose
     if (this.match) {
       // Stop stale remote movement if a tab or data channel stalls.
       for (const [id, time] of this.lastPacket)

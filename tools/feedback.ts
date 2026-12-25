@@ -138,6 +138,24 @@ export async function feedback(browser: Browser) {
       shoot(a, 'shotgun', -0.29)
       const impacts = sounds.slice(before).filter(name => name === 'steel' || name === 'ping').length
       advance(34)
+      // Render the receiving player's first death, including the close-up
+      // blast, dropped gun and the handoff back to first-person control.
+      place(a, 0, 5)
+      place(b, 0, -2)
+      const incident = s.time
+      const received = sounds.length
+      shoot(b, 'launcher', -0.17)
+      advance(20)
+      const eliminated = !a.hp && a.wound === 'blast' && get('info').textContent.includes('Eliminated')
+      advance(165)
+      const gl = view.renderer.getContext()
+      const recovered =
+        a.spawnTime > incident &&
+        a.hp === 100 &&
+        !get('reticle').hidden &&
+        !gl.isContextLost() &&
+        gl.getError() === gl.NO_ERROR
+      const receivedBlasts = sounds.slice(received).filter(name => name === 'detonation').length
       const paused = sounds.length,
         fired = a.shots
       audio.stop()
@@ -146,7 +164,7 @@ export async function feedback(browser: Browser) {
       m.tick(1 / 60)
       audio.update(s, a, 0, false)
       const muted = a.shots === fired + 1 && sounds.length === paused
-      return { cues, sounds, blasts, impacts, muted }
+      return { cues, sounds, blasts, impacts, muted, eliminated, recovered, receivedBlasts }
     })
     assert.deepEqual(result.cues, ['protected', 'head', 'body', 'kill'])
     for (const key of [
@@ -169,13 +187,15 @@ export async function feedback(browser: Browser) {
       assert.ok(result.sounds.includes(key), 'Missing ' + key)
     assert.equal(result.sounds.filter(k => k === 'flyby').length, 1)
     assert.equal(result.blasts, 1)
-    assert.equal(result.sounds.filter(k => k === 'detonation').length, 1)
+    assert.equal(result.sounds.filter(k => k === 'detonation').length, 2)
+    assert.equal(result.receivedBlasts, 1)
+    assert.ok(result.eliminated && result.recovered, 'Grenade victim did not die and respawn cleanly')
     assert.equal(result.impacts, 1)
     assert.ok(result.muted)
     await checkMix(page)
     assert.deepEqual(errors, [])
     console.log(
-      'Combat passed with all five weapons, four hit cues, near miss, single-volley impact, brass, body contact and blast.',
+      'Combat passed with all five weapons, four hit cues, near miss, single-volley impact, brass, body contact, grenade death and respawn.',
     )
   } finally {
     await page.close()
