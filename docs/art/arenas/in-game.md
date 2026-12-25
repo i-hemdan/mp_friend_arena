@@ -1,0 +1,159 @@
+# Sublevel in-game environments
+
+[First and second passes, side by side](second-pass.jpg) · [Original concept boards](README.md) · [Tactical plans](../../maps/README.md)
+
+The camera views come from the game with the HUD hidden. The north-up views use the same Three.js models with a one-metre margin around each arena. The ceilings of The Vault and Turbine are cut away, with dark caps on the sliced walls. Use the tactical plans for paths under the bridges and gallery floors.
+
+## 01 · The Vault
+
+The central light picks out a brass ring in the floor. Follow the rows of deposit boxes north to the safe, or use the bookcases and loaded trolleys for cover in the south aisle.
+
+| The crossing | Overhead · 36 × 28 m |
+| --- | --- |
+| ![The Vault from the player camera](vault-game.jpg) | ![The Vault from above](vault-above.jpg) |
+
+| Vault door | Ledger stacks | Pneumatic tubes |
+| --- | --- | --- |
+| ![Vault door](vault-detail.jpg) | ![Ledger stacks](vault-detail-2.jpg) | ![Pneumatic tubes](vault-detail-3.jpg) |
+
+[Floorplan](../../maps/vault.svg) · [Concept board](vault-board.jpg) · [Playable geometry](../../../src/maps/vault.ts)
+
+## 02 · Spillway
+
+Twin releases spill over the eastern dam. Below the crossing, water runs past the flood marks into a trench drain. A temporary pump and hoses trace the route back up the gravel bank.
+
+| Eastern dam | Overhead · 54 × 36 m |
+| --- | --- |
+| ![Spillway from the player camera](spillway-game.jpg) | ![Spillway from above](spillway-above.jpg) |
+
+| Outlet grate | Under the bridge | Pump station |
+| --- | --- | --- |
+| ![Outlet grate](spillway-detail.jpg) | ![Under the bridge](spillway-detail-2.jpg) | ![Pump station](spillway-detail-3.jpg) |
+
+[Floorplan](../../maps/spillway.svg) · [Concept board](spillway-board.jpg) · [Playable geometry](../../../src/maps/spillway.ts)
+
+## 03 · Switchyard
+
+A tug sits just offshore beneath the gantry. From the siding, follow the rails past the freight cars to a forklift midway through a delivery of timber.
+
+| Freight lanes | Overhead · 50 × 40 m |
+| --- | --- |
+| ![Switchyard from the player camera](switchyard-game.jpg) | ![Switchyard from above](switchyard-above.jpg) |
+
+| North dock | Forklift | Timber delivery |
+| --- | --- | --- |
+| ![North dock](switchyard-detail.jpg) | ![Forklift](switchyard-detail-2.jpg) | ![Timber delivery](switchyard-detail-3.jpg) |
+
+[Floorplan](../../maps/switchyard.svg) · [Concept board](switchyard-board.jpg) · [Playable geometry](../../../src/maps/switchyard.ts)
+
+## 04 · Turbine
+
+The generator narrows to a rotating spindle above the gallery. Cooling fans mark the lower passage. On the south side, a technician has left the oscilloscope connected and a mug on the bench.
+
+| Upper gallery | Overhead · 42 × 42 m |
+| --- | --- |
+| ![Turbine from the player camera](turbine-game.jpg) | ![Turbine from above](turbine-above.jpg) |
+
+| Test bench | Cooling fans | Service alcove |
+| --- | --- | --- |
+| ![Test bench](turbine-detail.jpg) | ![Cooling fans](turbine-detail-2.jpg) | ![Service alcove](turbine-detail-3.jpg) |
+
+[Floorplan](../../maps/turbine.svg) · [Concept board](turbine-board.jpg) · [Playable geometry](../../../src/maps/turbine.ts)
+
+## 05 · High Relay
+
+The dish marks the high road. Look west from the fort for a supply tram above the valley. Follow the low road past the wood stacks to the lit barracks, where someone left their skis outside.
+
+| Fort approach | Overhead · 58 × 42 m |
+| --- | --- |
+| ![High Relay from the player camera](relay-game.jpg) | ![High Relay from above](relay-above.jpg) |
+
+| Supply tram | Wood stacks | Barracks |
+| --- | --- | --- |
+| ![Supply tram](relay-detail.jpg) | ![Wood stacks](relay-detail-2.jpg) | ![Barracks](relay-detail-3.jpg) |
+
+[Floorplan](../../maps/relay.svg) · [Concept board](relay-board.jpg) · [Playable geometry](../../../src/maps/relay.ts)
+
+## Model construction
+
+[Environment assembly](../../../src/environment.ts) reads the same blocks as the map preview, bot navigation and collision system. Counters, cargo, the generator casing and relay buildings have measured footprints. Hardware, loose objects and scenery beyond the perimeter are visual details.
+
+[Stage](../../../src/arenas/stage.ts) bakes local lighting and occlusion into the vertices and batches the geometry by material. The [outdoor lighting](../../../src/arenas/sunlight.ts) uses one shadow capture at setup. Clock hands, fans, the spindle, the oscilloscope trace, water, chimney smoke and signal lights use [shader animation](../../../src/arenas/weathering.ts). Muzzle flashes and explosions light the surfaces during play.
+
+| Arena | Environment meshes | Triangles |
+| --- | ---: | ---: |
+| The Vault | 21 | 144,450 |
+| Spillway | 31 | 220,612 |
+| Switchyard | 39 | 213,914 |
+| Turbine | 24 | 256,310 |
+| High Relay | 40 | 198,036 |
+
+These counts include the sky and animated scenery. They exclude the HUD, players, pickups, flags and combat effects. Run `npm run test:browser` to check the marked sightlines against the actual triangles, sample spawn floors and forward views, and verify map cleanup.
+
+## Texture sources
+
+[Materials](../../../src/arenas/materials.ts) splits six WebP sheets into 36 independent tiles so mipmaps cannot sample adjacent materials. Outdoor scenes use three painted skylines and four transparent cutouts for conifers, waterside grass, scrub and rubble. The models are built in TypeScript. The texture sources came from built-in Image Gen with the following prompts.
+
+### [surfaces.webp](../../../src/arenas/art/surfaces.webp)
+
+> Create a production TEXTURE ATLAS image for an original 2002 Xbox era tactical shooter. EXACT 3:2 landscape with SIX equal perfectly square full-bleed tileable diffuse texture swatches arranged in a strict grid THREE columns TWO rows. No spacing, no frame, no margins. Camera perpendicular orthographic, no light direction. Hand-painted tactile, subtle baked ambient crevices, convincingly weathered in places, excellent artistic quality. Bright neutral mid light tones for game engine tinting. Every tile a seamless repeating wall or floor with completely straight edges and zero perspective. Top row left: LIGHT warm grey raw poured concrete with faint water stains, aggregate pits, tiny form ties, panel joint across center, lightly mottled. Top middle: very pale grey worn painted industrial metal, finely chipped and scratched, NO panels or fixtures, almost white for tinting. Top right: horizontal boards floor of 8 long aligned weathered honey colored oak planks across, nailheads, wood grain. Bottom left: light grey-tan compacted road gravel small pebbles from above, uniform packed dirt. Bottom middle: silver medium grey diamond tread metal flooring, regular tiny raised checker pattern. Bottom right: sage green vintage mottled terrazzo tiled floor, square four by four tiles and thin dark grout. Only these six SQUARE color textures touching each other with no gutters, NO typography or symbols.
+
+### [details.webp](../../../src/arenas/art/details.webp)
+
+> A production game texture sheet, late PS2 game painted industrial spy game textures. EXACT 3:2 landscape, strict grid of exactly SIX equal SQUARE full-bleed tiles THREE columns TWO rows, edges touching with no gaps, margins, borders, lettering or captions. All front elevation faces of modules orthographic perfectly flat straight on, every square entirely filled right to its edges. Crisp beautifully hand painted semi-realistic diffuse maps with carefully painted bevel highlights and subtle weathering and scuffs. Top left: front of square medium gunmetal steel military cargo crate with a thick steel X brace, rivets at corners. Top middle: front face of a square vintage wooden shipping crate in rich oak with two dark iron vertical straps and chunky wood frame. Top right: front of square olive drab cold war analog electrical switchboard cabinet with three round ivory dials, bulbs, square switches, red buttons, latches and ventilation slits. Bottom left: perfectly repeatable industrial galvanized silver corrugated siding with 16 regular vertical ridges and thin light edge highlights, no frame. Bottom middle: square black industrial air louver vent with horizontal slots and bolted dark graphite steel rim. Bottom right: straight top down view of repeating dark steel grate flooring, dense square lattice of steel with black in between and highlights on edge of each bar, no frame. No background, no perspective, no other stuff.
+
+### [relay.webp](../../../src/arenas/art/relay.webp)
+
+> An extremely wide cinematic 3:1 panoramic skybox background texture for a PS2-era military game. Beautiful classic hand-painted matte painting with crisp angular shapes, daytime looking out from high up in the Alps. Across full width bottom 45 percent: many overlapping snowcapped craggy mountains, atmospheric blue valleys, dark pine forests on lower slopes. Clear far-away snow summits catch warm white sunlight. Top 55 percent bright rich deep cerulean blue sky with sparse white clouds, blue at the top. Straight level horizon. Only very distant landscape. No foreground, no objects, no people, no architecture, no roads, no text or borders. Full bleed environment art. No fisheye distortion.
+
+### [spillway.webp](../../../src/arenas/art/spillway.webp)
+
+> An extremely wide 3:1 panoramic skybox background texture for a PS2-era espionage game. Beautiful hand-painted matte painting with crisp shapes and cool atmospheric perspective. Looking up from a valley at the layered receding dark green fir-tree covered foothills and rocky crags beside a mountain dam, silvery mist between the slopes. Distant mountain ridge across the full width of the bottom 40% of frame. Top 60% is a luminous silver blue-grey overcast sky with layered broken dramatic clouds and a few rays of pale light. Bright daylight. Only distant natural landscape. No foreground, people, water, buildings, structures, roads, wires, text or borders. Full bleed artwork. No fisheye distortion.
+
+### [switchyard.webp](../../../src/arenas/art/switchyard.webp)
+
+> An extremely wide 3:1 panoramic skybox background texture for a PS2-era tactical shooter. Beautiful hand painted matte painting with crisp shapes and layered atmospheric perspective. Looking out across the skyline of an industrial seaport at a stunning luminous orange pink sunset. Distant silhouettes of skeletal loading cranes, cargo ships, factory smokestacks and gantries receding into hazy peach sea mist, layered purple hills on horizon. ALL structures far in distance, confined to BOTTOM THIRD of image. Top two thirds is gorgeous fiery peach-orange sunset sky streaked with scattered angular pink clouds turning muted dusty violet at the very top. Broad horizontally flowing composition. No foreground, people, lettering or borders. No fisheye distortion.
+
+### [pine.webp](../../../src/arenas/art/pine.webp)
+
+> Create an isolated, full length alpine fir tree game asset on transparent background, single tall evergreen, portrait 2:3. An original classic expertly hand-painted low-poly 2002 Xbox spy game billboard texture with clearly readable irregular stepped branch clusters. The silhouette is sharply tapered, asymmetrical, evergreen boughs sweeping up at their tips catching glints of warm light, very rich deep cool pine greens and turquoise shadows, sparse negative gaps near the top, darker towards the trunk. Natural high mountain tree, no snow, no roots or soil. Straight-on eye-level side view, entire tree from short trunk base to sharp tip. Fill canvas vertically with only two percent padding. Excellent detailed game art, expressive clumps with visible spiky needles at silhouette, beautifully painted, strong sunlight from above. NO other objects, labels, ground shadow, mist or scenery. Transparent cutout for a game.
+
+## Second-pass material sheets
+
+Each prompt starts with this shared direction.
+
+> A usable game environment diffuse texture atlas for a late PS2 / original Xbox spy shooter set in 1999. Rectangular 3:2 landscape image, STRICT grid of 3 columns and 2 rows, EXACTLY SIX square textures touching edge to edge without gaps, no margins, each a perfect square. Every texture must fill its square to edges. Orthographic front elevation, 100% flat, straight on, zero perspective, no surroundings. Sharp, beautifully hand-painted and believable industrial textures with very precise angular forms, strong read and tiny highlights, dark ambient creases painted-in, good color range, natural wear, flat ambient lighting. Not photos, not illustrations of props. No headings, no icons, no logos, no text overlays, no additional layout, no outer borders. Strict alignment at horizontal thirds and vertical half.
+
+### [bank.webp](../../../src/arenas/art/bank.webp)
+
+> Top left: square array of exactly 4 columns x 8 rows of small identical brushed aged warm nickel safety deposit box door fronts (individual short wide rectangles), each with tiny brass number plate and twin circular keyholes. Top centre: classic polished very dark bottle green veined marble inlaid slab, cloudy green and pale jade fine diagonal veins. Top right: horizontal front view of exactly THREE stacked shelves packed tightly with closely standing vintage archival ledger books and ring binders, subtle variety in spine heights and muted forest, tan, slate, oxblood tones, tiny unlettered yellowed paper labels. Bottom left: pale warm golden satin brass sheet, a little scratched with patina on edges, without any design or objects. Bottom middle: upright, blackened, heavily brushed bluish steel gunmetal plate, polished wear, no seams. Bottom right: square elevation of an old brass framed teller grille, repeating delicate piercing diamond lattice with small rosettes over dark warm frosted glass, dark green metal thin framing.
+
+### [works.webp](../../../src/arenas/art/works.webp)
+
+> Top left: a light grey vertical concrete faced flood wall with a few long ochre vertical rust stains near top and heavily weathered damp waterline with tide marks, patches of dark green moss and algae across bottom quarter. Top middle: distressed light teal painted industrial steel, paint flaking to orange rust and silvery bare metal in patches, vertical rain streaks, medium coverage, no seams. Top right: a sheet of old charcoal factory window frames 4 by 4 equal grid with luminous desaturated indigo and light blue translucent pebbled textured glass, subtly varied panes with dark peripheral grime. Bottom left: wall of weathered burnt-red brickwork with warm grey recessed mortar in running bond, 14 courses. Bottom middle: straight horizontal roll-up garage door shutter of worn neutral medium light grey horizontal metal slats brushed and dented on the bottom edge, vertical streaks, no frame. Bottom right: sheet of greasy dark iron floor plates surrounded by rows of riveted fasteners and long seams, subtle weld and work wear marks.
+
+### [field.webp](../../../src/arenas/art/field.webp)
+
+> Top left: old horizontal sandbags, pale khaki and muted olive canvas sandbags packed tight in 5 staggered courses to make a defensive wall, rough hessian texture. Top middle: exposed alpine fractured granite rock wall with irregular slanted cracks, chunky angular jagged grey and brown stone strata, little spots of pale moss. Top right: olive drab tightly lashed fabric tarp covering a cargo crate, deep creases and radial tension folds especially at corners, NO actual straps or crate showing, just taut tarp. Bottom left: alpine ground cover seen from directly above, green and olive mossy patches scattered with brown pine needles and gravel. Bottom middle: side of weathered wooden mountain cabin painted faded sage green vertical narrow board and batten wood siding. Bottom right: vintage rust and wear on chipped corrugated steel wall, exactly 12 VERTICAL ribs in pale grey, old orange rust, welding, paint chips and grime concentrated at base.
+
+### [service.webp](../../../src/arenas/art/service.webp)
+
+> Top left: front of a full vintage industrial electrical fuse cabinet with two rows of grey rectangular mechanical breakers, bundled color coded electrical wiring, tiny fuses and metal conduit connections on dark green, no big letters. Top middle: a single very large vintage circular pressure meter on dark metal, black bezelled, full white ivory dial with fine dark tick marks and dark needle pointing northeast. Top right: front of an old olive green tactical field radio with frequency window, dark knobs, buttons, speaker grille, silver corner protectors. Bottom left: square section of stacked squared-off ends of sawn lumber piled on top of each other with dark fine cracks, varied honey colored wood endgrain rings, 6 boards wide and 12 high. Bottom middle: directly overhead view of an untidy mass of overlapping yellowed paper records, forms and business ledgers, faded stamps, ink and small print on cream; no blank spaces between pages. Bottom right: a factory window with 4x4 equal black frame panes, opaque pebbled privacy glass softly glowing gold orange and muted amber from behind, subtly different tones and soot buildup on each pane.
+
+## Ground cover
+
+Each prompt starts with this shared direction.
+
+> A polished original alpha-cutout game asset for a beautifully detailed, hand-textured 2002 Xbox tactical shooter. LANDSCAPE 3:2. Transparent background, completely isolated cutout. Realistically proportioned, tactile texture. Expressive painterly details, earthy colours, visual clarity, unambiguous irregular silhouette. Keep every last bit within the canvas, with just 3 percent transparent padding around the entire subject, no clipping. Fill the canvas nearly edge-to-edge. No typography, labels, checkerboard, text, ground plane, border, background scene, border outline or decoration.
+
+### [rush.webp](../../../src/arenas/art/rush.webp)
+
+> Isolated front elevation of a single irregular, very wide low tuft of wild grasses growing through concrete cracks, field grass reaching upward, with a few distinct cattail-like wheat seedheads, subtle sage leaves and golden straws in desaturated yellow green and olive green, a few bent dry fine beige stalks, very irregular edges and varying heights, dark at the very base. Small clump about 55cm high, rooted at the same flat baseline. Many individual leaves, dense center near bottom. Roots and soil invisible. Vertical blades and bent wisps.
+
+### [brush.webp](../../../src/arenas/art/brush.webp)
+
+> Isolated frontal side view of ONE squat dense alpine scrub understory bush. A windswept low sprawling clump of many small branches of dark twiggy stems and pine-like olive leaf clusters, small greenish juniper needles and small light silvery blue-green leaf sprays on the outer edges. Rich dark interior, bright sunlit tips, asymmetrical. Facing viewer. Rooted on same flat baseline. Only the plant from base of plant to highest tip, no earth or roots.
+
+### [rubble.webp](../../../src/arenas/art/rubble.webp)
+
+> Isolated cluster of gravelly debris to be used as a VERY natural high-detail ground decal, viewed FROM DIRECTLY ABOVE straight downward like a map in ORTHOGRAPHIC projection. A small irregular, roughly fan-shaped patch of stone scree at an industrial site, dozens of loose pebbles and chips of broken gray slate and ochre small pea gravel, pine needles, a few little brown leaves, bits of moss, faded yellow dry grass fragments in and among rocks. Dense pebbles in the center, feathered into scattered isolated tiny outer stones. Dark contact shadow under each rock, lit from above. Transparent gaps between the rocks, messy and natural, no ground plane, no base, just the pebbles and debris.

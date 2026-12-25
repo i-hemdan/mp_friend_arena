@@ -16,6 +16,8 @@ const b = blueprint({
   tactic:
     'The bridge looks into both basins. Take the GL2 underneath to stay out of view or climb from either bank. Watch the gravel paths at the edges.',
 })
+b.overlook('N', 4.785)
+b.overlook('S', 4.785)
 b.floor(0, 0, 54, 8, 'metal')
 b.floor(0, -14, 54, 8, 'gravel')
 b.floor(0, 14, 54, 8, 'gravel')
@@ -32,8 +34,8 @@ for (const s of [-1, 1]) {
     b.wall(24.6 * s, 5.8 * t, 2.4, 1.2, 3.2)
     b.wall(15 * s, 14.6 * t, 3.2, 6.8, 4.5)
     b.wall(10.5 * s, 7.3 * t, 5, 2.5, 4.7)
-    b.cover(6.55 * s, 14.4 * t, 2.4, 2.4, 1.17)
-    b.cover(8.2 * s, 3.8 * t, 2.4, 2.2, 1.23)
+    b.cover(6.55 * s, 14.4 * t, 2.4, 2.4, 1.17, 0, s < 0 && t < 0 ? 'sump' : s === t ? 'pump' : 'motor')
+    b.cover(8.2 * s, 3.8 * t, 2.4, 2.2, 1.23, 0, s === t ? 'pump' : 'motor')
     b.cover(2.07 * s, 5.85 * t, 0.36, 3.4, 1, 3.35)
     b.deck(1.7 * s, 7.55 * t, 0.85, 1.5, 2.99, 'concrete')
     b.spawn(side, 25.6 * s, 2.22 * t, 22 * s, 5.5 * t)
@@ -46,7 +48,7 @@ for (const s of [-1, 1]) {
   b.spawn(side, 25.5 * s, 0, 24 * s, 4 * s)
   b.wall(11.75 * s, 1.25 * s, 2.6, 4, 3.5)
   b.wall(5.65 * s, -7.35 * s, 2, 4, 3.25)
-  b.cover(4.7 * s, 1.4 * s, 1.5, 3, 1.17)
+  b.cover(4.7 * s, 1.4 * s, 1.5, 3, 1.17, 0, 'barrier')
   b.perch(0, 4 * s, 3.35)
 }
 b.pickup('launcher', 0, 0)

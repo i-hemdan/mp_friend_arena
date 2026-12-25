@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { environment } from './environment.ts'
+import { movingLights } from './arenas/sunlight.ts'
 import { maps, type MapId } from './maps/index.ts'
 import type { Position, Team } from './maps/plan.ts'
 import {
@@ -24,11 +25,21 @@ import { Motion, defaultMotion } from './motion.ts'
 import { Effects } from './effects.ts'
 import { Fall, vector, type Contact } from './loose.ts'
 
-const shadowGeometry = new T.CircleGeometry(1, 16).rotateX(-Math.PI / 2)
+// A soft contact shadow grounds the boots on the textured floor and
+// conforms to slopes. The same mesh stretches along a prone player.
+const shadowGeometry = new T.RingGeometry(0, 1, 20, 4).rotateX(-Math.PI / 2)
+const shadowVertices = shadowGeometry.attributes.position
+const fade = new T.BufferAttribute(new Float32Array(shadowVertices.count * 4), 4)
+for (let i = 0; i < shadowVertices.count; i++) {
+  const r2 = shadowVertices.getX(i) ** 2 + shadowVertices.getZ(i) ** 2
+  fade.setXYZW(i, 1, 1, 1, (1 - r2) ** 2)
+}
+shadowGeometry.setAttribute('color', fade)
 const shadowMaterial = new T.MeshBasicMaterial({
   color: 0x090d15,
+  vertexColors: true,
   transparent: true,
-  opacity: 0.4,
+  opacity: 0.61,
   depthWrite: false,
 })
 const vertical = new T.Vector3(0, 1, 0)
@@ -64,23 +75,17 @@ function character(p: Player, scene: T.Object3D) {
   }
 }
 
-function lighting(scene: T.Scene) {
-  const key = new T.DirectionalLight(0xfff2db, 1.64)
-  key.position.set(-4, 6, 2)
-  const rim = new T.DirectionalLight(0xc8e6ff, 1.34)
-  rim.position.set(3, 4, -3)
-  scene.add(new T.HemisphereLight(0xfffcf1, 0xa5bbd2, 1.91), key, rim)
-}
-
 export class View {
   renderer: T.WebGLRenderer
   scene = new T.Scene()
   camera = new T.PerspectiveCamera(78, 1, 0.038, 148)
   private armsScene = new T.Scene()
+  private lights = movingLights(this.scene, this.armsScene)
   private armsCamera = new T.PerspectiveCamera(60, 1, 0.018, 5)
   private fp = new FirstPerson()
   private level?: MapId
   private clearMap?: () => void
+  private arenaTime = new T.Uniform(0)
   private props = group(this.scene)
   private agents = new Map<string, ReturnType<typeof character>>()
   private pads: T.Group[] = []
@@ -101,8 +106,6 @@ export class View {
     this.renderer.autoClear = false
     this.armsScene.add(this.fp.root)
     this.scene.add(this.effects.root)
-    lighting(this.scene)
-    lighting(this.armsScene)
     this.resize()
     window.addEventListener('resize', () => this.resize())
   }
@@ -118,7 +121,14 @@ export class View {
     if (this.level !== s.map) {
       this.clearMap?.()
       this.level = s.map
-      this.clearMap = environment(this.scene, maps[s.map], this.effects.flashes)
+      this.lights.setup(maps[s.map])
+      this.clearMap = environment(
+        this.scene,
+        maps[s.map],
+        this.effects.flashes,
+        this.renderer,
+        this.arenaTime,
+      )
     }
     this.effects.reset()
     this.motion = new Motion()
@@ -210,10 +220,10 @@ export class View {
       a.shadow.visible = grounded
       a.shadow.position.set(
         0,
-        0.022 + (prone ? span.rise * 0.39 : 0),
+        0.039 + (prone ? span.rise * 0.39 : 0),
         prone ? span.length * 0.39 * (backwards ? -1 : 1) : 0,
       )
-      a.shadow.scale.set(0.44, 1, prone ? span.length * 0.4 + 0.24 : 0.38)
+      a.shadow.scale.set(0.61, 1, prone ? span.length * 0.49 + 0.36 : 0.56)
       const ramp = plan.blocks.find(b => b.up && inside(at, b) && Math.abs(at.y - topAt(b, at)) < 0.18)
       if (ramp) {
         const here = topAt(ramp, at)
@@ -326,9 +336,11 @@ export class View {
     if (me.hp) this.fp.update(me, this.zoom, s.time, dt, m)
     this.effects.update(s, me, this.camera, shot => this.outlet(shot, me), contact)
     this.renderer.clear()
+    this.arenaTime.value = s.time
     this.renderer.render(this.scene, this.camera)
     if (!me.hp) return
     if (key === 'scout' && this.zoom > 0.78) return
+    this.lights.orient(this.camera)
     this.renderer.clearDepth()
     this.renderer.render(this.armsScene, this.armsCamera)
   }

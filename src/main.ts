@@ -26,6 +26,7 @@ import { Match } from './game.ts'
 import { modes, teamName, type State } from './rules.ts'
 import { volume, warmSounds } from './audio.ts'
 import { warmTextures } from './models/kit.ts'
+import { warmSurfaces } from './arenas/materials.ts'
 import { hideLobby, lastLobby } from './tickets.ts'
 import { reservationSeconds, type Offer } from './seats.ts'
 import { get, escapeText, scores } from './hud.ts'
@@ -287,6 +288,7 @@ function lobby(data: Lobby) {
 }
 function offer({ map, mode, kind }: Offer, enter: () => void) {
   warmTextures()
+  warmSurfaces(map)
   warmSounds()
   const text = {
     rejoin: 'Take back control with your current gear and score.',

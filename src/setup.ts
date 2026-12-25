@@ -18,6 +18,7 @@ import { mapIds, maps, type MapId } from './maps/index.ts'
 import { diagram } from './maps/diagram.ts'
 import { warmSounds } from './audio.ts'
 import { warmTextures } from './models/kit.ts'
+import { warmSurfaces } from './arenas/materials.ts'
 import {
   assign,
   capacity,
@@ -71,7 +72,10 @@ export function bindInvite(code: string) {
   const copy = get('copy'),
     share = get('invite-link')
   const manual = get('link-fallback') as HTMLInputElement
-  const link = inviteLink(location.href, code)
+  // A file path is private to this computer. The room code still works.
+  share.hidden = location.protocol === 'file:'
+  const link = share.hidden ? code : inviteLink(location.href, code)
+  if (share.hidden) manual.setAttribute('aria-label', 'Select and copy the invite code')
   let restore = 0
   const copyInvite = async (button: HTMLElement, content: string) => {
     try {
@@ -101,6 +105,7 @@ export function bindInvite(code: string) {
 export function setup(options: Setup) {
   const { id, host, code, data, refresh, start, leave, show } = options
   warmTextures()
+  warmSurfaces(data.map)
   warmSounds()
   const { mode, map } = data
   const plan = maps[map]

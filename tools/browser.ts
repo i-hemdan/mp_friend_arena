@@ -4,6 +4,7 @@ import { chromium, type Browser, type Page } from 'playwright-core'
 import { preview } from 'vite'
 import assert from 'node:assert/strict'
 import { constants, setPriority } from 'node:os'
+import { pathToFileURL } from 'node:url'
 import { feedback } from './feedback.ts'
 import { soundFiles } from '../src/audio.ts'
 import { mapIds, maps } from '../src/maps/index.ts'
@@ -16,23 +17,43 @@ try {
 const errors: string[] = []
 const pages = new URL('https://i-hemdan.github.io/mp_friend_arena/')
 const published = process.argv.includes('--published')
-const server = published
-  ? undefined
-  : await preview({
-      base: pages.pathname,
-      preview: { host: '127.0.0.1', port: 0, open: false },
-      logLevel: 'error',
-    })
-const url = server ? server.resolvedUrls!.local[0] : pages.href
-assert.equal(new URL(url).pathname, pages.pathname)
+const portable = process.argv.includes('--portable')
+if (portable && (published || process.argv.includes('--peers')))
+  throw Error('The portable check runs locally with networking disabled.')
+const server =
+  published || portable
+    ? undefined
+    : await preview({
+        base: pages.pathname,
+        preview: { host: '127.0.0.1', port: 0, open: false },
+        logLevel: 'error',
+      })
+const url = portable
+  ? pathToFileURL('builds/Sublevel.html').href
+  : server
+    ? server.resolvedUrls!.local[0]
+    : pages.href
+if (!portable) assert.equal(new URL(url).pathname, pages.pathname)
 let browser: Browser | undefined
 
 async function open(name: string, invite?: string) {
   const page = await browser!.newPage({ viewport: { width: 960, height: 600 } })
   page.setDefaultTimeout(20000)
+  if (portable) {
+    await page.context().setOffline(true)
+    page.on('request', request => {
+      const asset = new URL(request.url())
+      if (asset.href !== url && !['data:', 'blob:'].includes(asset.protocol)) errors.push(asset.pathname)
+    })
+  }
+  page.on('console', entry => {
+    if (entry.type() === 'error' && (portable || /THREE\.|WebGL|GLSL/i.test(entry.text())))
+      errors.push(entry.text().slice(0, 640))
+  })
   page.on('pageerror', err => errors.push(err.message))
   page.on('response', response => {
     if (
+      !portable &&
       new URL(response.url()).origin === new URL(url).origin &&
       (!response.url().startsWith(url) || (!response.ok() && response.status() !== 304))
     )
@@ -127,11 +148,31 @@ async function exercise(page: Page) {
   assert.ok(await page.evaluate(() => Reflect.get(window, 'audioProbe').played > 0))
 }
 
+// Sample the composited frame in the headless tab. The HUD can keep
+// updating behind a blank canvas if a production shader fails to link.
+async function checkFrame(page: Page, map: string) {
+  const bytes = await page.locator('#world').screenshot({ type: 'jpeg', quality: 65 })
+  const spread = await page.evaluate(async data => {
+    const frame = new Image()
+    frame.src = 'data:image/jpeg;base64,' + data
+    await frame.decode()
+    const context = new OffscreenCanvas(32, 18).getContext('2d')!
+    // Crop off the HUD at the edges and most of the first-person model.
+    context.drawImage(frame, 96, 81, 768, 300, 0, 0, 32, 18)
+    const pixels = context.getImageData(0, 0, 32, 18).data
+    const values: number[] = []
+    for (let i = 0; i < pixels.length; i += 4) values.push((pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3)
+    values.sort((a, b) => a - b)
+    return values[values.length - 24] - values[23]
+  }, bytes.toString('base64'))
+  assert.ok(spread > 6, map + ' rendered an empty frame')
+}
+
 async function solo() {
   const page = await open('Solo')
   const outside: string[] = []
   page.on('request', r => {
-    if (!r.url().startsWith(url)) outside.push(r.url())
+    if (!portable && !r.url().startsWith(url)) outside.push(r.url())
   })
   await page.click('#join')
   await page.fill('#code', 'ab32yz')
@@ -176,6 +217,7 @@ async function solo() {
   await page.click('#less')
   await enter(page)
   await exercise(page)
+  await checkFrame(page, 'relay')
   await page.keyboard.press('Escape')
   await page.waitForSelector('#exit')
   assert.equal(await page.innerText('dialog h2'), 'PAUSED')
@@ -198,6 +240,7 @@ async function solo() {
     await page.keyboard.down('w')
     await page.waitForTimeout(310)
     await page.keyboard.up('w')
+    await checkFrame(page, map)
     await leave(page)
   }
   assert.deepEqual(outside, [])
@@ -370,7 +413,7 @@ try {
     ],
   })
   await solo()
-  if (!published) await feedback(browser)
+  if (!published && !portable) await feedback(browser)
   if (process.argv.includes('--peers')) await peers()
   assert.deepEqual(errors, [])
 } finally {

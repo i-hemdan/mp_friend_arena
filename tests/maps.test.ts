@@ -15,6 +15,7 @@ import {
   rayMap,
   support,
   topAt,
+  traceMap,
   visible,
   type Body,
 } from '../src/physics.ts'
@@ -44,6 +45,50 @@ test('five original arenas with all three contested pickups', () => {
     assert.deepEqual([...new Set(plan.pickups.map(p => p.weapon))].sort(), ['launcher', 'scout', 'shotgun'])
     for (const p of plan.pickups) assert.ok(Math.abs(p.x) < 1)
   }
+})
+
+test('valley, quay and dam openings suppress floating bullet marks but still stop movement', () => {
+  const north = point(0, -1)
+  for (const [id, x, z, height] of [
+    ['relay', -9.5, -20, 1.17],
+    ['switchyard', 0, -19, 1.28],
+    ['spillway', 0, -17, 4.785],
+  ] as const) {
+    const plan = maps[id]
+    const origin = point(x, z, height + 0.2)
+    const high = traceMap(plan, origin, north)
+    assert.equal(high.surface, 'sky', id)
+    assert.equal(high.t, rayMap(plan, origin, north), id)
+    assert.equal(high.at.z, -plan.halfZ, id)
+    assert.equal(traceMap(plan, point(x, z, height - 0.1), north).surface, 'concrete', id)
+    assert.equal(traceMap(plan, point(x, z, height + 0.02), north, 0.05).surface, 'concrete', id)
+    assert.equal(support(plan, point(x, -plan.halfZ), 0), Infinity, id)
+  }
+  assert.equal(traceMap(maps.switchyard, point(16, -19, 2), north).surface, 'concrete')
+  assert.equal(traceMap(maps.switchyard, point(12.18, -19, 2), north, 0.04).surface, 'concrete')
+  assert.equal(traceMap(maps.relay, point(28, 1, 1.8), point(1, 0)).surface, 'sky')
+})
+
+test('equipment and cover use their model materials for hits and steps', () => {
+  assert.equal(traceMap(maps.switchyard, point(13, -4, 1.4), point(0, -1)).surface, 'metal')
+  assert.equal(traceMap(maps.turbine, point(0, -7, 1.6), point(0, 1)).surface, 'metal')
+  assert.equal(traceMap(maps.relay, point(21.6, -10, 1.5), point(-1, 0)).surface, 'wood')
+  for (const [p, surface] of [
+    [point(16, 12, 1.2), 'wood'],
+    [point(4, -5.95, 4.92), 'gravel'],
+  ] as const) {
+    assert.equal(materialAt(maps.relay, p), surface)
+    const hit = traceMap(maps.relay, { ...p, y: p.y + 0.26 }, point(0, 0, -1))
+    assert.equal(hit.surface, surface)
+    assert.ok(Math.abs(hit.at.y - p.y) < 0.0001)
+  }
+})
+
+test('the turbine shoulders allow a shot from the gallery while the spindle blocks the centre', () => {
+  const p = point(-8.5, 4.42, 4.7)
+  assert.ok(visible(maps.turbine, p, point(8.5, 4.42, 4.7)))
+  assert.ok(!visible(maps.turbine, point(-8.5, 0, 4.7), point(8.5, 0, 4.7)))
+  assert.ok(!visible(maps.turbine, { ...p, y: 3.94 }, point(8.5, 4.42, 3.94)))
 })
 
 for (const plan of Object.values(maps)) {

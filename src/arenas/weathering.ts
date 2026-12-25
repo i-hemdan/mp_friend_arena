@@ -1,0 +1,349 @@
+import * as T from 'three'
+import { direction, type Sunlight } from './sunlight.ts'
+
+// Local seed per object. Moving a set of cables won't reshuffle all the
+// plants, tire marks or loose paperwork in the rest of the level.
+export function sequence(seed: number) {
+  let n = Math.round(seed * 8159) >>> 0
+  return () => {
+    n = (Math.imul(1664525, n) + 1013904223) >>> 0
+    return n / 0x100000000
+  }
+}
+
+export function makeWear(c: CanvasRenderingContext2D, mark: string) {
+  const rand = sequence(421)
+  c.fillStyle = c.strokeStyle = '#fff'
+  if (mark === 'wire') {
+    // Interlocking strands of a chain link fence. Repeat in both axes.
+    c.lineWidth = 4.7
+    for (let i = -8; i <= 8; i++) {
+      for (const dy of [-256, 256]) {
+        c.beginPath()
+        c.moveTo(0, i * 32)
+        c.lineTo(256, i * 32 + dy)
+        c.stroke()
+      }
+    }
+    return
+  }
+  if (mark === 'shade') {
+    const g = c.createRadialGradient(128, 128, 2, 128, 128, 128)
+    g.addColorStop(0, '#ffffffc0')
+    g.addColorStop(0.44, '#ffffff85')
+    g.addColorStop(0.78, '#ffffff22')
+    g.addColorStop(1, '#ffffff00')
+    c.fillStyle = g
+    c.fillRect(0, 0, 256, 256)
+    return
+  }
+  if (mark === 'leak') {
+    for (let i = 0; i < 120; i++) {
+      const x = rand() * 236 + 10,
+        y = (0.12 + rand() ** 2 * 0.86) * 250
+      const g = c.createLinearGradient(x, 0, x, y)
+      g.addColorStop(0, '#ffffff9e')
+      g.addColorStop(0.16, '#ffffff55')
+      g.addColorStop(1, '#ffffff00')
+      c.globalAlpha = 0.1 + rand() * 0.4
+      c.fillStyle = g
+      c.fillRect(x, 0, rand() ** 2 * 17 + 1, y)
+    }
+    return
+  }
+  if (mark === 'tread') {
+    for (let i = 0; i < 20; i++) {
+      for (const k of [-1, 1]) {
+        c.globalAlpha = 0.2 + rand() * 0.32
+        c.beginPath()
+        c.lineWidth = 6 + rand() * 3
+        c.moveTo(128 + k * 8, i * 12 + 9)
+        c.lineTo(128 + k * (84 + rand() * 16), i * 12 + 19)
+        c.stroke()
+      }
+    }
+    c.globalCompositeOperation = 'destination-out'
+    for (let i = 0; i < 3000; i++) {
+      c.globalAlpha = rand()
+      c.fillRect(rand() * 256, rand() * 256, rand() * 7, rand() * 7)
+    }
+    return
+  }
+  const streak = mark === 'scuff'
+  for (let i = 0; i < (streak ? 56 : 2200); i++) {
+    const angle = rand() * Math.PI * 2
+    const r = rand() * 118,
+      size = rand() ** 4 * (streak ? 55 : 12) + 1
+    const x = 128 + Math.cos(angle) * r
+    const y = 128 + Math.sin(angle) * r
+    c.globalAlpha = (0.06 + rand() * 0.48) * (1 - r / 125)
+    c.beginPath()
+    c.ellipse(
+      x,
+      y,
+      size,
+      streak ? 0.4 + rand() ** 3 * 4 : size * (0.4 + rand() * 0.6),
+      streak ? (rand() - 0.5) * 0.11 : angle,
+      0,
+      Math.PI * 2,
+    )
+    c.fill()
+  }
+}
+
+// A small, filtered noise map provides one consistent scale of weathering
+// across adjoining mesh faces. It is independent of the base UV tiling.
+function grain() {
+  const rand = sequence(101)
+  const pixels = Uint8Array.from({ length: 128 * 128 }, () => rand() * 256)
+  const noise = new T.DataTexture(pixels, 128, 128, T.RedFormat)
+  noise.wrapS = noise.wrapT = T.RepeatWrapping
+  noise.minFilter = T.LinearMipmapLinearFilter
+  noise.magFilter = T.LinearFilter
+  noise.generateMipmaps = true
+  noise.needsUpdate = true
+  return noise
+}
+const noise = grain()
+
+export function weathering(
+  shader: T.WebGLProgramParametersWithUniforms,
+  finish: string,
+  id: string,
+  time: T.Uniform<number>,
+  daylight?: Sunlight,
+) {
+  const shade = daylight?.shader(shader, id === 'spillway') ?? ''
+  const polished = ['brass', 'blued', 'marble', 'tile'].includes(finish)
+  const metal = ['paint', 'metal', 'siding', 'zinc', 'shutter', 'plate', 'patina'].includes(finish)
+  const wet = id === 'spillway' && ['metal', 'concrete', 'gravel', 'plate'].includes(finish)
+  shader.uniforms.grainMap = { value: noise }
+  shader.uniforms.siteTime = time
+  shader.uniforms.sheen = { value: polished ? 0.24 : metal ? 0.1 : 0 }
+  shader.uniforms.damp = { value: wet ? 1 : 0 }
+  shader.uniforms.lights = {
+    value: new T.Vector3(...(id === 'vault' ? [6, 5.7, 4.25] : id === 'turbine' ? [7, 8, 7.66] : [1, 1, 0])),
+  }
+  shader.uniforms.sunDir = { value: direction(id) }
+  const varyings = 'varying vec3 vSite; varying vec3 vFace;\n'
+  shader.vertexShader =
+    varyings +
+    shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+    #include <begin_vertex>
+    vSite=position;
+    vFace=normal;
+  `,
+    )
+  shader.fragmentShader =
+    varyings +
+    `
+    uniform sampler2D grainMap;
+    uniform float sheen;
+    uniform float damp;
+    uniform float siteTime;
+    uniform vec3 sunDir;
+    uniform vec3 lights;
+  ` +
+    shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `
+    #include <color_fragment>
+    float sunlit=1.;
+    ${shade}
+    vec2 p=vSite.xz+vSite.y*vec2(.68,-.83);
+    float n=texture2D(grainMap,p*.025).r;
+    float fine=texture2D(grainMap,p*.29).r;
+    float wash=.65*texture2D(grainMap,p*.0058).r+.25*n+.1*fine;
+    float dusty=(1.-smoothstep(0.,.54+.38*wash,vSite.y))*(.57+.43*n);
+    diffuseColor.rgb*=mix(vec3(.67,.71,.73),vec3(1.0),smoothstep(.06,.75,wash));
+    diffuseColor.rgb*=1.+.21*(fine-.5)-.36*dusty;
+    if(sheen>0. || damp>0.) {
+      vec3 N=normalize(vFace);
+      vec3 E=normalize(cameraPosition-vSite);
+      float grazing=pow(1.-max(0.,min(1.,dot(N,E))),3.);
+      float glint=sunlit*pow(max(dot(reflect(-E,N),sunDir),0.),22.);
+      vec3 ambient=vec3(.094,.122,.14)*(1.+grazing*3.) + vec3(.63,.52,.41)*glint;
+      diffuseColor.rgb+=ambient*sheen*(.7+.5*fine);
+      if(damp>.5 && N.y>.999 && vSite.y<.13) {
+        // Runoff collects along the low side of the grates. Smooth the
+        // transition into damp gravel and darken it beneath the bridge.
+        float gutter=1.-smoothstep(.07,.71,abs(abs(p.y)-.78));
+        float pond=(1.-smoothstep(.03,.13,vSite.y))*(1.-smoothstep(.29,.407,wash-.104*gutter));
+        vec2 wave=vec2(.0028,-.0076)*siteTime;
+        float eddy=texture2D(grainMap,p*.077+wave).r+.52*texture2D(grainMap,p*.213-wave).r;
+        float sparkle=pow(clamp(eddy-.42,0.,1.),4.)*.29;
+        float covered=1.-.69*(1.-smoothstep(1.71,2.47,abs(p.x)))*(1.-smoothstep(8.64,9.37,abs(p.y)));
+        vec3 sky=vec3(.168,.214,.241)*(.38+.65*sunlit)*covered;
+        diffuseColor.rgb*=1.-.45*pond;
+        diffuseColor.rgb+=pond*(sky*(.51+1.68*grazing+sparkle)+ambient*.16);
+      }
+      // Gloss on the terrazzo and steel floors picks up broad, broken
+      // reflections from the rows of lamps overhead.
+      if(lights.z>0. && N.y>.995 && sheen>0. && vSite.y<.14){
+        vec2 source=vSite.xz-E.xz*(lights.z-vSite.y)/max(E.y,.04);
+        vec2 cell=floor(source/lights.xy+.5);
+        vec2 center=cell*lights.xy;
+        if(lights.z<5. && abs(cell.y)==1.) center.y=cell.y*4.395;
+        vec2 delta=(source-center+vec2(n-.5,fine-.5)*.54)*vec2(.71,1.56);
+        float hotspot=1.-smoothstep(0.,2.25,length(delta));
+        float visible=step(max(abs(cell.x),abs(cell.y)),2.5);
+        float reflection=(.38+.62*fine)*hotspot*visible;
+        vec3 lampTint=lights.z<5.?vec3(.87,1.,.78):vec3(.79,.9,1.);
+        diffuseColor.rgb+=lampTint*reflection*sheen*(.76+.73*hotspot);
+      }
+    }
+  `,
+    )
+}
+
+// Small movements stay anchored to the model. They follow match time,
+// including a pause, without attaching a separate update loop to each prop.
+export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Uniform<number>) {
+  mat.customProgramCacheKey = () => finish
+  if (finish === 'plume') {
+    mat.transparent = true
+    mat.depthWrite = false
+  }
+  if (finish === 'trace') {
+    mat.transparent = true
+    mat.depthWrite = false
+    mat.blending = T.AdditiveBlending
+  }
+  if (finish === 'fall' || finish === 'ripples') {
+    mat.transparent = true
+    mat.depthWrite = false
+    mat.side = T.DoubleSide
+  }
+  if (finish === 'rotor' || finish === 'sock') mat.side = T.DoubleSide
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.now = time
+    const vertex = (body: string, extra = '') => {
+      shader.vertexShader =
+        'uniform float now;\n' +
+        extra +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body)
+    }
+    if (finish === 'rotor') {
+      vertex(
+        `
+        float a=hub.w*now;
+        vec3 spoke=position-hub.xyz;
+        transformed=hub.xyz+spoke*cos(a)+cross(axis,spoke)*sin(a)+axis*dot(axis,spoke)*(1.-cos(a));
+      `,
+        'attribute vec4 hub; attribute vec3 axis;\n',
+      )
+    } else if (finish === 'trace') {
+      vertex('vScope=uv-.5;', 'varying vec2 vScope;\n')
+      shader.fragmentShader =
+        'varying vec2 vScope; uniform float now;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        // A slow phase drift and a brighter leading edge leave a persistent
+        // phosphor trace. Filter the line when the bench is seen at a distance.
+        float phase=vScope.x*16.58+.41+now*1.16;
+        float distanceY=vScope.y-.323*sin(phase)-.045*sin(phase*2.+.72);
+        float span=max(.012,fwidth(distanceY)*.50);
+        float trail=fract(now*.71-vScope.x);
+        float ink=1.-smoothstep(.006,.018+span,abs(distanceY));
+        diffuseColor.a*=ink*(.74+.41*exp(-trail*6.))*.044/(.032+span);
+      `,
+        )
+    } else if (finish === 'plume') {
+      shader.uniforms.grainMap = { value: noise }
+      vertex(
+        `
+        float seed=dot(position,vec3(.273,.199,.087));
+        float age=fract(now*.216+drift.x+seed);
+        float gust=sin(4.8*age-now*1.8+seed);
+        float span=drift.y*(.47+2.84*age);
+        vec3 wind=vec3(3.3*age*age+.21*age*gust,3.08*age-.6*age*age,.35*age*gust);
+        transformed+=drift.y*wind;
+        transformed+=(vec3((uv-.5)*span,0.)*mat3(viewMatrix));
+        vSmoke=vec4(uv-.5,age,drift.x+seed);
+      `,
+        'attribute vec2 drift; varying vec4 vSmoke;\n',
+      )
+      shader.fragmentShader =
+        'varying vec4 vSmoke; uniform sampler2D grainMap;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        float t=vSmoke.z;
+        vec2 q=vSmoke.xy;
+        float weather=texture2D(grainMap,q*.054+vSmoke.w+vec2(.038,-.02)*t).r;
+        float edge=texture2D(grainMap,q*.164+vSmoke.w).r;
+        float puff=1.-smoothstep(.031,.44,length(q)+.213*(weather-.5)+.084*(edge-.5));
+        diffuseColor.a*=puff*.235*smoothstep(.0,.107,t)*pow(1.-t,1.55);
+      `,
+        )
+    } else if (finish === 'fall') {
+      shader.uniforms.grainMap = { value: noise }
+      vertex('vChannel=uv;', 'varying vec2 vChannel;\n')
+      shader.fragmentShader =
+        'varying vec2 vChannel; uniform float now; uniform sampler2D grainMap;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        vec2 q=vChannel;
+        // The water accelerates away from the lip of the spill gate.
+        float travel=1.-sqrt(1.1-q.y)+now*.46;
+        float wide=texture2D(grainMap,vec2(q.x*.116,travel*.123)).r;
+        float lace=texture2D(grainMap,vec2(q.x*.343,travel*.04+wide*.009)).r;
+        float spray=texture2D(grainMap,vec2(q.x*.661,travel*.26)).r;
+        float white=smoothstep(.13,.94,.54*wide+.38*lace+.21*spray);
+        float rim=smoothstep(.01,.084,min(q.x,1.-q.x)+.037*(spray-.5));
+        diffuseColor.rgb*=.49+.55*white;
+        diffuseColor.a*=(.69+.31*white)*rim;
+      `,
+        )
+    } else if (finish === 'ripples') {
+      shader.uniforms.grainMap = { value: noise }
+      vertex('vPool=uv*2.-1.; vWater=position.xz;', 'varying vec2 vPool, vWater;\n')
+      shader.fragmentShader =
+        'varying vec2 vPool, vWater; uniform float now; uniform sampler2D grainMap;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        float edge=texture2D(grainMap,vWater*.031).r;
+        float foam=texture2D(grainMap,vWater*.239+vec2(.018,-.033)*now).r;
+        float dist=length(vPool);
+        // The outline of the wet patch stays fixed. Wave crests travel
+        // out from the point where the stream hits the concrete.
+        float crest=sin(dist*34.-now*9.+foam*2.);
+        float rim=smoothstep(.71,1.,crest)*(.24+.76*foam);
+        float spray=(1.-smoothstep(.04,.31,dist))*(.61+.49*foam);
+        float shore=1.-smoothstep(.44,.96,dist+.31*(edge-.5));
+        diffuseColor.rgb*=.135+.113*edge+.227*rim+spray;
+        diffuseColor.a*=shore*(.47+.39*rim+.32*spray);
+      `,
+        )
+    } else if (finish === 'beacon') {
+      vertex('vPulse=.28+.87*smoothstep(.63,.97,sin(now*2.237+position.x*.257));', 'varying float vPulse;\n')
+      shader.fragmentShader =
+        'varying float vPulse;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          '#include <color_fragment>\ndiffuseColor.rgb*=vPulse;',
+        )
+    } else if (finish === 'sock') {
+      vertex(`
+        float gust=uv.x*uv.x;
+        transformed.z+=gust*(.236*sin(now*2.11+uv.x*4.)+.058*cos(now*5.-uv.x*9.));
+        transformed.y+=gust*(.152*sin(now*2.48-uv.x*5.)+.041*cos(now*6.-uv.x*11.));
+      `)
+    } else {
+      vertex(`
+        float breeze=sin(now*1.494+position.x*.469+position.z*.344);
+        transformed.x+=uv.y*uv.y*(.024*breeze+.014*sin(now*3.11+position.x*.817));
+        transformed.z+=uv.y*.023*breeze;
+      `)
+    }
+  }
+}

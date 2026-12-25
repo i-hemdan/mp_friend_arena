@@ -25,6 +25,13 @@ export async function feedback(browser: Browser) {
     })
     await page.goto(url)
     await page.waitForSelector('#solo svg')
+    const artErrors = await page.evaluate(async () => {
+      const root = '/tools/'
+      const { checkArt } = (await import(root + 'arena-art.ts')) as typeof import('./arena-art.ts')
+      return checkArt()
+    })
+    assert.deepEqual(artErrors, [])
+    console.log('Rendered geometry passed all marked sightlines, spawn floors, spawn views and arena teardown.')
     await page.evaluate(async () => {
       const root = '/src/'
       const { soundOn, soundFiles } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')

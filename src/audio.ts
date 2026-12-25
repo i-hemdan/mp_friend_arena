@@ -90,6 +90,9 @@ const buffers = new Map<string, AudioBuffer>()
 const trims = new Map<string, number>()
 const loading = new Map<string, Promise<ArrayBuffer | undefined>>()
 const decoding = new Map<string, Promise<void>>()
+// The single-file build supplies data URLs so file:// needs no asset server.
+declare const __PACKED_SOUNDS__: Record<string, string> | undefined
+const embedded = typeof __PACKED_SOUNDS__ === 'undefined' ? undefined : __PACKED_SOUNDS__
 // Fetch while the map is being chosen. Create and resume Web Audio only
 // from Enter/Resume, and never play sound in a lobby or an inactive tab.
 export function warmSounds() {
@@ -97,7 +100,7 @@ export function warmSounds() {
   for (const name of soundFiles)
     loading.set(
       name,
-      fetch(import.meta.env.BASE_URL + 'audio/' + name + '.wav')
+      fetch(embedded?.[name] ?? import.meta.env.BASE_URL + 'audio/' + name + '.wav')
         .then(r => (r.ok ? r.arrayBuffer() : undefined))
         .catch(() => undefined),
     )

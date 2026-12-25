@@ -31,7 +31,7 @@ for (const s of [-1, 1]) {
     b.wall(12.7 * s, 8.2 * t, 1.3, 5.4)
     b.wall(9.72 * s, 12.3 * t, 1.64, 3.4)
     b.wall(15.52 * s, 5.4 * t, 2.56, 1, 2.65)
-    b.cover(7.3 * s, 3.4 * t, 1.5, 1.4, 1.18)
+    b.cover(7.3 * s, 3.4 * t, 1.5, 1.4, 1.18, 0, 'trolley')
     b.spawn(side, 16.55 * s, 1.98 * t, 12.4 * s, 3.2 * t)
     b.spawn(side, 16.2 * s, 8.15 * t, 14.55 * s, 12 * t)
     b.spawn(side, 16.55 * s, 11.97 * t, 11.8 * s, 12.2 * t)
@@ -39,11 +39,12 @@ for (const s of [-1, 1]) {
   }
   b.spawn(side, 16.75 * s, 0, 14 * s, 3 * s)
   b.wall(3.2 * s, -2.3 * s, 1.75, 2.55)
-  b.cover(3.2 * s, -0.37 * s, 1.75, 1.25)
-  b.cover(5 * s, -10.5, 2.3, 2.5, 2.45)
-  b.cover(2.4 * s, -12.8, 1.4, 2.4)
-  b.cover(6.85 * s, 8.1, 1.8, 2.3, 2.3)
-  b.cover(2.2 * s, 11.55, 2, 1.8, 0.85)
+  b.cover(3.2 * s, -0.37 * s, 1.75, 1.25, 1.14, 0, 'counter')
+  b.cover(5 * s, -10.5, 2.3, 2.5, 2.45, 0, 'cabinet')
+  // Cash counters meet the stacks and leave the vault door unobstructed.
+  b.cover(3.05 * s, -13, 1.6, 2, 1.14, 0, 'counter')
+  b.cover(6.85 * s, 8.1, 1.8, 2.3, 2.3, 0, 'shelves')
+  b.cover(2.2 * s, 11.55, 2, 1.8, 0.85, 0, 'trolley')
   b.spawn('free', 7.8 * s, -12.5, 2 * s, -12.5)
   b.spawn('free', 7.45 * s, 12.6, 2 * s, 12.6)
 }

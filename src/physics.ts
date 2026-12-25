@@ -116,7 +116,9 @@ export function traceMap(plan: Plan, p: Position, d: Position, pad = 0) {
   else if (Math.abs(Math.abs(at.x - b.x) - b.w / 2 - pad) < eps)
     normal = { x: Math.sign(at.x - b.x), y: 0, z: 0 }
   else normal = { x: 0, y: 0, z: Math.sign(at.z - b.z) }
-  return { t, at, surface: b.surface, normal }
+  const sky =
+    b.opening && at.y - pad > b.opening.sill && Math.abs(b.z ? at.x : at.z) + pad < b.opening.width / 2
+  return { t, at, surface: sky ? ('sky' as const) : b.surface, normal }
 }
 export function visible(plan: Plan, p: Position, q: Position) {
   const d = { x: q.x - p.x, y: q.y - p.y, z: q.z - p.z }

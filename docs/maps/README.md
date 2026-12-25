@@ -1,6 +1,6 @@
 # Sublevel floorplans
 
-Each map starts as a measured [plan](../../src/maps/plan.ts). Start positions include a facing direction. Cover has a height, bridges have an underside, and ramps have a direction. The menu, collision system, pathfinding and greybox renderer use the same definitions. Select **Routes** on the map preview to see the tactical view in a lobby or solo setup.
+Each map starts as a measured [plan](../../src/maps/plan.ts). Start positions include a facing direction. Cover has a height, bridges have an underside, and ramps have a direction. The menu, collision system, pathfinding and [environment renderer](../art/arenas/in-game.md) use the same definitions. Select **Routes** on the map preview to see the tactical view in a lobby or solo setup.
 
 | Arena | Footprint | Upper level | Starts per team | Additional FFA starts | Main decision |
 | --- | --- | --- | --- | --- | --- |
@@ -26,7 +26,7 @@ Orange lines show direct approaches. Green dashes show flanks and rotations. Pin
 
 ![The Vault routes and sightlines](vault.svg)
 
-The shortest map is deliberately flat. From either flag room, take one of two exits to reach a waist-high box or slip behind the parallel walls. The GL2 sits on metal in the gap between the central columns. Moving through it announces the approach. The timber stacks in the north break up Pump fights. The south aisle leaves enough room to use the Scout.
+The shortest map is deliberately flat. From either flag room, take one of two exits to reach a waist-high trolley or slip behind the parallel walls. The GL2 sits on metal in the gap between the central columns. Moving through it announces the approach. Tall file cabinets and low counting desks break up Pump fights by the vault door. The south aisle leaves enough room to use the Scout.
 
 The firing positions at the ends of the aisle are on the ground. Widening the two pairs of corner walls closed four narrow views onto shoulders at the rear starts. The short crosscuts remain open. [Edit The Vault](../../src/maps/vault.ts)
 
@@ -42,13 +42,13 @@ A central screen and offset return walls shelter each flag room. Rear and corner
 
 ![Switchyard siding and freight lanes](switchyard.svg)
 
-The northern siding offers a long view and the Scout. Both teams can climb it. The freight lanes screen the starts and create short crossing opportunities by the GL2. The timber path in the south offers shorter angles and the Pump. A carrier who spots a defender on the siding can change lanes behind the central cars. [Edit Switchyard](../../src/maps/switchyard.ts)
+The northern siding offers a long view and the Scout. Both teams can climb it. The freight lanes screen the starts and create short crossing opportunities by the GL2. The forklift and timber stacks in the south offer shorter angles around the Pump. A carrier who spots a defender on the siding can change lanes behind the central cars. [Edit Switchyard](../../src/maps/switchyard.ts)
 
 ## 04 · Turbine
 
 ![Turbine rings and galleries](turbine.svg)
 
-The central block cuts the direct sightline between the bases. Players choose a side of the core, then turn back in or keep rotating around the outside. The two elevated galleries cover the approaches to the core. A runner can cross underneath either gallery. Each base has a screen between its flag and the gallery.
+The central spindle cuts the direct sightline between the bases. From gallery height a player can shoot over the lower cooling jackets on either side. Players choose a side of the core, then turn back in or keep rotating around the outside. The two elevated galleries cover the approaches to the core. A runner can cross underneath either gallery. Each base has a screen between its flag and the gallery.
 
 The Scout sits north of the core and GL2 to the south. The long southern route offers the Pump for a close fight on the way back in. [Edit Turbine](../../src/maps/turbine.ts)
 
@@ -56,7 +56,7 @@ The Scout sits north of the core and GL2 to the south. The long southern route o
 
 ![High Relay diagonal flag rooms and fort](relay.svg)
 
-The offset flag rooms change the angle of the return trip. Four ramps lead onto the fort. Its central pillar keeps a single player from covering all four at once. The Scout and GL2 are on opposite sides of the pillar. Corner parapets protect a crouched player overlooking the low road.
+The offset flag rooms and stepped cabin walls change the angle of the return trip. Four ramps lead onto the fort. Its central pillar keeps a single player from covering all four at once. The Scout and GL2 are on opposite sides of the pillar. Corner parapets protect a crouched player overlooking the low road.
 
 The low perimeter bends have a Pump each. The additional pad rewards a carrier for taking the longer route in either direction. A pair of screens at each end separates the flag approach from the backfield starts. [Edit High Relay](../../src/maps/relay.ts)
 

@@ -1,5 +1,26 @@
 # Playtest log
 
+## Second environment pass
+
+This run covers the [revised layouts](README.md) with eight seeds for every combination of arena, mode and room size. On Switchyard the taller loads now sit clear of the rails. The sightline check found that the raised dock could see two starting positions. Moving each one 1.52 m north behind the load closed those angles while keeping the exit open. The results below use the corrected starts.
+
+| Arena | Finished | Respawns | Closest enemy | Deaths within 3 s | Also travelled under 4 m | Stuck |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| The Vault | 120 / 120 | 3,688 | 6.82 m | 195 | 0 | 0 |
+| Spillway | 120 / 120 | 4,156 | 8.00 m | 121 | 0 | 0 |
+| Switchyard | 120 / 120 | 3,664 | 11.03 m | 103 | 0 | 0 |
+| Turbine | 120 / 120 | 3,406 | 8.88 m | 124 | 0 | 0 |
+| High Relay | 120 / 120 | 3,896 | 5.80 m | 128 | 0 | 0 |
+| **Total** | 600 / 600 | 18,810 | 5.80 m | 671 | 0 | 0 |
+
+All 18,810 respawns cleared the visibility and proximity checks. Every team respawn stayed on its own side. The simulation never needed the extended shield. The longest round took 547 simulated seconds. Of the 671 early deaths (3.57% of respawns), 7 ended within four metres of the starting point. Every early death followed at least four metres of travel.
+
+Blue won 119 of 240 even team rounds. The larger team won 155 of 160 uneven team rounds. These are bot results. The eight seeds per combination give a useful check on routes and spawn placement, with limited evidence about competitive balance.
+
+The [reproduction commands](#reproduce-the-run) below apply to this pass too. The local build and simulation used Node 24.22.3. Separate headless browser checks covered all five environments, including rendered sightlines, spawn floors and initial views.
+
+## Earlier layout baseline
+
 These tests use the same 60 Hz simulation, damage model, bot controller and collision geometry as the game. The table covers 600 seeded bot matches across all five maps, all three modes, room sizes from two to six and eight seeds per combination. The limit of 900 simulated seconds is a test timeout. Live games use the score goal.
 
 | Players | Finished | Respawns | Closest enemy at respawn | Deaths within 3 s | Also travelled under 4 m | Also had not fired |
@@ -25,7 +46,7 @@ This run uses the current acceleration, braking and arcing GL2. No team respawns
 
 In the 160 team matches with an odd number of bots, the larger team won 155. Match setup offers the host a shortcut to add enough bots to even out the teams. It leaves deliberately uneven and human-only groups available.
 
-## Even-team follow-up
+### Even-team follow-up for the earlier layout
 
 A second sweep used 32 seeds per combination for sizes 2, 4 and 6. The first eight overlap with the table above, so the two runs must be read separately. The 960 team matches split as follows.
 

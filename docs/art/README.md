@@ -1,6 +1,8 @@
 # Sublevel art references
 
-The game uses four original Image Gen sheets. The operative follows the [title illustration](../../public/cover.png). The two starter weapons use the original side elevations, with new working parts and furniture. The three pickup silhouettes and their projectile are hand-modelled in TypeScript using the generated field materials. The five arenas remain greyboxes.
+The [in-game gallery](arenas/in-game.md) shows all five environments and their textures. The [concept gallery](arenas/README.md) pairs each map’s floorplan with overhead and player-view artwork.
+
+The player, equipment and objectives use four original Image Gen sheets. The operative follows the [title illustration](../../public/cover.png). The two starter weapons use the original side elevations, with new working parts and furniture. The three pickup silhouettes and their projectile are hand-modelled in TypeScript using the generated field materials.
 
 | Reference sheet | Models | How the game uses it |
 | --- | --- | --- |
@@ -23,7 +25,7 @@ The same rig stands, crouches and goes prone in the three colour variants. The l
 
 ![Free-for-all operative standing, blue operative crouching and red operative prone](stances.jpg)
 
-| Map | In-game camera |
+| Map | Earlier greybox captures |
 | --- | --- |
 | The Vault | [Pump at the blue flag](flag.jpg) |
 | Spillway | [R30 under the deck](underpass.jpg) and [GL2 on the bridge](bridge.jpg) |

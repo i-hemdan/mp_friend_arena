@@ -4,9 +4,9 @@
 
 Use a desktop browser with a mouse and keyboard. Choose **Solo play** for bots. To play with friends, choose **Create lobby → Copy link**. Share that link before or during the match. Each friend can choose a callsign and click **Join lobby**. Guests who leave can use **Rejoin** on the main menu. Keep the host tab open while playing.
 
-A keyboard-and-mouse arena shooter built with TypeScript, Three.js, Vite and PeerJS. The five maps are playable greyboxes with distinct routes and elevations. The articulated characters and five conventional weapons share original Image Gen reference art and material sheets.
+A keyboard-and-mouse arena shooter built with TypeScript, Three.js, Vite and PeerJS. The [five arenas](docs/art/arenas/in-game.md) span a bank vault, a dam, a freight terminal, a generator hall and an alpine relay station. The articulated characters and five conventional weapons share original Image Gen reference art and material sheets.
 
-![A fight under the bridge in Spillway](docs/art/underpass.jpg)
+![Looking towards the crane through the freight lanes on Switchyard](docs/art/arenas/switchyard-game.jpg)
 
 ## Run locally
 
@@ -25,6 +25,12 @@ Skip the first two commands if the pinned version is already active and dependen
 - **Join lobby** accepts a code, or a shared link fills it in for you. Click **Enter arena** when ready. Each round waits for the starting players to enter. A late join never pauses the match.
 - **Esc → Copy link** lets anyone in a multiplayer match invite a friend. The host can also end the round and return everyone to the lobby.
 - Click **Routes** on the floorplan to expand the tactical view. It includes cover, spawns, bases, direct routes, flanks, sightlines, vantages and weapon locations.
+
+## Portable build
+
+Run `npm run build:portable` to create **builds/Sublevel.html**. Open the file directly in desktop Chrome or Edge and choose **Solo play**. The game includes the five arenas, fonts, artwork and sounds in the file, so bots work offline. For a lobby, everyone needs internet access and the same game version. Share the six-character code when playing from a local file.
+
+For a website, run `npm run build` and serve the contents of `dist/` together. The hosted version supports invitation links.
 
 ## Rejoining and joining late
 
@@ -122,6 +128,8 @@ Keep the host tab active. Leaving as host ends the room. The public PeerJS signa
 | --- | --- |
 | `npm test` | Type-check tools and run simulation, physics, spawning, audio and protocol tests |
 | `npm run build` | Type-check the game and create the static site in `dist/` |
+| `npm run build:portable` | Create the self-contained game in `builds/Sublevel.html` |
+| `node tools/browser.ts --portable` | Check the portable file with networking disabled after building it |
 | `npm run preview` | Serve the production build locally |
 | `npm run plans` | Regenerate the five SVG floorplans from the live geometry |
 | `npm run playtest -- 8 900 6` | Run eight simulations per map and mode with a 900 s cutoff and six bots |
