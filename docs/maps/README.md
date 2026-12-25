@@ -1,0 +1,70 @@
+# Sublevel floorplans
+
+Each map starts as a measured [plan](../../src/maps/plan.ts). Start positions include a facing direction. Cover has a height, bridges have an underside, and ramps have a direction. The menu, collision system, pathfinding and greybox renderer use the same definitions. Select **Routes** on the map preview to see the tactical view in a lobby or solo setup.
+
+| Arena | Footprint | Upper level | Starts per team | Additional FFA starts | Main decision |
+| --- | --- | --- | --- | --- | --- |
+| [The Vault](vault.svg) | 36 × 28 m | Flat | 9 | 4 | Risk the crossing or take the aisle |
+| [Spillway](spillway.svg) | 54 × 36 m | +3.35 m | 11 | 4 | Contest the bridge or fight underneath |
+| [Switchyard](switchyard.svg) | 50 × 40 m | +2.4 m | 9 | 4 | Hold the long dock or cut between cars |
+| [Turbine](turbine.svg) | 42 × 42 m | +3.1 m | 11 | 4 | Follow the inner loop or flank the galleries |
+| [High Relay](relay.svg) | 58 × 42 m | +3.8 m | 10 | 2 | Take the fort or circle the perimeter |
+
+North is up. The grid spacing is 2 m. Pale grey blocks break sightlines, darker blocks provide low cover, and blue decks with dashed edges have an underpass. Chevrons point uphill. Triangles mark starts and their facing direction. Team modes use the matching colour. Free for all uses every colour. Flags mark the bases, and the gold letters mark the Pump (P), Scout (S) and GL2 (G).
+
+Orange lines show direct approaches. Green dashes show flanks and rotations. Pink dots show example sightlines and crosshairs mark firing positions. Each segment of a sightline represents a separate shot. A turn in a line marks a change of firing position. These are examples of playable angles, not a complete visibility map.
+
+## Design references and decisions
+
+- Give each map a memorable central fight that still makes sense with other objectives. Clear landmarks and return routes are especially useful in a small room with new players. That informed the bridge, core and fort designs. [Bungie’s Halo environment design interview](https://bnetarchive.haloman30.com/News/content63f9.html?cid=54&type=topnews)
+- Give alternate routes different ranges, rewards and counterpositions. Switchyard pairs a raised sightline with a broken-up low path and several crossing points. [Treyarch on multiplayer lanes](https://news.xbox.com/en-us/2025/10/27/how-treyarch-crafts-multiplayer-maps-call-of-duty-black-ops-7/)
+- Let positioning create an advantage while giving opponents another way through. On Spillway and Turbine the area directly beneath a strong firing position is covered by its own deck. [Infinity Ward on power positions](https://blog.activision.com/call-of-duty/2019-08/Modern-Warfare-Multiplayer-First-Look-Creating-Multiplayer-Maps)
+- Keep basic routes understandable at a glance and leave room for players to discover rotations. I used the public session descriptions for two GDC talks as prompts for that review. [Andrew Yoder on casual and competitive maps](https://www.gdcvault.com/play/1025183/Level-Design-Workshop-The-Holy), [Shawn Snelling and Salvatore Garozzo on competitive level design](https://www.gdcvault.com/play/1021868/Community-Level-Design-for-Competitive)
+- Review spawn locations against connectivity and visibility. The paper inspired the graph and visibility checks. The distances, timers and live scoring weights here are specific to this prototype. [Ballabio and Loiacono, *Heuristics for Placing the Spawn Points in Multiplayer First Person Shooters*](https://ieee-cog.org/2019/papers/paper_59.pdf#page=1)
+
+## 01 · The Vault
+
+![The Vault routes and sightlines](vault.svg)
+
+The shortest map is deliberately flat. From either flag room, take one of two exits to reach a waist-high box or slip behind the parallel walls. The GL2 sits on metal in the gap between the central columns. Moving through it announces the approach. The timber stacks in the north break up Pump fights. The south aisle leaves enough room to use the Scout.
+
+The firing positions at the ends of the aisle are on the ground. Widening the two pairs of corner walls closed four narrow views onto shoulders at the rear starts. The short crosscuts remain open. [Edit The Vault](../../src/maps/vault.ts)
+
+## 02 · Spillway
+
+![Spillway bridge and underpass](spillway.svg)
+
+The central deck runs north to south above the east–west flag run. A player on the bridge can cover the two basins, but must leave the rail to look into the underpass. The Scout and Pump sit on opposite ends of the upper deck. GL2 sits on the floor below. Both gravel banks offer a narrow bypass around the ramps.
+
+A central screen and offset return walls shelter each flag room. Rear and corner starts spread defenders between the banks. Early one-on-one CTF tests produced repeated trades under the bridge, so a solo bot now varies its route on successive attacks. [Edit Spillway](../../src/maps/spillway.ts)
+
+## 03 · Switchyard
+
+![Switchyard siding and freight lanes](switchyard.svg)
+
+The northern siding offers a long view and the Scout. Both teams can climb it. The freight lanes screen the starts and create short crossing opportunities by the GL2. The timber path in the south offers shorter angles and the Pump. A carrier who spots a defender on the siding can change lanes behind the central cars. [Edit Switchyard](../../src/maps/switchyard.ts)
+
+## 04 · Turbine
+
+![Turbine rings and galleries](turbine.svg)
+
+The central block cuts the direct sightline between the bases. Players choose a side of the core, then turn back in or keep rotating around the outside. The two elevated galleries cover the approaches to the core. A runner can cross underneath either gallery. Each base has a screen between its flag and the gallery.
+
+The Scout sits north of the core and GL2 to the south. The long southern route offers the Pump for a close fight on the way back in. [Edit Turbine](../../src/maps/turbine.ts)
+
+## 05 · High Relay
+
+![High Relay diagonal flag rooms and fort](relay.svg)
+
+The offset flag rooms change the angle of the return trip. Four ramps lead onto the fort. Its central pillar keeps a single player from covering all four at once. The Scout and GL2 are on opposite sides of the pillar. Corner parapets protect a crouched player overlooking the low road.
+
+The low perimeter bends have a Pump each. The additional pad rewards a carrier for taking the longer route in either direction. A pair of screens at each end separates the flag approach from the backfield starts. [Edit High Relay](../../src/maps/relay.ts)
+
+## Spawn rules and verification
+
+1. Team starts stay in their own half even under pressure. Occupied starts within 1.55 m of a living player are excluded.
+2. The host checks the enemy view of each start at head, torso, helmet edge and shoulder height. It treats direct visibility or an enemy closer than 5.5 m as dangerous. Safe choices take precedence.
+3. The remaining scores account for distance, aim, recent fire, visible routes out to 2.8 and 5 m, fresh deaths, recently used starts and nearby allies. A random choice among similar scores makes repeat spawns harder to predict.
+4. Death starts a 2.6 s timer. If every remaining location is dangerous, the host checks again for up to 1.25 s. A normal respawn grants 1.9 s of protection. The fallback grants 3 s. Opening protection lasts 1.25 s. Firing, acquiring a pickup or stealing a flag ends protection.
+
+Run `npm run plans` to refresh the diagrams. [Map tests](../../tests/maps.test.ts) traverse the drawn routes in both directions, check every sightline and verify reachability of the objectives, spawn points, flanks and perches from both bases. [Spawn tests](../../tests/spawns.test.ts) add occupied starts, campers, exposed shoulders, aimed exits, recent deaths and an artificial siege. The [playtest notes](playtests.md) describe the simulated matches and their limits.

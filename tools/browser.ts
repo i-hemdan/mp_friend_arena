@@ -1,0 +1,271 @@
+// Exercise the production build without showing a window, moving the system
+// pointer, taking pointer lock from a foreground app or playing desktop audio.
+import { chromium, type Browser, type Page } from 'playwright-core'
+import { preview } from 'vite'
+import assert from 'node:assert/strict'
+import { constants, setPriority } from 'node:os'
+import { feedback } from './feedback.ts'
+import { soundFiles } from '../src/audio.ts'
+import { mapIds, maps } from '../src/maps/index.ts'
+
+try {
+  setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL)
+} catch {
+  /* optional scheduling hint */
+}
+const errors: string[] = []
+const pages = new URL('https://i-hemdan.github.io/mp_friend_arena/')
+const published = process.argv.includes('--published')
+const server = published
+  ? undefined
+  : await preview({
+      base: pages.pathname,
+      preview: { host: '127.0.0.1', port: 0, open: false },
+      logLevel: 'error',
+    })
+const url = server ? server.resolvedUrls!.local[0] : pages.href
+assert.equal(new URL(url).pathname, pages.pathname)
+let browser: Browser | undefined
+
+async function open(name: string, invite?: string) {
+  const page = await browser!.newPage({ viewport: { width: 960, height: 600 } })
+  page.setDefaultTimeout(20000)
+  page.on('pageerror', err => errors.push(err.message))
+  page.on('response', response => {
+    if (
+      new URL(response.url()).origin === new URL(url).origin &&
+      (!response.url().startsWith(url) || (!response.ok() && response.status() !== 304))
+    )
+      errors.push(response.url())
+  })
+  await page.addInitScript(() => {
+    let target: Element | null = null
+    const changed = () => queueMicrotask(() => document.dispatchEvent(new Event('pointerlockchange')))
+    Object.defineProperty(document, 'pointerLockElement', { get: () => target, configurable: true })
+    HTMLCanvasElement.prototype.requestPointerLock = async function () {
+      target = this
+      changed()
+    }
+    document.exitPointerLock = () => {
+      target = null
+      changed()
+    }
+    // Keep all copy actions inside this page, including the negative case.
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (text: string) => {
+          if (Reflect.get(window, 'blockCopy')) throw Error('Clipboard unavailable')
+          Object.assign(window, { copied: text })
+        },
+      },
+    })
+    const audio = { decoded: 0, played: 0 }
+    Object.assign(window, { audioProbe: audio })
+    const decode = AudioContext.prototype.decodeAudioData
+    AudioContext.prototype.decodeAudioData = async function (data) {
+      const buffer = await decode.call(this, data)
+      audio.decoded++
+      return buffer
+    }
+    const start = AudioBufferSourceNode.prototype.start
+    AudioBufferSourceNode.prototype.start = function (...params) {
+      audio.played++
+      start.apply(this, params)
+    }
+  })
+  await page.goto(invite ?? url)
+  await page.waitForSelector('#solo svg')
+  await page.fill(invite ? '#guest-name' : '#name', name)
+  return page
+}
+async function enter(page: Page) {
+  await page.click('#start')
+  await page.waitForFunction(
+    () => document.pointerLockElement && document.querySelector('#ammo b')?.textContent,
+  )
+}
+async function leave(page: Page) {
+  await page.keyboard.press('Escape')
+  await page.click('#exit')
+  await page.waitForSelector('#solo')
+}
+async function exercise(page: Page) {
+  await page.keyboard.press('2')
+  await page.keyboard.press('z')
+  await page.waitForFunction(
+    () =>
+      document.querySelector('#ammo span')?.textContent === 'K12' &&
+      document.querySelector('#stance')?.textContent === 'prone',
+  )
+  await page.waitForFunction(() => !document.querySelector('#info')?.textContent?.startsWith('Waiting'))
+  await page.waitForFunction(n => Reflect.get(window, 'audioProbe').decoded === n, soundFiles.length)
+  await page.mouse.down()
+  await page.waitForFunction(() => Number(document.querySelector('#ammo b')?.textContent) < 12)
+  await page.mouse.up()
+  await page.keyboard.press('r')
+  await page.waitForFunction(() => Number(document.querySelector('#ammo b')?.textContent) === 12)
+  await page.keyboard.press('c')
+  await page.waitForFunction(() => document.querySelector('#stance')?.textContent === 'crouch')
+  await page.keyboard.down('Tab')
+  await page.waitForSelector('#board')
+  assert.match(await page.innerText('#board'), /CAPTURE THE FLAG/)
+  await page.keyboard.up('Tab')
+  assert.ok(await page.evaluate(() => Reflect.get(window, 'audioProbe').played > 0))
+}
+
+async function solo() {
+  const page = await open('Solo')
+  const outside: string[] = []
+  page.on('request', r => {
+    if (!r.url().startsWith(url)) outside.push(r.url())
+  })
+  await page.click('#join')
+  await page.fill('#code', 'ab32yz')
+  assert.equal(await page.inputValue('#code'), 'AB32YZ')
+  assert.equal(await page.inputValue('#guest-name'), 'Solo')
+  await page.keyboard.press('Escape')
+  await page.click('#settings')
+  for (const id of ['bob', 'shake', 'sway']) {
+    const slider = page.locator('#' + id)
+    await slider.press('Home')
+    assert.equal(await slider.inputValue(), '0')
+    assert.equal(await page.evaluate(k => localStorage.getItem(k), id), '0')
+    await slider.press('End')
+    assert.equal(await slider.inputValue(), '100')
+  }
+  await page.click('#start')
+  await page.click('#controls')
+  assert.match(await page.innerText('dialog'), /Prone/i)
+  await page.click('#start')
+  await page.click('#solo')
+  for (const id of mapIds) {
+    await page.click('#map-' + id)
+    assert.equal(await page.innerText('h3'), maps[id].name.toUpperCase())
+    assert.equal(
+      await page.locator('.plan-art > svg[role="img"]').getAttribute('aria-label'),
+      maps[id].name + ' floor plan',
+    )
+    await page.click('#tactics')
+    assert.equal(await page.locator('.full-plan polyline').count(), maps[id].routes.length)
+    await page.keyboard.press('Escape')
+    assert.equal(await page.locator('#map-' + id).getAttribute('aria-pressed'), 'true')
+  }
+  await page.click('#mode-ctf')
+  await page.click('#less')
+  await page.click('#balance')
+  assert.equal(await page.locator('.step b').innerText(), '3')
+  assert.equal(await page.locator('#balance').count(), 0)
+  await page.click('#less')
+  await page.click('#less')
+  await enter(page)
+  await exercise(page)
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('#exit')
+  assert.equal(await page.innerText('dialog h2'), 'PAUSED')
+  await enter(page)
+  await leave(page)
+  for (const [map, mode] of [
+    ['vault', 'ffa'],
+    ['switchyard', 'tdm'],
+    ['turbine', 'ffa'],
+    ['spillway', 'ctf'],
+  ]) {
+    await page.click('#solo')
+    await page.click('#map-' + map)
+    await page.click('#mode-' + mode)
+    await enter(page)
+    await page.waitForFunction(
+      mode => document.querySelector('#goal')?.textContent?.toLowerCase().includes(mode),
+      mode,
+    )
+    await page.keyboard.down('w')
+    await page.waitForTimeout(310)
+    await page.keyboard.up('w')
+    await leave(page)
+  }
+  assert.deepEqual(outside, [])
+  await page.close()
+  console.log('Solo passed on all five maps, including audio decoding, input, pause and resume.')
+}
+
+async function peers() {
+  const host = await open('Tester')
+  await host.click('#host')
+  await host.waitForSelector('#copy')
+  const code = (await host.innerText('#copy')).trim()
+  assert.match(code, /^[A-Z2-9]{6}$/)
+  await host.click('#copy')
+  assert.equal(await host.evaluate(() => Reflect.get(window, 'copied')), code)
+  await host.evaluate(() => Reflect.set(window, 'blockCopy', true))
+  await host.click('#invite-link')
+  await host.waitForSelector('#link-fallback')
+  const expected = url + '#join=' + code
+  assert.equal(await host.inputValue('#link-fallback'), expected)
+  await host.evaluate(() => Reflect.set(window, 'blockCopy', false))
+  await host.click('#invite-link')
+  await host.waitForSelector('#link-fallback', { state: 'hidden' })
+  const link = await host.evaluate(() => Reflect.get(window, 'copied') as string)
+  assert.equal(link, expected)
+  const guest = await open('Tester', link)
+  assert.equal(guest.url(), url)
+  assert.equal(await guest.inputValue('#code'), code)
+  assert.equal(await guest.evaluate(() => document.pointerLockElement === null), true)
+  await guest.click('#start')
+  await guest.waitForSelector('#copy')
+  await host.click('#mode-ctf')
+  await host.click('#map-turbine')
+  await host.click('#more')
+  await guest.waitForFunction(() => document.querySelectorAll('.member').length === 6)
+  assert.equal(await guest.innerText('h3'), 'TURBINE')
+  assert.match(await guest.innerText('dialog'), /Tester #2/)
+  await host.selectOption('#side-0', 'red')
+  await host.selectOption('#side-1', 'red')
+  for (let i = 0; i < 4; i++) await host.click('#less')
+  assert.ok(await host.isDisabled('#start'))
+  await host.click('#balance')
+  assert.equal(await host.locator('.member').count(), 4)
+  assert.ok(await host.isEnabled('#start'))
+  await host.click('#less')
+  await host.click('#less')
+  await host.selectOption('#side-1', 'blue')
+  await guest.waitForFunction(() => document.querySelectorAll('.member').length === 2)
+  assert.ok(!(await guest.isVisible('#start')))
+  await enter(host)
+  await guest.waitForSelector('#start')
+  await host.waitForFunction(() => document.querySelector('#info')?.textContent?.startsWith('Waiting'))
+  await enter(guest)
+  await exercise(guest)
+  await leave(guest)
+  await host.waitForSelector('#copy')
+  assert.equal(await host.locator('.member').count(), 1)
+  assert.ok(await host.isDisabled('#start'))
+  await host.click('#leave')
+  await guest.close()
+  await host.close()
+  console.log('PeerJS passed on two isolated browser pages with a live invite and disconnect.')
+}
+try {
+  browser = await chromium.launch({
+    channel: process.env.ARENA_BROWSER === 'msedge' ? 'msedge' : 'chrome',
+    headless: true,
+    args: [
+      '--mute-audio',
+      '--disable-notifications',
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+      '--disable-gpu-compositing',
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
+      '--renderer-process-limit=3',
+    ],
+  })
+  await solo()
+  if (!published) await feedback(browser)
+  if (process.argv.includes('--peers')) await peers()
+  assert.deepEqual(errors, [])
+} finally {
+  await browser?.close()
+  await server?.close()
+}

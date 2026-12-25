@@ -1,0 +1,239 @@
+import { maps } from './maps/index.ts'
+import type { Plan, Start } from './maps/plan.ts'
+import { movePlayer } from './movement.ts'
+import { Arsenal, inventory } from './arsenal.ts'
+import { flags, dropFlag } from './objectives.ts'
+import { Spawns } from './spawns.ts'
+import { Bots } from './bots.ts'
+import {
+  assign,
+  carrying,
+  defaults,
+  equip,
+  idle,
+  modes,
+  type Command,
+  type Member,
+  type Player,
+  type Rules,
+  type Side,
+  type State,
+} from './rules.ts'
+
+function createPlayer(m: Member, team: Side): Player {
+  return {
+    ...m,
+    team,
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    grace: 0,
+    jumpQueue: 0,
+    landSpeed: 0,
+    landTime: -10,
+    takeoffTime: -10,
+    grounded: true,
+    yaw: 0,
+    pitch: 0,
+    hp: 0,
+    stance: 'stand',
+    slots: [equip('rifle'), equip('pistol')],
+    active: 0,
+    cooldown: 0,
+    reload: 0,
+    swap: 0,
+    shield: 0,
+    kills: 0,
+    deaths: 0,
+    captures: 0,
+    returns: 0,
+    respawn: 0,
+    shots: 0,
+    hits: 0,
+    steps: 0,
+    stepStance: 'stand',
+    stepSprint: false,
+    material: 'concrete',
+    stepDistance: 0,
+    moving: false,
+    sprinting: false,
+    killer: '',
+    lastWeapon: 'rifle',
+    damageYaw: 0,
+    pickupCount: 0,
+    feedback: 'body',
+    impulse: { x: 0, y: 0, z: 0 },
+    wound: 'body',
+    hitTime: -10,
+    shotTime: -10,
+    spawnTime: 0,
+    hurtTime: -10,
+  }
+}
+
+export class Match {
+  state: State
+  plan: Plan
+  controls = new Map<string, Command>()
+  spawns: Spawns
+  arsenal: Arsenal
+  private tapped = new Set<string>()
+  private rng: () => number
+  private bots: Bots
+  constructor(members: Member[], rules: Rules = defaults, rng: () => number = Math.random) {
+    this.rng = rng
+    this.plan = maps[rules.map]
+    const teams = assign(members, rules.mode)
+    this.state = {
+      map: rules.map,
+      mode: rules.mode,
+      time: 0,
+      waiting: [],
+      winner: '',
+      players: members.map((m, i) => createPlayer(m, teams[i])),
+      score: { blue: 0, red: 0 },
+      grenades: [],
+      shots: [],
+      blasts: [],
+      notice: '',
+      noticeTime: -10,
+      pads: this.plan.pickups.map(p => ({ ...p, remaining: 0 })),
+      flags: {
+        blue: { ...this.plan.flags.blue, team: 'blue', carrier: '', dropped: 0 },
+        red: { ...this.plan.flags.red, team: 'red', carrier: '', dropped: 0 },
+      },
+    }
+    this.spawns = new Spawns(this.plan)
+    this.bots = new Bots(this.plan, rng)
+    this.arsenal = new Arsenal(this.plan, this.state, rng, (p, q) => this.kill(p, q))
+    for (const p of this.state.players) this.respawn(p)
+  }
+  remove(id: string) {
+    const p = this.state.players.find(q => q.id === id)
+    if (p) dropFlag(this.state, this.plan, p)
+    this.controls.delete(id)
+    this.tapped.delete(id)
+    this.bots.reset(id)
+    this.ready(id)
+    this.state.players = this.state.players.filter(q => q.id !== id)
+  }
+  waitForPlayers() {
+    this.state.waiting = this.state.players.filter(p => !p.bot).map(p => p.id)
+  }
+  ready(id: string) {
+    if (this.state.waiting.length) this.state.waiting = this.state.waiting.filter(v => v !== id)
+  }
+  input(id: string, c: Command) {
+    if (c.shoot) this.tapped.add(id)
+    const prev = this.controls.get(id)
+    // Latch short actions if two network packets arrive between ticks.
+    this.controls.set(id, {
+      ...c,
+      pickup: c.pickup || !!prev?.pickup,
+      reload: c.reload || !!prev?.reload,
+      jump: c.jump || !!prev?.jump,
+      select: c.select === -1 ? (prev?.select ?? -1) : c.select,
+    })
+  }
+  private kill(p: Player, q: Player) {
+    const s = this.state
+    q.deaths++
+    q.killer = p === q ? 'Self' : p.name
+    q.respawn = 2.6
+    q.moving = q.sprinting = false
+    q.reload = 0
+    dropFlag(s, this.plan, q)
+    this.spawns.death(q, s.time)
+    if (p === q) return
+    p.kills++
+    if (s.mode === 'ffa' && p.kills >= modes.ffa.limit) s.winner = p.id
+    if (s.mode === 'tdm' && p.team !== 'free') {
+      s.score[p.team]++
+      if (s.score[p.team] >= modes.tdm.limit) s.winner = p.team
+    }
+  }
+  private place(p: Player, start: Start, shield: number) {
+    const { x, y, z, yaw } = start
+    Object.assign(p, {
+      x,
+      y,
+      z,
+      yaw,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      grace: 0,
+      jumpQueue: 0,
+      landSpeed: 0,
+      landTime: -10,
+      takeoffTime: -10,
+      grounded: true,
+      stance: 'stand',
+      pitch: 0,
+      hp: 100,
+      respawn: 0,
+      spawnTime: this.state.time,
+      impulse: { x: 0, y: 0, z: 0 },
+      hitTime: -10,
+      shotTime: -10,
+      hurtTime: -10,
+      cooldown: 0,
+      reload: 0,
+      swap: 0,
+      sprinting: false,
+      moving: false,
+      stepDistance: 0,
+      active: 0,
+      shield,
+      slots: [equip('rifle'), equip('pistol')],
+    })
+    this.spawns.used(start, this.state.time)
+    this.controls.delete(p.id)
+    this.tapped.delete(p.id)
+    this.bots.reset(p.id)
+  }
+  private respawn(p: Player) {
+    const pick = this.spawns.choose(p, this.state.players, this.state.time, this.rng)
+    // Retry briefly under siege. Never switch sides, even at the timeout.
+    if (p.deaths && pick.dangerous && p.respawn > -1.25) return
+    this.place(p, pick.start, pick.dangerous ? 3 : p.deaths ? 1.9 : 1.25)
+  }
+  tick(dt: number) {
+    const s = this.state
+    if (s.winner || s.waiting.length) return
+    s.time += dt
+    this.arsenal.tick(dt)
+    if (s.winner) return
+    for (const p of s.players) {
+      if (!p.hp) continue
+      const c = p.bot
+        ? this.bots.command(s, p, dt)
+        : (this.controls.get(p.id) ?? { ...idle(), yaw: p.yaw, pitch: p.pitch, stance: p.stance })
+      p.shield = Math.max(0, p.shield - dt)
+      if (p.hp < 100 && s.time - p.hurtTime > 4.5) p.hp = Math.min(100, p.hp + dt * 20)
+      p.yaw = c.yaw
+      p.pitch = c.pitch
+      movePlayer(this.plan, p, c, dt, carrying(s, p), s.time)
+      inventory(s, p, c, dt)
+      this.arsenal.fire(p, this.tapped.delete(p.id) && !c.shoot ? { ...c, shoot: true } : c)
+      c.jump = c.reload = c.pickup = false
+      c.select = -1
+      if (s.winner) break
+    }
+    if (s.winner) return
+    if (s.mode === 'ctf') flags(s, this.plan, dt)
+    if (s.winner) return
+    // Rank spawns after everyone has moved. A later player rounding a corner
+    // this frame must be visible to the spawn evaluator, regardless of join order.
+    for (const p of s.players)
+      if (!p.hp) {
+        const previous = p.respawn
+        p.respawn -= dt
+        if (p.respawn <= 0 && (previous > 0 || Math.floor(previous * 4) !== Math.floor(p.respawn * 4)))
+          this.respawn(p)
+      }
+  }
+}

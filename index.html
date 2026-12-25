@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#0b0e0e" />
+    <meta
+      name="description"
+      content="Play Sublevel, a free browser arena shooter for up to six players. Invite friends or fight bots across five maps."
+    />
+    <meta property="og:title" content="Sublevel — Arena FPS" />
+    <meta
+      property="og:description"
+      content="Join friends or fight bots on five maps. Free for all, team deathmatch and capture the flag. Play on desktop with mouse and keyboard."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://i-hemdan.github.io/mp_friend_arena/cover.png" />
+    <meta property="og:image:alt" content="Sublevel operative at the entrance to an underground arena" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/mark.svg" />
+    <link rel="preload" href="/cover.png" as="image" />
+    <title>Sublevel — Arena FPS</title>
+  </head>
+  <body>
+    <main id="home">
+      <section id="menu">
+        <div class="logo">
+          <img src="/mark.svg" alt="" />
+          <h1>Sublevel</h1>
+        </div>
+        <div class="tag">Arena shooter</div>
+        <label class="caption" for="name">Callsign</label>
+        <div class="field">
+          <i data-i="user"></i
+          ><input id="name" maxlength="16" value="Agent 01" autocomplete="off" spellcheck="false" /><label
+            for="name"
+            title="Edit callsign"
+            ><i data-i="edit"></i
+          ></label>
+        </div>
+        <nav>
+          <button id="solo" class="row primary">
+            <i data-i="target"></i>Solo play <small>vs bots</small><i data-i="next"></i>
+          </button>
+          <button id="host" class="row"><i data-i="users"></i>Create lobby<i data-i="next"></i></button>
+          <button id="join" class="row"><i data-i="join"></i>Join lobby<i data-i="next"></i></button>
+        </nav>
+      </section>
+      <div id="map">
+        <div><span class="caption" id="mapNo"></span><b id="mapName"></b></div>
+        <div id="plan"></div>
+      </div>
+      <div id="utilities">
+        <button id="sound" aria-label="Mute" title="Mute"></button>
+        <button id="fullscreen" aria-label="Toggle fullscreen" title="Toggle fullscreen">
+          <i data-i="expand"></i>
+        </button>
+      </div>
+      <footer>
+        <button id="controls"><i data-i="keyboard"></i>Controls</button>
+        <button id="settings"><i data-i="settings"></i>Settings</button>
+        <small>v0.2.0</small>
+      </footer>
+    </main>
+    <canvas id="world" hidden></canvas>
+    <section id="hud" hidden>
+      <div id="scope" hidden><i></i></div>
+      <div id="damage"></div>
+      <div id="direction"></div>
+      <div id="location"><b></b><span></span></div>
+      <div id="goal"></div>
+      <div id="brief"></div>
+      <div id="events"></div>
+      <div id="feed"></div>
+      <div id="markers"></div>
+      <div id="reticle"></div>
+      <div id="hit" aria-hidden="true">
+        <svg viewBox="-24 -24 48 48" fill="none" stroke="currentColor">
+          <path class="ticks" d="M-16 -16L-8 -8 M16 -16L8 -8 M-16 16L-8 8 M16 16L8 8" />
+          <path class="helmet" d="M-7 -14L0 -20L7 -14" />
+          <path class="elimination" d="M-21 -12L-13 -4 M21 -12L13 -4 M-21 12L-13 4 M21 12L13 4" />
+          <path class="guard" d="M0 -13L11 -9V0Q11 9 0 15Q-11 9 -11 0V-9Z" />
+        </svg>
+      </div>
+      <div id="info"></div>
+      <div id="stance"></div>
+      <div id="health"><i data-i="plus"></i><b>100</b><meter min="0" max="100" value="100"></meter></div>
+      <div id="ammo">
+        <div><span></span><small></small></div>
+        <b></b><small id="reserve"></small>
+      </div>
+      <div id="board" hidden></div>
+    </section>
+    <dialog id="dialog"></dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

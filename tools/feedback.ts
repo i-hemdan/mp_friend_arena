@@ -1,0 +1,246 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'vite'
+import type { Browser, Page } from 'playwright-core'
+
+// A separate, local Vite page can import the live game modules directly.
+// No simulation hooks, globals or test fixtures ship in the production game.
+export async function feedback(browser: Browser) {
+  const server = await createServer({
+    logLevel: 'error',
+    server: { host: '127.0.0.1', hmr: false, watch: null, open: false, port: 0 },
+  })
+  const page = await browser.newPage({ viewport: { width: 640, height: 360 } })
+  const errors: string[] = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.on('console', entry => {
+    if (entry.type() === 'error') errors.push(entry.text())
+  })
+  try {
+    await server.listen()
+    const url = server.resolvedUrls!.local[0]
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.requestPointerLock = async () => {
+        throw Error('Unexpected pointer lock in feedback test')
+      }
+    })
+    await page.goto(url)
+    await page.waitForSelector('#solo svg')
+    await page.evaluate(async () => {
+      const root = '/src/'
+      const { soundOn, soundFiles } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
+      const source = new WeakMap<ArrayBuffer, string>(),
+        samples = new WeakMap<AudioBuffer, string>()
+      const probe = { sounds: [] as string[], decoded: 0, total: soundFiles.length }
+      Object.assign(window, { probe })
+      const read = Response.prototype.arrayBuffer
+      Response.prototype.arrayBuffer = async function () {
+        const data = await read.call(this)
+        source.set(data, this.url.split('/').at(-1)!.split('.')[0])
+        return data
+      }
+      const decode = BaseAudioContext.prototype.decodeAudioData
+      BaseAudioContext.prototype.decodeAudioData = async function (data) {
+        const clip = await decode.call(this, data)
+        samples.set(clip, source.get(data)!)
+        probe.decoded++
+        return clip
+      }
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        probe.sounds.push(samples.get(this.buffer!)!)
+        start.apply(this, args)
+      }
+      document.querySelector('#solo')!.addEventListener('click', () => soundOn(0), { once: true })
+    })
+    await page.click('#solo')
+    await page.waitForFunction(
+      () => Reflect.get(window, 'probe').decoded === Reflect.get(window, 'probe').total,
+    )
+    const result = await page.evaluate(async () => {
+      const root = '/src/'
+      const { sounds } = Reflect.get(window, 'probe') as { sounds: string[] }
+      const { ArenaAudio } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
+      const { Match } = (await import(root + 'game.ts')) as typeof import('../src/game.ts')
+      const { View } = (await import(root + 'view.ts')) as typeof import('../src/view.ts')
+      const { Hud, get } = (await import(root + 'hud.ts')) as typeof import('../src/hud.ts')
+      const { equip, idle } = (await import(root + 'rules.ts')) as typeof import('../src/rules.ts')
+      const m = new Match(
+        [
+          { name: 'Host', id: 'one', bot: false },
+          { name: 'Guest', id: 'two', bot: false },
+        ],
+        { mode: 'ffa', map: 'vault' },
+        () => 0.125,
+      )
+      const s = m.state,
+        [a, b] = s.players
+      const view = new View(get('world') as HTMLCanvasElement),
+        hud = new Hud(),
+        audio = new ArenaAudio()
+      const cues: string[] = []
+      const place = (p: typeof a, x: number, z: number) =>
+        Object.assign(p, { x, z, y: 0, shield: 0, hp: 100, respawn: 0, cooldown: 0 })
+      place(a, 0, 5)
+      place(b, 0.61, -4)
+      view.setup(s)
+      const draw = () => {
+        audio.update(s, a, 0, true)
+        const before = sounds.length
+        audio.update(s, a, 0, true)
+        if (before !== sounds.length) throw Error('Duplicate playback from an identical snapshot')
+        view.draw(s, a, a, 0, a.pitch, false, 1 / 60, 78, undefined, (cue, pos, surface) =>
+          audio.contact(cue, pos, surface, s, a, 0),
+        )
+        hud.draw(view, s, a, 0, false)
+      }
+      const shoot = (p: typeof a, weapon: Parameters<typeof equip>[0], pitch = 0) => {
+        p.slots[0] = equip(weapon)
+        p.cooldown = 0
+        m.input(p.id, { ...idle(), shoot: true, pitch, yaw: p === a ? 0 : Math.PI })
+        m.tick(1 / 60)
+        m.input(p.id, { ...idle(), pitch, yaw: p === a ? 0 : Math.PI })
+        draw()
+      }
+      const advance = (frames: number) => {
+        for (let i = 0; i < frames; i++) {
+          m.tick(1 / 60)
+          if (i % 5 === 0 || i === frames - 1) draw()
+        }
+      }
+      const hit = () => cues.push(get('hit').className)
+      draw()
+      shoot(b, 'rifle')
+      advance(8)
+      place(b, 0, 1)
+      b.shield = 0.8
+      shoot(a, 'pistol')
+      hit()
+      b.shield = 0
+      shoot(a, 'rifle')
+      hit()
+      shoot(a, 'pistol', -0.14)
+      hit()
+      place(b, 0, 2.6)
+      shoot(a, 'shotgun', -0.22)
+      hit()
+      advance(71)
+      place(b, 0, -6)
+      shoot(a, 'scout')
+      advance(37)
+      place(b, 0, -1)
+      shoot(a, 'launcher', -0.16)
+      advance(23)
+      const blasts = s.blasts.length
+      advance(45)
+      place(a, 7.3, 1)
+      place(b, -4, 0)
+      const before = sounds.length
+      shoot(a, 'shotgun', -0.29)
+      const impacts = sounds.slice(before).filter(name => name === 'steel' || name === 'ping').length
+      advance(34)
+      const paused = sounds.length,
+        fired = a.shots
+      audio.stop()
+      a.cooldown = 0
+      m.input(a.id, { ...idle(), shoot: true })
+      m.tick(1 / 60)
+      audio.update(s, a, 0, false)
+      const muted = a.shots === fired + 1 && sounds.length === paused
+      return { cues, sounds, blasts, impacts, muted }
+    })
+    assert.deepEqual(result.cues, ['protected', 'head', 'body', 'kill'])
+    for (const key of [
+      'carbine',
+      'sidearm',
+      'buckshot',
+      'longrifle',
+      'grenade',
+      'detonation',
+      'flyby',
+      'hull',
+      'fall',
+      'armor',
+      'eliminate',
+      'critical',
+      'protected',
+      'rack',
+      'cycle',
+    ])
+      assert.ok(result.sounds.includes(key), 'Missing ' + key)
+    assert.equal(result.sounds.filter(k => k === 'flyby').length, 1)
+    assert.equal(result.blasts, 1)
+    assert.equal(result.sounds.filter(k => k === 'detonation').length, 1)
+    assert.equal(result.impacts, 1)
+    assert.ok(result.muted)
+    await checkMix(page)
+    assert.deepEqual(errors, [])
+    console.log(
+      'Combat passed with all five weapons, four hit cues, near miss, single-volley impact, brass, body contact and blast.',
+    )
+  } finally {
+    await page.close()
+    await server.close()
+  }
+}
+
+// Check actual stereo samples as well as event selection. Each fresh module
+// binds its mixer to a silent offline destination in this disposable page.
+async function checkMix(page: Page) {
+  const [full, half, silent] = await page.evaluate(async () => {
+    const root = '/src/'
+    const { Match } = (await import(root + 'game.ts')) as typeof import('../src/game.ts')
+    const m = new Match(
+      Array.from({ length: 6 }, (_, i) => ({ id: 'p' + i, name: 'Player ' + i, bot: false })),
+      { map: 'vault', mode: 'ffa' },
+    )
+    const s = m.state,
+      me = s.players[0]
+    Object.assign(me, { x: 0, y: 0, z: 0 })
+    s.blasts = s.players.map((_, i) => ({
+      x: Math.cos((i * Math.PI) / 3) * 1.45,
+      z: Math.sin((i * Math.PI) / 3) * 1.45,
+      y: 0.25,
+      time: 0,
+      id: i + 1,
+    }))
+    const peaks: number[] = []
+    for (const vol of [100, 50, 0]) {
+      const ctx = new OfflineAudioContext(2, 48000 * 2, 48000)
+      // OfflineAudioContext only enters the running state during rendering.
+      // The game needs to schedule all its sources before that first block.
+      Object.defineProperties(ctx, { state: { value: 'running' }, resume: { value: async () => {} } })
+      Object.assign(window, {
+        AudioContext: function () {
+          return ctx
+        },
+      })
+      const { ArenaAudio, soundOn, soundFiles } = (await import(
+        root + 'audio.ts?mix=' + vol
+      )) as typeof import('../src/audio.ts')
+      const probe = Reflect.get(window, 'probe') as { decoded: number; sounds: string[] }
+      const start = probe.decoded,
+        before = probe.sounds.length
+      soundOn(vol)
+      for (let i = 0; i < 200 && probe.decoded - start < soundFiles.length; i++)
+        await new Promise(r => setTimeout(r, 20))
+      if (probe.decoded - start !== soundFiles.length) throw Error('Missing offline audio')
+      const audio = new ArenaAudio()
+      let seed = 145
+      Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
+      audio.update(s, me, 0, true)
+      audio.update(s, me, 0, true)
+      if (probe.sounds.slice(before).filter(k => k === 'detonation').length !== 6)
+        throw Error('Expected six blasts')
+      const mix = await ctx.startRendering()
+      let peak = 0
+      for (let ch = 0; ch < mix.numberOfChannels; ch++)
+        for (const v of mix.getChannelData(ch)) peak = Math.max(peak, Math.abs(v))
+      peaks.push(peak)
+    }
+    return peaks
+  })
+  assert.ok(full > 0.45 && full < 0.96, 'Overlapping blast peak ' + full)
+  assert.ok(Math.abs(half / full - 0.5) < 0.001)
+  assert.equal(silent, 0)
+  console.log('Stereo mix passed with six simultaneous blasts at full, half and zero volume.')
+}

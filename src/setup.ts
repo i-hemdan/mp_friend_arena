@@ -1,0 +1,345 @@
+import {
+  createElement,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Minus,
+  Plus,
+  Copy,
+  Link2,
+  Crosshair,
+  Users,
+  Flag,
+  ArrowRight,
+  Maximize2,
+} from 'lucide'
+import { get, escapeText } from './hud.ts'
+import { mapIds, maps, type MapId } from './maps/index.ts'
+import { diagram } from './maps/diagram.ts'
+import { warmSounds } from './audio.ts'
+import { warmTextures } from './models/kit.ts'
+import {
+  assign,
+  capacity,
+  defaults,
+  modes,
+  roster,
+  teamName,
+  type Mode,
+  type Member,
+  type Rules,
+} from './rules.ts'
+import { inviteLink, type Lobby } from './protocol.ts'
+
+const icon = (i: typeof Check) => createElement(i, { 'aria-hidden': 'true' }).outerHTML
+const badges = { ffa: Crosshair, tdm: Users, ctf: Flag }
+const modeIds = Object.keys(modes) as Mode[]
+
+export const selected: Rules = {
+  map: mapIds.find(key => key === localStorage.map) ?? defaults.map,
+  mode: modeIds.find(key => key === localStorage.mode) ?? defaults.mode,
+}
+export function preview(rules: Rules) {
+  const plan = maps[rules.map]
+  get('plan').innerHTML = diagram(plan, false, false)
+  get('mapNo').textContent = 'Map  ' + plan.number + ' / 05'
+  get('mapName').textContent = plan.name
+}
+
+type Setup = {
+  id: string
+  host: boolean
+  code?: string
+  data: Lobby
+  refresh: () => void
+  start: (roster: Member[], rules: Rules) => void
+  leave: () => void
+  show: (title: string, content: string, back: () => void) => void
+}
+
+export function setup(options: Setup) {
+  const { id, host, code, data, refresh, start, leave, show } = options
+  warmTextures()
+  warmSounds()
+  const { mode, map } = data
+  const plan = maps[map]
+  const members = roster(data.members, data.bots)
+  const count = members.length - data.members.length
+  const min = code ? 0 : 1
+  const sides = assign(members, mode)
+  const valid = members.length >= 2 && (mode === 'ffa' || new Set(sides).size === 2)
+  const blue = sides.filter(s => s === 'blue').length,
+    red = sides.filter(s => s === 'red').length
+  const balance = Math.abs(blue - red),
+    size = Math.max(blue, red)
+  const balanceButton =
+    balance && members.length + balance <= capacity
+      ? '<button id="balance" aria-label="Balance teams by adding ' +
+        balance +
+        ' bot' +
+        (balance === 1 ? '' : 's') +
+        '">+' +
+        balance +
+        ' for ' +
+        size +
+        'v' +
+        size +
+        '</button>'
+      : ''
+  const index = mapIds.indexOf(map)
+  const option = (key: Mode) =>
+    '<button id="mode-' +
+    key +
+    '" aria-pressed="' +
+    (mode === key) +
+    '">' +
+    icon(badges[key]) +
+    '<span>' +
+    modes[key].name +
+    '</span>' +
+    (mode === key ? icon(Check) : '') +
+    '</button>'
+  const botControl = host
+    ? '<div class="step"><span>' +
+      (code && !balanceButton ? 'Fill with bots' : 'Bots') +
+      '</span>' +
+      balanceButton +
+      '<button aria-label="Remove bot" id="less" ' +
+      (count <= min ? 'disabled' : '') +
+      '>' +
+      icon(Minus) +
+      '</button><b>' +
+      count +
+      '</b>' +
+      '<button aria-label="Add bot" id="more" ' +
+      (members.length >= capacity ? 'disabled' : '') +
+      '>' +
+      icon(Plus) +
+      '</button></div>'
+    : ''
+  const people = members
+    .map((p, i) => {
+      const text = p.id === id ? 'You' : p.bot ? 'Bot' : p.id === 'host' ? 'Host' : ''
+      const side = sides[i]
+      const tag =
+        side === 'free'
+          ? ''
+          : host && !p.bot
+            ? '<select class="' +
+              side +
+              '" id="side-' +
+              i +
+              '" aria-label="Team for player ' +
+              (i + 1) +
+              '">' +
+              '<option value="">Auto · ' +
+              teamName[side] +
+              '</option>' +
+              '<option value="blue" ' +
+              (p.preference === 'blue' ? 'selected' : '') +
+              '>Blue</option>' +
+              '<option value="red" ' +
+              (p.preference === 'red' ? 'selected' : '') +
+              '>Red</option></select>'
+            : '<strong class="' + side + '">' + teamName[side] + '</strong>'
+      return (
+        '<div class="member"><span>' +
+        escapeText(p.name) +
+        '</span>' +
+        (text ? '<small>' + text + '</small>' : '') +
+        tag +
+        '</div>'
+      )
+    })
+    .join('')
+  const hint =
+    mode === 'ctf'
+      ? 'Touch their flag and bring it home. Your flag must be at base to score.'
+      : mode === 'tdm'
+        ? 'Attack with your squad. Friendly fire is off.'
+        : 'Everyone is a target. Watch your back.'
+  const vs = mode === 'ffa' ? members.length + ' players' : blue + ' blue  /  ' + red + ' red'
+  const mapButtons = host
+    ? '<div class="map-tabs">' +
+      mapIds
+        .map(
+          k =>
+            '<button id="map-' +
+            k +
+            '" aria-label="' +
+            maps[k].name +
+            '" aria-pressed="' +
+            (k === map) +
+            '">' +
+            maps[k].number +
+            '</button>',
+        )
+        .join('') +
+      '</div>'
+    : ''
+  const arrows = host
+    ? '<button id="previous" aria-label="Previous map">' +
+      icon(ChevronLeft) +
+      '</button><button id="next" aria-label="Next map">' +
+      icon(ChevronRight) +
+      '</button>'
+    : ''
+  const invite = code
+    ? '<div class="invite"><span class="caption">Invite code</span><button id="copy" class="code" title="Copy invite code">' +
+      escapeText(code) +
+      icon(Copy) +
+      '</button><button id="invite-link" aria-live="polite">' +
+      icon(Link2) +
+      'Copy link</button></div><input hidden id="link-fallback" aria-label="Select and copy the invite link" readonly />'
+    : ''
+  const mapCard =
+    '<div class="map-card"><div class="map-heading"><div><small>Map ' +
+    plan.number +
+    ' &nbsp; / &nbsp; ' +
+    plan.halfX * 2 +
+    ' × ' +
+    plan.halfZ * 2 +
+    ' m</small><h3>' +
+    plan.name +
+    '</h3></div>' +
+    arrows +
+    '</div>' +
+    '<button class="plan-art" id="tactics" aria-label="Expand tactical map" title="View routes and sightlines">' +
+    diagram(plan, true, false) +
+    '<span>' +
+    icon(Maximize2) +
+    'Routes</span></button>' +
+    mapButtons +
+    '<div class="legend"><span><b>P</b>Pump</span><span><b>S</b>Scout</span><span><b>G</b>GL2</span></div>' +
+    '<div class="caption">' +
+    plan.description +
+    '</div><p>' +
+    plan.tactic +
+    '</p></div>'
+  const rules =
+    '<div class="match-options"><div class="caption">Mode</div><div class="modes">' +
+    (host ? modeIds.map(option).join('') : option(mode)) +
+    '</div>' +
+    '<div class="objective">' +
+    modes[mode].goal +
+    '</div>' +
+    (code ? '' : '<p>' + hint + '</p>') +
+    botControl +
+    (code
+      ? '<div class="caption players">Players  ' + members.length + ' / ' + capacity + '</div>' + people
+      : '<div class="caption solo-count">' +
+        vs +
+        '</div><p>Start with the R30 and K12. Press <kbd>E</kbd> at a weapon pad to swap your active weapon.</p>') +
+    (host
+      ? '<button class="row primary" id="start" ' +
+        (!valid ? 'disabled' : '') +
+        '>' +
+        (valid ? 'Start match' : members.length < 2 ? 'Waiting for players' : 'Select both teams') +
+        icon(ArrowRight) +
+        '</button>'
+      : '<p>Waiting for host to start…</p>') +
+    (code ? '<button class="text" id="leave">Leave lobby</button>' : '') +
+    '</div>'
+  show(
+    code ? 'Private lobby' : 'Solo play',
+    invite + '<div class="setup">' + mapCard + rules + '</div>',
+    leave,
+  )
+  get('dialog').classList.add('wide')
+  get('tactics').onclick = () => {
+    const key =
+      '<div class="route-key"><span>Direct route</span><span>Flank</span><span>Sightline</span><span>Vantage</span></div>'
+    const markers =
+      '<div class="marker-key"><span class="blue">▲ Blue</span><span class="red">▲ Red</span><span>▲ FFA</span><span>▴▴ Ramp</span><span>▧ Deck</span></div>'
+    const weapons =
+      '<div class="legend"><span><b>P</b>Pump</span><span><b>S</b>Scout</span><span><b>G</b>GL2</span></div>'
+    show(
+      plan.name,
+      '<div class="caption">' +
+        plan.halfX * 2 +
+        ' × ' +
+        plan.halfZ * 2 +
+        ' m · North up · 2 m grid</div>' +
+        '<div class="full-plan">' +
+        diagram(plan) +
+        '</div>' +
+        key +
+        markers +
+        weapons +
+        '<p>' +
+        plan.tactic +
+        '</p><button id="map-back" class="text">Back to setup</button>',
+      () => setup(options),
+    )
+    get('dialog').classList.add('wide', 'tactics')
+    get('map-back').onclick = () => setup(options)
+  }
+  if (code) {
+    get('leave').onclick = leave
+    const copy = get('copy'),
+      share = get('invite-link')
+    const manual = get('link-fallback') as HTMLInputElement
+    const link = inviteLink(location.href, code)
+    let restore = 0
+    const copyInvite = async (button: HTMLElement, content: string) => {
+      try {
+        await navigator.clipboard.writeText(content)
+        if (!button.isConnected) return
+        manual.hidden = true
+        clearTimeout(restore)
+        copy.innerHTML = escapeText(code) + icon(button === copy ? Check : Copy)
+        share.innerHTML = button === share ? icon(Check) + 'Copied' : icon(Link2) + 'Copy link'
+        restore = window.setTimeout(() => {
+          copy.innerHTML = escapeText(code) + icon(Copy)
+          share.innerHTML = icon(Link2) + 'Copy link'
+        }, 2000)
+      } catch {
+        // Clipboard access may be disabled. Let the user copy from a real selection.
+        manual.value = content
+        manual.hidden = false
+        manual.focus()
+        manual.select()
+      }
+    }
+    copy.onclick = () => copyInvite(copy, code)
+    share.onclick = () => copyInvite(share, link)
+  }
+  if (!host) return
+  const change = (map: MapId, mode: Mode) => {
+    localStorage.map = selected.map = data.map = map
+    localStorage.mode = selected.mode = data.mode = mode
+    preview(selected)
+    refresh()
+  }
+  for (const key of mapIds) get('map-' + key).onclick = () => change(key, mode)
+  for (const key of modeIds) get('mode-' + key).onclick = () => change(map, key)
+  get('previous').onclick = () => change(mapIds[(index + mapIds.length - 1) % mapIds.length], mode)
+  get('next').onclick = () => change(mapIds[(index + 1) % mapIds.length], mode)
+  get('less').onclick = () => {
+    data.bots = count - 1
+    refresh()
+  }
+  get('more').onclick = () => {
+    data.bots = count + 1
+    refresh()
+  }
+  if (balanceButton)
+    get('balance').onclick = () => {
+      data.bots = count + balance
+      refresh()
+    }
+  for (const [i, p] of data.members.entries()) {
+    const select = get('side-' + i) as HTMLSelectElement | null
+    if (!select) continue
+    select.onchange = () => {
+      const side = select.value
+      if (side === 'blue' || side === 'red') {
+        if (data.members.filter(m => m.preference === side).length < capacity / 2) p.preference = side
+      } else delete p.preference
+      refresh()
+    }
+  }
+  get('start').onclick = () => {
+    if (valid) start(members, { map, mode })
+  }
+}

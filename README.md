@@ -1,0 +1,130 @@
+# Sublevel
+
+**[Play Sublevel in your browser](https://i-hemdan.github.io/mp_friend_arena/)**
+
+Use a desktop browser with a mouse and keyboard. Choose **Solo play** for bots. To play with friends, choose **Create lobby → Copy link**. Send that private link before starting the match. Each friend can choose a callsign and click **Join lobby**. The host starts once everyone has joined. Keep the host tab open while playing.
+
+A keyboard-and-mouse arena shooter built with TypeScript, Three.js, Vite and PeerJS. The five maps are playable greyboxes with distinct routes and elevations. The articulated characters and five conventional weapons share original Image Gen reference art and material sheets.
+
+![A fight under the bridge in Spillway](docs/art/underpass.jpg)
+
+## Run locally
+
+Use Node **26.15.1**, pinned in [.nvmrc](.nvmrc). On Windows with NVM installed, use a fresh PowerShell window in the project directory.
+
+```powershell
+nvm use 26.15.1
+npm ci
+npm run dev
+```
+
+Skip the first two commands if the pinned version is already active and dependencies are installed. Open the URL Vite prints in a desktop browser with WebGL 2 and pointer lock.
+
+- **Solo play** runs in the current tab against one to five bots. It does not start PeerJS. Try The Vault for short fights or Spillway for a bridge and underpass.
+- **Create lobby** generates a six-character invite code. Click **Copy link** for a ready-to-join URL, or click the code itself to copy just the six characters. The host selects the map, mode, team assignments and bot count. Up to six participants can play. Joining humans take priority over bots. Set bots to zero for a human-only room. When teams are uneven the host can add enough bots to balance them in one click.
+- **Join lobby** accepts a code before the host starts. A shared link fills it in for you. The game waits for your confirmation before connecting. Click **Enter arena** when ready. The simulation waits until every human has entered. If someone never accepts, the host can press Esc and return to the lobby.
+- Click **Routes** on the floorplan to expand the tactical view. It includes cover, spawns, bases, direct routes, flanks, sightlines, vantages and weapon locations.
+
+## Modes and rules
+
+| Mode | Win condition |
+| --- | --- |
+| Free for all | First player to 10 kills |
+| Team deathmatch | First team to 25 kills |
+| Capture the flag | First team to 3 captures |
+
+Touch the opposing flag and bring it to your base while your own flag is home. A carrier moves 9% slower and can still shoot. Death or disconnect drops the flag. Defenders return a dropped flag by touching it. Attackers can pick it up again. Untouched flags return after 15 seconds.
+
+Friendly fire is off. Health regenerates at 20 HP/s after 4.5 seconds without damage. Team respawns stay on their side. Firing, taking a weapon or stealing a flag ends spawn protection. The [floorplan notes](docs/maps/README.md) and [playtest results](docs/maps/playtests.md) explain how the game handles a camped base.
+
+## Controls
+
+| Input | Action |
+| --- | --- |
+| WASD and mouse | Move and look |
+| Left mouse / hold right mouse | Fire / aim |
+| Shift while moving forward | Sprint |
+| Space | Jump or get up from a toggled low stance |
+| C / hold Ctrl | Toggle crouch / crouch while held |
+| Z | Toggle prone |
+| Q or mouse wheel / 1 or 2 | Switch weapons / select slot |
+| E | Take or refill a weapon at a pad |
+| R | Reload |
+| Hold Tab | Show scores |
+| Esc | Pause solo or open the live match menu |
+
+Settings save mouse sensitivity, field of view, volume, camera shake, head bob and weapon sway in this browser. Each motion slider can go to zero. With reduced motion enabled in the operating system, all three start at zero until you choose a value. Callsign, map and mode are also saved.
+
+## Weapons
+
+Every life starts with the R30 in slot 1 and the K12 in slot 2. Both have unlimited reserve ammunition. Press **E** near a ready pad to replace the active weapon or refill the matching one. Empty special weapons revert to a starter once their reserve runs out. A ring on the empty pad shows recharge progress.
+
+| Weapon | Role | Magazine + reserve | Pad recharge |
+| --- | --- | --- | --- |
+| R30 | Automatic rifle for medium range | 30 + ∞ | Starter |
+| K12 | Accurate sidearm with high headshot damage | 12 + ∞ | Starter |
+| Pump | Pump-action shotgun with ten pellets and strong range falloff | 6 + 12 | 18 s |
+| Scout | Bolt-action rifle with a 3.25× scope | 4 + 6 | 27 s |
+| GL2 | Twin-barrel grenade launcher with an arcing shot, impact blast and self-damage | 2 + 2 | 36 s |
+
+Aim a little above distant targets with the GL2. Its round drops as it flies and detonates on contact. Cover blocks the blast. Dropped weapons tumble away when players fall. Only weapons on pads can be picked up.
+
+**Read a hit** by the marker and its sound. White ticks mean a body hit. Gold with a chevron means a head hit. Doubled red ticks confirm a kill. A pale shield means the target still has spawn protection and took no damage.
+
+[See the weapon gallery and combat frames](docs/art/README.md).
+
+## Stealth and movement
+
+Movement ramps up over the first few steps of the simulation, with faster braking and direction changes. You can jump for about 90 ms after leaving an edge or queue a jump up to 120 ms before touchdown. Landing weight follows impact speed. Aiming steadies the weapon.
+
+Crouching and going prone lower the camera, change hit volumes and reduce weapon spread. Prone leg hit volumes follow the floor and stop at walls. Steps depend on distance travelled and the material underfoot. Concrete, metal, timber and gravel each have several takes. Prone movement blends in a cloth shuffle.
+
+| Movement | Speed | Maximum step range |
+| --- | --- | --- |
+| Sprint | 7.8 m/s | 18.88 m |
+| Walk | 5.45 m/s | 16 m |
+| Crouch | 2.75 m/s | 7.5 m |
+| Prone | 1.4 m/s | 3.8 m |
+
+Sound fades with distance and is muffled behind cover. Bots use the same falloff to investigate movement. They also react to shooting. They need a clear view within their forward arc to fire. A flag carrier is marked for both teams.
+
+## Combat audio
+
+[Listen to the 10-second stereo preview from The Vault](docs/combat-preview.wav). It starts with incoming fire and includes all five weapons, a grenade blast and a landing on metal.
+
+Each weapon has a distinct report. Close passes create a directional crack along the travelled segment. A shotgun volley produces at most one near miss and one environmental strike. Metal can ring or ricochet, concrete chips, timber splits and gravel absorbs a shot. The first floor contact triggers each casing sound. Gunshots crossfade into distant reports, walls filter them and the room reflections change under the bridge and in the two indoor arenas.
+
+The 45 local WAV effects include 23 new combat and movement cues from Sound. The [audio notes](docs/audio.md) describe the edits and event timing. No audio service runs during play.
+
+## Hosting
+
+The [Pages workflow](.github/workflows/pages.yml) tests the game and publishes the static contents of `dist/` on pushes to `main`. Only the deployment job receives permission to publish. See [GitHub Pages workflows](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages) and [Vite's relative base](https://vite.dev/guide/build.html#relative-base) for deployment details.
+
+Use the [public game](https://i-hemdan.github.io/mp_friend_arena/) to create a room for friends. Invite links carry only the lobby code in the URL fragment and use the address where you opened the game. A link from `localhost` points to the recipient's own machine.
+
+The host tab runs a 60 Hz simulation. Guests send input, predict local movement at the same fixed step and receive authoritative snapshots. Guest jumps follow a full local arc while the host confirms takeoff. Movement prediction stops when updates stall. Both browsers must use the same game version. Each guest receives fresh shot paths on the reliable data channel. Smoke, spent brass and falls are cosmetic and run on each client. The game has no dedicated application server. You can also serve `dist/` from a different HTTPS host, including a project subdirectory.
+
+Keep the host tab active. Leaving as host ends the room. The public PeerJS signalling service helps browsers establish WebRTC connections. Some network configurations may prevent a direct connection. There is no host migration or dedicated relay configured by this project.
+
+## Verification
+
+| Command | Purpose |
+| --- | --- |
+| `npm test` | Type-check tools and run simulation, physics, spawning, audio and protocol tests |
+| `npm run build` | Type-check the game and create the static site in `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run plans` | Regenerate the five SVG floorplans from the live geometry |
+| `npm run playtest -- 8 900 6` | Run eight simulations per map and mode with a 900 s cutoff and six bots |
+| `npm run test:browser` | Test the production build and stage combat with the live modules in muted headless Chrome |
+| `npm run test:browser -- --peers` | Also verify both copy paths, a shared invite link, gameplay and disconnect on two local clients |
+| `node tools/browser.ts --published --peers` | Run the solo and two-client checks against the public Pages site |
+
+The browser suite uses an installed Chrome or, with `$env:ARENA_BROWSER='msedge'`, Edge. Its temporary profiles use software rendering, muted audio and an in-page pointer-lock substitute. Test input stays inside the headless pages. Only the optional peer check uses public signalling. The published check also needs access to the game site.
+
+## Source guide
+
+- [Maps](src/maps/index.ts), [renderer](src/environment.ts) and [physics](src/physics.ts) share the measured level plans.
+- [Rules and tuning](src/rules.ts), [match simulation](src/game.ts), [spawn selection](src/spawns.ts), [objectives](src/objectives.ts) and [weapons](src/arsenal.ts) run on the host or in the solo tab.
+- [Bots](src/bots.ts) use [navigation](src/navigation.ts) and [acoustics](src/acoustics.ts). [Audio](src/audio.ts) handles playback and spatial mixing.
+- [View](src/view.ts), [model kit](src/models/kit.ts), [first-person animation](src/models/firstPerson.ts), [camera motion](src/motion.ts), [effects](src/effects.ts), [debris and falls](src/loose.ts) and [HUD](src/hud.ts) render the match.
+- [Setup](src/setup.ts), [room](src/room.ts), [input and timing](src/play.ts), [guest movement](src/prediction.ts) and [menus](src/main.ts) handle the session.

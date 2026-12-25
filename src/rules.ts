@@ -1,0 +1,234 @@
+import type { MapId } from './maps/index.ts'
+import type { Position, Special, Team, Surface } from './maps/plan.ts'
+import type { Body, Stance } from './physics.ts'
+
+export const capacity = 6
+export const modes = {
+  ffa: { name: 'Free for all', limit: 10, goal: 'First to 10 kills' },
+  tdm: { name: 'Team deathmatch', limit: 25, goal: 'First team to 25 kills' },
+  ctf: { name: 'Capture the flag', limit: 3, goal: 'First team to 3 captures' },
+}
+export type Mode = keyof typeof modes
+export type Rules = { map: MapId; mode: Mode }
+export const defaults: Rules = { map: 'vault', mode: 'ffa' }
+export const teams: Team[] = ['blue', 'red']
+export const opposite = (side: Team): Team => (side === 'blue' ? 'red' : 'blue')
+export const teamName = { red: 'Red', blue: 'Blue', free: 'Free' }
+export type Member = { id: string; name: string; bot: boolean; preference?: Team }
+export type Side = Team | 'free'
+
+export const weapons = {
+  rifle: {
+    name: 'R30',
+    role: 'Assault rifle',
+    size: 30,
+    reserve: -1,
+    interval: 0.105,
+    load: 1.56,
+    damage: 18,
+    critical: 29,
+    spread: 0.015,
+    zoom: 1.37,
+    respawn: 0,
+    color: '#ff9a37',
+    sound: 'carbine',
+  },
+  pistol: {
+    name: 'K12',
+    role: 'Pistol',
+    size: 12,
+    reserve: -1,
+    interval: 0.23,
+    load: 1.05,
+    damage: 31,
+    critical: 53,
+    spread: 0.006,
+    zoom: 1.5,
+    respawn: 0,
+    color: '#ffb45f',
+    sound: 'sidearm',
+  },
+  shotgun: {
+    name: 'Pump',
+    role: 'Pump shotgun',
+    size: 6,
+    reserve: 12,
+    interval: 0.78,
+    load: 1.85,
+    damage: 17,
+    critical: 20,
+    spread: 0.125,
+    zoom: 1.22,
+    respawn: 18,
+    color: '#ff8227',
+    sound: 'buckshot',
+  },
+  scout: {
+    name: 'Scout',
+    role: 'Bolt-action rifle',
+    size: 4,
+    reserve: 6,
+    interval: 1.12,
+    load: 2.15,
+    damage: 77,
+    critical: 160,
+    spread: 0.001,
+    zoom: 3.25,
+    respawn: 27,
+    color: '#e4cc86',
+    sound: 'longrifle',
+  },
+  launcher: {
+    name: 'GL2',
+    role: 'Grenade launcher',
+    size: 2,
+    reserve: 2,
+    interval: 1.05,
+    load: 2.4,
+    damage: 150,
+    critical: 150,
+    spread: 0,
+    zoom: 1.19,
+    respawn: 36,
+    color: '#cfbd54',
+    sound: 'grenade',
+  },
+} as const
+export type Weapon = keyof typeof weapons
+export type Slot = { key: Weapon; ammo: number; reserve: number }
+export function equip(key: Weapon): Slot {
+  return { key, ammo: weapons[key].size, reserve: weapons[key].reserve }
+}
+export const weaponOf = (p: Player) => p.slots[p.active]
+export const hostile = (a: Player, b: Player) => a.id !== b.id && (a.team === 'free' || a.team !== b.team)
+export type Player = Member &
+  Body & {
+    team: Side
+    yaw: number
+    pitch: number
+    hp: number
+    slots: [Slot, Slot]
+    active: 0 | 1
+    reload: number
+    cooldown: number
+    swap: number
+    kills: number
+    deaths: number
+    captures: number
+    returns: number
+    respawn: number
+    shield: number
+    shots: number
+    hits: number
+    killer: string
+    moving: boolean
+    sprinting: boolean
+    feedback: Feedback
+    impulse: Position
+    wound: 'body' | 'head' | 'blast'
+    takeoffTime: number
+    landTime: number
+    landSpeed: number
+    damageYaw: number
+    lastWeapon: Weapon
+    steps: number
+    material: Surface
+    stepDistance: number
+    stepStance: Stance
+    stepSprint: boolean
+    pickupCount: number
+    hitTime: number
+    shotTime: number
+    spawnTime: number
+    hurtTime: number
+  }
+export type Command = {
+  forward: number
+  right: number
+  yaw: number
+  pitch: number
+  shoot: boolean
+  reload: boolean
+  sprint: boolean
+  aim: boolean
+  stance: Stance
+  jump: boolean
+  pickup: boolean
+  select: -1 | 0 | 1
+}
+export const idle = (): Command => ({
+  forward: 0,
+  right: 0,
+  yaw: 0,
+  pitch: 0,
+  shoot: false,
+  reload: false,
+  sprint: false,
+  aim: false,
+  stance: 'stand',
+  jump: false,
+  pickup: false,
+  select: -1,
+})
+export type Pad = Position & { weapon: Special; remaining: number }
+export type Flag = Position & { team: Team; carrier: string; dropped: number }
+export type Feedback = 'body' | 'head' | 'kill' | 'protected'
+export type Grenade = Position & { id: number; owner: string; velocity: Position; life: number }
+export type Impact = {
+  at: Position
+  normal: Position
+  surface: Surface | 'sky' | 'armor' | 'protected' | 'head'
+  target?: string
+}
+export type Shot = {
+  id: number
+  time: number
+  owner: string
+  weapon: Weapon
+  origin: Position
+  impacts: Impact[]
+}
+export type Blast = Position & { id: number; time: number }
+export type State = Rules & {
+  time: number
+  waiting: string[]
+  players: Player[]
+  pads: Pad[]
+  winner: string
+  score: Record<Team, number>
+  flags: Record<Team, Flag>
+  grenades: Grenade[]
+  shots: Shot[]
+  blasts: Blast[]
+  notice: string
+  noticeTime: number
+}
+export const carrying = (s: State, p: Player) =>
+  s.mode === 'ctf' && p.team !== 'free' && s.flags[opposite(p.team)].carrier === p.id
+export const home = (f: Flag) => !f.carrier && f.dropped === 0
+
+export function roster(humans: Member[], bots: number): Member[] {
+  return humans.concat(
+    ['Viper', 'Rook', 'Atlas', 'Drift', 'Echo']
+      .slice(0, Math.max(0, Math.min(capacity - humans.length, bots)))
+      .map((name, i) => ({ id: 'bot' + i, name, bot: true })),
+  )
+}
+// Host selections are respected first. Auto players and bots fill the smaller team.
+export function assign(members: Member[], mode: Mode): Side[] {
+  if (mode === 'ffa') return members.map(() => 'free')
+  const count = { red: 0, blue: 0 }
+  const out: Side[] = []
+  for (const [i, m] of members.entries())
+    if (m.preference && count[m.preference] < capacity / 2) {
+      out[i] = m.preference
+      count[m.preference]++
+    }
+  for (let i = 0; i < members.length; i++)
+    if (!out[i]) {
+      const team = count.blue <= count.red ? 'blue' : 'red'
+      out[i] = team
+      count[team]++
+    }
+  return out
+}
