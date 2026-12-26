@@ -1,5 +1,19 @@
 # Playtest log
 
+## Strongroom and freight passages
+
+After opening the vault and two midfield wagons, I repeated the expanded-arena run with the metal grate in Turbine. Eight seeds covered every combination of five maps, three modes, two through six players and three difficulty levels. All 1,800 matches finished within 900 simulated seconds. Mode columns give median time in seconds.
+
+| Level | Finished | Free for all | Team deathmatch | Capture the flag | Respawns | Deaths within 3 s | Stuck |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Easy | 600 / 600 | 99 | 175 | 96.5 | 16,077 | 116 | 0 |
+| Medium | 600 / 600 | 95 | 171 | 102.5 | 17,517 | 283 | 0 |
+| Hard | 600 / 600 | 87 | 156 | 134.5 | 20,676 | 595 | 0 |
+
+Across 54,270 respawns, no player started in enemy sight, within 5.5 m of an enemy or on the wrong side in team modes. The nearest opponent was 7.44 m away. There were 994 deaths within three seconds of spawning. All occurred after travelling at least four metres. The longest round lasted 709 simulated seconds.
+
+The [browser checks](../../tools/arena-art.ts) also cast rays through the rendered entrances at standing and crouched eye heights and through the steel grate. They check splash particles below the bridge and dry footsteps on top. The [audio checks](../../tools/feedback.ts) cover all seven arena effects and verify that pausing stops each loop.
+
 ## Expanded arenas
 
 Each arena grew by 50% in both horizontal dimensions. Player movement, weapons, difficulty profiles and upper floor heights stayed the same. The figures below use eight seeds for every combination of five maps, three modes, two through six players and three difficulty levels. Each match ran at 60 ticks per second with a 900 s cutoff. Times are median simulated seconds for each mode.

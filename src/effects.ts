@@ -1,6 +1,8 @@
 import * as T from 'three'
 import type { Plan, Position } from './maps/plan.ts'
 import type { Impact, Player, Shot, State, Weapon } from './rules.ts'
+import { inCurrent } from './cycles.ts'
+import { onGrate } from './maps/turbine.ts'
 import { maps } from './maps/index.ts'
 import { along, clamp, direction, traceMap } from './physics.ts'
 import { Loose, safeStart, vector, type Contact } from './loose.ts'
@@ -160,6 +162,9 @@ type Ejection = { time: number; weapon: Weapon; origin: Position; port: T.Vector
 export type Outlet = (shot: Shot) => { muzzle: T.Vector3; port: T.Vector3; right: T.Vector3 }
 
 function clearEdge(plan: Plan, hit: Impact, r: number) {
+  // Keep sparks and sound on the open grate without stamping a solid
+  // bullet hole or scorch mark across the gaps between the bars.
+  if (plan.id === 'turbine' && Math.abs(hit.at.y) < 0.01 && onGrate(hit.at.x, hit.at.z, r)) return false
   const n = vector(hit.normal),
     a = n
       .clone()
@@ -203,11 +208,13 @@ export class Effects {
   private cursor = 0
   private seen = new Set<number>()
   private last = 0
+  private stepCounts = new Map<string, number>()
 
   reset() {
     this.chips.length = this.marks.length = this.clouds.length = this.shells.length = this.eject.length = 0
     this.cursor = this.last = 0
     this.seen.clear()
+    this.stepCounts.clear()
     for (const batch of this.batches) batch.mesh.count = 0
     this.lastFlash = -1
     for (const light of this.lights) light.intensity = 0
@@ -522,12 +529,35 @@ export class Effects {
     }
   }
 
+  // Reuse the ballistic debris and mist batches. Emit once per observed
+  // step, even when a client displays several frames between snapshots.
+  private splashes(s: State) {
+    for (const p of s.players) {
+      const old = this.stepCounts.get(p.id)
+      this.stepCounts.set(p.id, p.steps)
+      if (old === undefined || old >= p.steps || !p.hp || !inCurrent(s.time, p.x, p.z, p.y)) continue
+      const side = p.steps % 2 ? 0.14 : -0.14
+      const foot = new T.Vector3(p.x + side * Math.cos(p.yaw), 0.115, p.z - side * Math.sin(p.yaw))
+      const power = p.stepStance === 'stand' ? (p.sprinting ? 1.19 : 1) : 0.62
+      for (let i = 0; i < 10; i++) {
+        const v = new T.Vector3(
+          random(1.63) - 0.61,
+          1.22 + Math.random() * 1.81,
+          random(1.73),
+        ).multiplyScalar(power)
+        this.chip(foot, v, i % 2 ? 0xc4e6ef : 0x91bdc9, 0.039, 0.019, 0.31, 16)
+      }
+      this.cloud(foot, new T.Vector3(-0.933, 0.516, 0), 0xc0e7f7, 0.72 * power, 0.344, 0.6)
+    }
+  }
+
   update(s: State, me: Player, camera: T.Camera, outlet: Outlet, contact?: Contact) {
     const plan = maps[s.map],
       dt = clamp(s.time - this.last, 0, 0.18)
     this.last = s.time
     for (const b of this.batches) b.mesh.count = 0
     this.advance(dt, s.time)
+    if (s.map === 'spillway') this.splashes(s)
     for (const shot of s.shots) {
       if (shot.id <= this.cursor) continue
       this.cursor = shot.id

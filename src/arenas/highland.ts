@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Block } from '../maps/plan.ts'
-import { Stage, half, sides, type XYZ } from './stage.ts'
+import { tracks } from './snow.ts'
+import { Stage, half, sides } from './stage.ts'
 import { faces, shell, steel } from './structure.ts'
 import { fence, shade } from './hardware.ts'
 import { plant, stone, debris } from './outdoors.ts'
@@ -153,10 +154,97 @@ export function outcrop(s: Stage, b: Block) {
   }
 }
 
+// A windrow has one steep face where the blade passed. Its loose edge
+// breaks into the adjoining drift, with both skirts buried below grade.
+export function drift(s: Stage, x: number, y: number, z: number, w: number, h: number, d: number, yaw = 0) {
+  const g = new T.SphereGeometry(1, w < 1.4 ? 7 : 11, w < 1.4 ? 3 : 5, 0, 2 * Math.PI, 0, Math.PI * 0.56)
+  const p = g.attributes.position
+  const seed = x * 0.94 + 1.2 * z + y
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i),
+      b = p.getY(i),
+      c = p.getZ(i)
+    const crest = 0.86 + 0.14 * Math.sin(6 * a + 3 * c + seed) + 0.084 * Math.sin(a * 15.72 + seed + c * 4)
+    const spread = 1 + 0.1 * Math.sin(8.6 * a + 17.2 * c + seed)
+    p.setXYZ(i, a * spread * w * 0.5, b * h * crest - 0.012, (c * spread * 0.5 + 0.138 * b) * d)
+  }
+  g.computeVertexNormals()
+  s.mesh(g.rotateY(yaw).translate(x, y, z), 0xe8f4ff, 'snow')
+}
+
+function winter(s: Stage) {
+  const rng = sequence(248)
+  const bank = (x: number, z: number, w: number, h: number, d: number, yaw: number) => {
+    const radius = Math.max(w, d) * 0.54
+    if (s.plan.spawns.some(p => Math.hypot(p.x - x, p.z - z) < radius + 0.18)) return
+    if (Math.hypot(Math.abs(x) - 33, Math.abs(z) - 15) < radius + 1.14) return
+    drift(s, x, 0, z, w, h, d, yaw)
+  }
+  for (const k of sides) {
+    for (const curve of tracks) {
+      const len = curve.getLength()
+      for (const a of sides) {
+        for (let i = 0.9; i < len - 0.4; i += 1.15 + rng() * 1.19) {
+          const p = curve.getPointAt(i / len),
+            dir = curve.getTangentAt(i / len)
+          const r = a * (2.41 + rng() * 0.49)
+          const x = k * (p.x + dir.z * r),
+            z = k * (p.z - dir.x * r)
+          if (Math.abs(x) > 42.16 || Math.abs(z) > 30.5 || rng() < 0.15) continue
+          const yaw = Math.atan2(-k * dir.z, k * dir.x)
+          bank(x, z, 2.3 + 1.82 * rng(), 0.139 + rng() * 0.228, 1.07 + 0.64 * rng(), yaw)
+          for (let j = 0; j < 2; j++) {
+            const u = rng() - 0.5
+            bank(
+              x + u * dir.x - 0.52 * k * a * dir.z,
+              z + u * dir.z + 0.52 * k * a * dir.x,
+              0.19 + 0.71 * rng(),
+              0.05 + 0.117 * rng(),
+              0.23 + 0.38 * rng(),
+              yaw,
+            )
+          }
+        }
+      }
+    }
+    // Leeward sides of the motor pool, perimeter and granite ledges.
+    for (const [x, z, w, h, d, a] of [
+      [26.21, -16.2, 6, 0.49, 3, half],
+      [29, -9, 4, 0.4, 1.53, 0],
+      [34.19, -8.86, 3, 0.33, 1.68, 0],
+      [29.48, -22.61, 4.53, 0.47, 2.26, -0.19],
+      [21.16, -25.9, 5.67, 0.61, 2.38, half],
+      [38, 5.31, 5.6, 0.32, 1.82, 0],
+      [19, 7.97, 4.65, 0.46, 1.91, 0.08],
+      [10.13, 18, 5.3, 0.54, 2.12, half],
+      [12.76, 20.97, 4.64, 0.44, 2.48, -0.8],
+      [9.98, 26.26, 3.38, 0.47, 2.47, half],
+      [33.7, 23, 6.1, 0.61, 2.31, half],
+      [28, 25.36, 7.81, 0.58, 3.1, 0],
+    ])
+      bank(k * x, k * z, w, h, d, a)
+    for (let i = -40; i <= 40; i += 3.86)
+      bank(i, k * 30.99, 4.66, 0.34 + rng() * 0.51, 2.21 + rng(), rng() * 0.32)
+    for (let j = -28; j < 29; j += 3.86) bank(k * 43.06, j, 5.4, 0.38 + rng() * 0.47, 2.11 + rng(), half)
+  }
+  // Single transparent batch. The GPU carries the spray across the
+  // exposed slopes, above the fort, and over the open apron.
+  for (let i = 0; i < 920; i++) {
+    const x = (rng() - 0.5) * 88,
+      z = (rng() - 0.5) * 63
+    const hill = Math.max(Math.abs(x), Math.abs(z))
+    const height = hill < 10 ? 3.8 : 0
+    const y = height + 0.13 + Math.pow(rng(), 4) * 5.71
+    const g = new T.PlaneGeometry(1, 1)
+    const pos = g.attributes.position
+    for (let j = 0; j < 4; j++) pos.setXYZ(j, x, y, z)
+    s.mesh(g, 0xe4f7ff, 'drift')
+  }
+}
+
 // Paired curved tire marks follow the turn off the concrete apron. The two
 // edges are offset along a curve normal so the wheel spacing stays constant.
-function tracks(s: Stage, points: XYZ[]) {
-  const curve = new T.CatmullRomCurve3(points.map(p => new T.Vector3(...p)))
+function tyreMarks(s: Stage, curve: T.CatmullRomCurve3) {
   const positions: number[] = [],
     uv: number[] = [],
     indices: number[] = []
@@ -182,38 +270,15 @@ function tracks(s: Stage, points: XYZ[]) {
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   g.setIndex(indices)
   g.computeVertexNormals()
-  s.mesh(g, 0x604733, 'tread', false, undefined, true)
+  s.mesh(g, 0x302b27, 'tread', false, undefined, true)
 }
 
 export function roads(s: Stage) {
+  winter(s)
   for (const k of sides) {
     s.at([0, 0, 0], k < 0 ? Math.PI : 0, () => {
       planks(s)
-      tracks(s, [
-        [42.92, 0, 1.88],
-        [36.18, 0, 2.748],
-        [31.147, 0, 3.425],
-      ])
-      tracks(s, [
-        [25.79, 0, 2.835],
-        [22.36, 0, 5.009],
-        [17.633, 0, 5.666],
-        [12.39, 0, 6.821],
-        [11.234, 0, 9.65],
-        [8.825, 0, 11.653],
-        [6.874, 0, 17.535],
-        [4.929, 0, 22.539],
-        [0.936, 0, 25.008],
-      ])
-      tracks(s, [
-        [3.564, 0, -25.451],
-        [6.321, 0, -20.388],
-        [9.111, 0, -15.426],
-        [12.326, 0, -11.23],
-        [18.512, 0, -10.541],
-        [22.358, 0, -12.811],
-        [23.124, 0, -20.127],
-      ])
+      for (const curve of tracks) tyreMarks(s, curve)
       for (let i = 0; i < 10; i++) {
         const x = 25.71 + i * 1.817
         s.box(x, 0.006, 4.947, 1.062, 0.012, 0.091, 0xbfb29a, 'concrete')

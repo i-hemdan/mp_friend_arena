@@ -134,6 +134,14 @@ export class Stage {
       radius,
     })
   }
+  // Moving machinery is batched separately from static geometry. Parts
+  // retain their baked colour and share one animation in world space.
+  private moving?: Finish
+  mechanism(finish: Finish, draw: () => void) {
+    this.moving = finish
+    draw()
+    this.moving = undefined
+  }
   private batch(g: T.BufferGeometry, key: Finish | string, sign = false) {
     let m = this.materials.get(key)
     if (!m) {
@@ -183,8 +191,13 @@ export class Stage {
       key === 'amber' ||
       key === 'windscreen' ||
       key === 'plume' ||
+      key === 'exhaust' ||
+      key === 'drift' ||
       key === 'trace' ||
       key === 'beacon' ||
+      key === 'crossing' ||
+      key === 'warning' ||
+      key === 'spray' ||
       key === 'fall'
     for (let i = 0; i < p.count; i++) {
       if (unlit) {
@@ -250,6 +263,17 @@ export class Stage {
         }
         c.copy(this.ambient).multiplyScalar(0.332 + 0.113 * ny)
         c.add(direct.copy(this.sun).multiplyScalar(0.078 + 0.168 * facing + 2.11 * Math.min(1.21, pool)))
+        if (id === 'turbine' && y < 0) {
+          // Warm sodium light reaches the deck through the grille. Lower
+          // service galleries fall away into cool emergency lighting.
+          const level = clamp(1 + y / 16, 0, 1)
+          const backlight = (0.22 + 0.33 * ny + 0.42 * facing) * level
+          c.setRGB(
+            0.156 + level * 0.91 + backlight,
+            0.213 + level * 0.33 + 0.38 * backlight,
+            0.36 + 0.19 * level,
+          )
+        }
       } else {
         const cloudy = id === 'spillway'
         c.copy(this.ambient).multiplyScalar((cloudy ? 0.59 : 0.49) + 0.1 * ny)
@@ -260,11 +284,11 @@ export class Stage {
         .toArray(colors, i * 3)
     }
     g.setAttribute('color', new T.BufferAttribute(colors, 3))
-    this.batch(g, key)
+    this.batch(g, this.moving ?? key)
   }
   // Each layer starts at the stack mouth. The shader expands it in
   // camera space, carrying the smoke downwind as it cools and disperses.
-  plume(x: number, y: number, z: number, width: number, tint: number) {
+  plume(x: number, y: number, z: number, width: number, tint: number, kind: 'plume' | 'exhaust' = 'plume') {
     for (let i = 0; i < 16; i++) {
       const g = new T.PlaneGeometry(1, 1)
       const p = g.attributes.position
@@ -274,7 +298,7 @@ export class Stage {
         phase.setXY(j, i / 16, width)
       }
       g.setAttribute('drift', phase)
-      this.mesh(g, tint, 'plume')
+      this.mesh(g, tint, kind)
     }
   }
   box(
@@ -448,7 +472,8 @@ export class Stage {
       // Keep world positions and UVs at full precision. Pack the static
       // normals and baked light only once, after all transforms and pools.
       const g = mesh.geometry
-      if (mat.name === 'plume') {
+      if (mat.name === 'train' || mat.name === 'exhaust') mesh.frustumCulled = false
+      if (mat.name === 'plume' || mat.name === 'spray' || mat.name === 'drift') {
         g.computeBoundingSphere()
         g.boundingSphere!.radius += 11
       }

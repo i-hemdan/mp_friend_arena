@@ -4,6 +4,7 @@ import { Stage, half, sides } from './stage.ts'
 import { faces, shell, dark, brass, steel, team } from './structure.ts'
 import { along, bolts, clockHands, mug, paper, shade, wheel } from './hardware.ts'
 import { records, seal } from './records.ts'
+import { heist, strongroomFace } from './heist.ts'
 import { sequence } from './weathering.ts'
 
 const bronze = 0xc3a577,
@@ -55,16 +56,15 @@ function crossing(s: Stage) {
     s.mesh(new T.RingGeometry(r, r + width, 32).rotateX(-half).translate(0, 0.011, 0), bronze, 'brass')
 }
 
-// Working end of the room. The wheels, hinge knuckles and radial locking
-// rods sit in front of a recessed steel door. Local Z points down the aisle.
+// The detached leaf sits against the right pier on its damaged hinges.
 function safeDoor(s: Stage) {
-  s.at([0, 2.12, -s.plan.halfZ], 0, () => {
-    s.box(0, 0, 0.013, 4.72, 4.24, 0.117, 0x292625, 'blued')
+  s.at([3.76, 1.91, -16.61], 0, () => {
+    s.rod([0, 0, -0.09], [0, 0, 0.078], 1.9, 0x262627, 'blued', 48)
     for (const [r, z, tint] of [
-      [2.085, 0.095, 0x161716],
-      [2.035, 0.122, 0x908f81],
-      [1.94, 0.144, 0x453d34],
-      [1.91, 0.16, 0xb9b1a2],
+      [1.905, 0.095, 0x161716],
+      [1.895, 0.122, 0x908f81],
+      [1.875, 0.144, 0x453d34],
+      [1.86, 0.16, 0xb9b1a2],
       [1.77, 0.181, 0x181d1a],
       [1.696, 0.205, 0xaab3a4],
       [1.64, 0.216, 0x46484a],
@@ -103,18 +103,14 @@ function safeDoor(s: Stage) {
       s.rod([-2.068, cy - 0.41, 0.379], [-2.068, cy + 0.41, 0.379], 0.149, 0xa8987f, 'paint', 12)
       for (const a of sides)
         s.rod([-2.068, cy + 0.31 * a, 0.379], [-2.068, cy + 0.39 * a, 0.379], 0.17, bronze, 'brass', 12)
-      s.box(k * 2.37, 0, 0.094, 0.122, 4.2, 0.17, bronze, 'brass')
-      sconce(s, k * 2.712, 0.625, 0.088, 1.17)
-      s.box(k * 2.712, -0.048, 0.063, 0.524, 4.144, 0.117, 0x787974, 'blued')
+      s.box(-1.697, cy, 0.174, 0.712, 0.59, 0.301, bronzeDark, 'blued')
     }
     s.box(1.682, -0.02, 0.241, 0.519, 0.858, 0.181, iron)
     for (const y of [0.193, -0.193]) {
       s.rod([1.682, y, 0.327], [1.682, y, 0.411], 0.157, 0xe9bc84, 'paint', 20)
       s.rod([1.682, y, 0.412], [1.682, y, 0.474], 0.11, iron, 'paint', 16)
     }
-    s.pool(0, 1.4, 1.5, 0xffc474, 3.4, 1.84)
-    s.box(0, 2.177, 0.089, 3.07, 0.29, 0.18, bronzeDark)
-    s.sign('DUAL CUSTODY', 0, 2.18, 0.188, 2.16, 0.177, gilt)
+    s.pool(0, 1.4, 1.5, 0xffc474, 3.4, 3.2)
   })
 }
 
@@ -135,7 +131,7 @@ function clock(s: Stage, x: number, y: number, z: number, r: number) {
   s.rod([x, y, z + 0.06], [x, y, z + 0.086], r * 0.081, bronzeDark)
 }
 
-// Opposite the locked safe, a cage lift and an analog clock anchor the
+// Opposite the breached safe, a cage lift and an analog clock anchor the
 // records aisle. Short runs of brass inlay echo the trim on the pillars.
 function lift(s: Stage) {
   s.at([0, 0, s.plan.halfZ], Math.PI, () => {
@@ -184,9 +180,9 @@ function deposit(s: Stage, w: number, h: number, x: number, y: number, z: number
     let serial = nextTag.get(s) ?? 0
     for (let row = 0; row < 8; row++)
       for (let col = 0; col < 4; col++) {
-        const px = u + width * ((col + 0.562) / 4 - 0.5)
-        const py = y + h * (0.5 - (row + 0.301) / 8)
-        const plate = new T.PlaneGeometry(width * 0.117, h * 0.0335)
+        const px = u + width * ((col + 0.508) / 4 - 0.5)
+        const py = y + h * (0.5 - (row + 0.253) / 8)
+        const plate = new T.PlaneGeometry(width * 0.134, h * 0.041)
         const uv = plate.attributes.uv
         for (let j = 0; j < uv.count; j++)
           uv.setXY(j, ((serial % 32) + uv.getX(j)) / 32, 1 - (Math.floor(serial / 32) + 1 - uv.getY(j)) / 32)
@@ -381,7 +377,7 @@ function gallery(s: Stage, b: Block) {
       for (const k of sides)
         for (let i = 0; i < count; i++) {
           const u = k * (2.82 + (i + 0.5) * bay)
-          if (!end && Math.abs(Math.abs(u) - 14.58) < 2.6) continue
+          if (!end && (Math.abs(Math.abs(u) - 14.58) < 2.6 || (z < 0 && i === 0))) continue
           s.box(u + k * (bay / 2 - 0.12), h * 0.5, 0.045, 0.19, h, 0.103, stone, 'concrete')
           s.box(u + k * (bay / 2 - 0.12), h - 0.247, 0.066, 0.328, 0.334, 0.143, bronze, 'brass')
           if (end ? i % 2 === 0 : (i === 0 || i === 4) && z > 0) {
@@ -415,6 +411,7 @@ function gallery(s: Stage, b: Block) {
 
 export function bankWall(s: Stage, b: Block) {
   if (b.kind === 'edge') return gallery(s, b)
+  if (b.model === 'strongroom') return strongroomFace(s, b)
   const { w, d, x, z, top: h } = b
   const center = Math.abs(x) < 6
   shell(s, b, center ? 0xe5d7c1 : stone)
@@ -579,13 +576,13 @@ function counter(s: Stage, b: Block) {
 }
 
 function bullion(s: Stage, x: number, y: number, z: number, w: number, d: number) {
-  const n = Math.max(2, Math.floor(w / 0.238)),
-    m = Math.max(2, Math.floor(d / 0.39))
+  const n = Math.max(1, Math.floor(w / 0.238)),
+    m = Math.max(1, Math.floor(d / 0.39))
   for (let j = 0; j < m; j++)
     for (let i = 0; i < n; i++) {
       const px = x + (i - (n - 1) / 2) * 0.227,
         pz = z + (j - (m - 1) / 2) * 0.377
-      const g = new T.BoxGeometry(0.219, 0.102, 0.36)
+      const g = new T.BoxGeometry(0.211, 0.098, 0.35)
       const p = g.attributes.position
       for (let v = 0; v < p.count; v++)
         if (p.getY(v) > 0) {
@@ -593,8 +590,9 @@ function bullion(s: Stage, x: number, y: number, z: number, w: number, d: number
           p.setZ(v, p.getZ(v) * 0.92)
         }
       g.computeVertexNormals()
-      s.mesh(g.translate(px, y + 0.051, pz), 0xffbd48)
-      s.box(px, y + 0.102, pz, 0.058, 0.004, 0.082, 0xd88c26, 'brass')
+      s.mesh(g.translate(px, y + 0.051, pz), 0xffc254)
+      s.box(px, y + 0.098, pz + 0.164, 0.18, 0.009, 0.009, 0xffda76, 'brass')
+      s.box(px, y + 0.099, pz, 0.058, 0.004, 0.082, 0xd88c26, 'brass')
     }
 }
 
@@ -738,6 +736,7 @@ function stacks(s: Stage, b: Block) {
 }
 
 export function bankCover(s: Stage, b: Block) {
+  if (b.model === 'bullion' || b.model === 'overturned') return heist(s, b, bullion)
   if (b.model === 'shelves' || b.model === 'cabinet') stacks(s, b)
   else if (b.model === 'counter') counter(s, b)
   else trolley(s, b)
@@ -745,19 +744,44 @@ export function bankCover(s: Stage, b: Block) {
 
 export function vault(s: Stage) {
   safeDoor(s)
+  s.at([0, 0, -20.84], 0, () => {
+    deposit(s, 9.73, 2.57, 0, 2.024, 0.076)
+    for (const [x, y] of [
+      [-4.22, 1.54],
+      [-3.41, 2.19],
+      [2.61, 1.87],
+      [3.82, 1.23],
+      [1.01, 2.19],
+    ]) {
+      tray(s, x, y, 0.373, 0.283)
+      // One key is still in the lock. The second, empty compartment
+      // has its face hanging open on the outer hinge.
+      s.box(x, y + 0.319, 0.142, 0.372, 0.281, 0.094, 0x110d0a)
+      const hand = x < 0 ? -1 : 1
+      s.at([x + hand * 0.183, y + 0.319, 0.189], hand * (1.17 + 0.21 * Math.cos(x * 4)), () => {
+        s.box(-hand * 0.171, 0, 0, 0.347, 0.274, 0.027, bronze, 'brass')
+        s.box(-hand * 0.171, 0, 0.018, 0.311, 0.223, 0.019, bronzeDark)
+        s.rod([-hand * 0.233, 0, 0.027], [-hand * 0.233, 0, 0.066], 0.038, gilt, 'paint', 8)
+        s.box(-hand * 0.056, 0, 0.023, 0.029, 0.266, 0.043, 0x60533b)
+      })
+      if (x > 2) {
+        s.rod([x - 0.071, y - 0.027, 0.319], [x - 0.071, y - 0.027, 0.398], 0.011, iron)
+        s.ring(x - 0.071, y - 0.053, 0.397, 0.031, 0.006, brass)
+        s.box(x - 0.071, y - 0.121, 0.397, 0.031, 0.094, 0.009, gilt)
+      }
+    }
+    for (const a of sides) {
+      s.at([a * 4.989, 0, 1.732], -a * half, () => deposit(s, 3.11, 2.57, 0, 2.024, 0.033))
+      if (a < 0) sconce(s, a * 2.64, 2.64, 4.247, 1.1)
+      else securityCamera(s, 4.24, 3.791, 0.051, -0.694)
+    }
+  })
   lift(s)
   crossing(s)
-  // Flush door swing and a pair of brass runners set into the parquet.
-  s.mesh(
-    new T.RingGeometry(2.003, 2.064, 32, 1, Math.PI, Math.PI)
-      .rotateX(-half)
-      .translate(0, 0.007, -s.plan.halfZ + 0.183),
-    gilt,
-    'brass',
-  )
+  // The brass runners stop at the lip of the breached door.
   for (const a of sides) {
-    s.box(2.093 * a, 0.005, -15.75, 0.049, 0.01, 10.18, brass, 'brass')
-    s.box(2.183 * a, 0.006, -15.75, 0.019, 0.01, 10.18, brass, 'brass')
+    s.box(2.093 * a, 0.005, -13.48, 0.049, 0.01, 5.64, brass, 'brass')
+    s.box(2.183 * a, 0.006, -13.48, 0.019, 0.01, 5.64, brass, 'brass')
   }
   // Break up the long soffit with return ducts and service junctions.
   for (const a of sides) {

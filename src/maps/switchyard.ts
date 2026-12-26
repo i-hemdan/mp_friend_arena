@@ -14,7 +14,7 @@ const b = blueprint({
   flanks: [point(0, -18, 2.4), point(0, 21)],
   zones: { north: 'Dock', south: 'Timber', mid: 'Freight', upper: 'Siding' },
   tactic:
-    'Both teams can rush the northern loading dock. The southern timber path breaks the long angles. Cut between cars at midfield to switch routes.',
+    'Both teams can rush the northern loading dock. The southern timber path breaks the long angles. Cut through the open wagons at midfield to switch routes.',
 })
 b.overlook('N', 1.28, 36.6)
 b.floor(0, -18, 75, 12, 'concrete')
@@ -39,7 +39,12 @@ for (const s of [-1, 1]) {
   // Both northern cars stand on the same pair of rails.
   b.wall(7.5 * s, -9.75, 6, 2.52, 3.6, s > 0 ? 'boxcar' : 'flatcar')
   b.cover(13.35 * s, -3.195, 1.45, 1.45, 1.2, 0, 'coil')
-  b.wall(7.05 * s, 0, 6.6, 2.04, 3.1, 'boxcar')
+  // Drop-centre wagons. Loaded ends conceal the wheelsets. Their open
+  // bays sit one small step above the rails, beneath a solid steel roof.
+  const car = 7.05 * s
+  for (const k of [-1, 1]) b.wall(car + k * 2.375, 0, 1.85, 2.04, 3.1, 'throughCar')
+  b.cover(car, 0, 2.9, 2.04, 0.22, 0, 'throughCar')
+  b.lintel(car, 0, 2.9, 2.04, 2.82, 3.1, 'throughCar')
   b.cover(15 * s, 0, 4.05, 2.016, 1.14, 0, 'crate')
   b.wall(22.5 * s, 9.75, 12, 3.12, 3.2, s < 0 ? 'tank' : 'pipes')
   b.cover(25.5 * s, 15, 1.8, 1.8, 1.17, 0, 'coil')

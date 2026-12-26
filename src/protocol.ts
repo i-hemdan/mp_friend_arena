@@ -4,7 +4,7 @@ import { clamp } from './physics.ts'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 // Peers predict motion against the local floor plan. Keep rooms from
 // earlier builds with different collision geometry on a separate prefix.
-export const prefix = 'sublevel-v5-'
+export const prefix = 'sublevel-v6-'
 export function inviteCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), n => alphabet[n % 32]).join('')
 }

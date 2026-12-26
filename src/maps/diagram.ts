@@ -32,6 +32,11 @@ export function diagram(plan: Plan, detail = true, routes = true) {
       art += `<path d="M${-x},${i} h${x * 2}" stroke="#d2fafa" opacity=".09" stroke-width=".06"/>`
   }
   for (const b of plan.blocks) {
+    if (b.kind === 'wall' && b.bottom > 0) {
+      art += rect(b, 'none', 'stroke="#bad4d8" stroke-width=".08" stroke-dasharray=".24 .18"')
+      continue
+    }
+    if (b.model === 'throughCar' && b.kind === 'cover') continue
     // The bridge plan already shows the walkable surface above its piers.
     if (
       b.kind === 'deck' &&

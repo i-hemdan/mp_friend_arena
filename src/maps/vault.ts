@@ -10,11 +10,11 @@ const b = blueprint({
   light: 'interior',
   base: 'concrete',
   accent: '#ff852b',
-  description: 'Close quarters • Single floor',
+  description: 'Breached vault • Single floor',
   flanks: [point(0, -15), point(0, 15.15)],
   zones: { north: 'Stacks', south: 'Aisle', mid: 'Crossing' },
   tactic:
-    'Cross the centre for GL2, cut through the north stacks with a Pump or watch the long south aisle. Both flag rooms have two side exits.',
+    'The breached vault overlooks the Pump in the north stacks. Watch its only exit, cut through the centre for GL2 or hold the long south aisle.',
 })
 
 // The old bunker, rotated to put the opposing flags west and east. The
@@ -41,13 +41,19 @@ for (const s of [-1, 1]) {
   b.wall(4.8 * s, -3.45 * s, 2.625, 3.825)
   b.cover(4.8 * s, -0.9125 * s, 2.625, 1.25, 1.14, 0, 'counter')
   b.cover(7.5 * s, -15.75, 2.576, 3.75, 2.45, 0, 'cabinet')
-  // Cash counters meet the stacks and leave the vault door unobstructed.
-  b.cover(4.575 * s, -19.5, 1.6, 3, 1.14, 0, 'counter')
+  // Recess the strongroom into the north stacks, keeping the Pump lane open.
+  b.wall(5.36 * s, -19.15, 0.52, 3.7, 4.6, 'strongroom')
+  b.wall(3.61 * s, -17, 4.02, 0.6, 4.6, 'strongroom')
   b.cover(10.275 * s, 12.15, 2.016, 3.45, 2.3, 0, 'shelves')
   b.cover(3.3 * s, 17.325, 2, 1.8, 0.85, 0, 'trolley')
   b.spawn('free', 11.7 * s, -18.75, 3 * s, -18.75)
   b.spawn('free', 11.175 * s, 18.9, 3 * s, 18.9)
 }
+b.lintel(0, -17, 3.2, 0.6, 3.38, 4.6, 'strongroom')
+b.wall(3.76, -16.36, 3.82, 0.68, 3.82, 'strongroom')
+b.cover(0, -20.42, 3.6, 1.16, 1.25, 0, 'bullion')
+b.cover(-3.88, -16.19, 1.86, 1.02, 0.84, 0, 'overturned')
+b.floor(0, -19, 10.2, 4, 'metal')
 b.pickup('launcher', 0, 0)
 b.pickup('shotgun', 0, -15)
 b.pickup('scout', 0, 15.15)

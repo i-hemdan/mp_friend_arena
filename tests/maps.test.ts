@@ -203,6 +203,51 @@ for (const plan of Object.values(maps)) {
   })
 }
 
+test('the strongroom has one walkable entrance, a blocked lintel and a clear view of the Pump', () => {
+  const plan = maps.vault
+  const pump = point(0, -15)
+  const inside = point(0, -18.67)
+  assert.ok(canWalk(plan, pump, inside) && canWalk(plan, inside, pump))
+  assert.ok(visible(plan, eye(pump), eye(inside)))
+  assert.equal(materialAt(plan, inside), 'metal')
+  assert.equal(support(plan, inside, 0), 0)
+  assert.equal(support(plan, point(3, -17), 0), Infinity)
+  assert.ok(!visible(plan, point(0, -15, 3.7), point(0, -18.67, 3.7)))
+  assert.ok(canWalk(plan, inside, navigation(plan).nearest(inside)))
+})
+
+test('the two midfield wagons let players step through and shoot out, with solid loaded ends and roofs', () => {
+  const plan = maps.switchyard
+  for (const x of [-7.05, 7.05]) {
+    const a = point(x, -3),
+      b = point(x, 3)
+    assert.ok(canWalk(plan, a, b) && canWalk(plan, b, a))
+    assert.ok(visible(plan, eye(a), eye(b)))
+    assert.equal(support(plan, point(x, 0), 0), 0.22)
+    assert.equal(materialAt(plan, point(x, 0, 0.22)), 'metal')
+    assert.equal(support(plan, point(x + 2.2, 0), 0), Infinity)
+    const hit = traceMap(plan, point(x, 0, 1.62), point(0, 0, 1))
+    assert.equal(hit.at.y, 2.82)
+    assert.equal(hit.surface, 'metal')
+    const p = body(x, -3)
+    move(plan, p, 0, 3, 0.54)
+    assert.equal(p.y, 0.22)
+    move(plan, p, 0, 3, 0.54)
+    assert.ok(p.z > 2.99 && p.y < 0.01)
+  }
+})
+
+test('the open grate is load-bearing metal for feet, shots and explosives', () => {
+  const p = point(6.12, 7.04)
+  assert.equal(support(maps.turbine, p, 0), 0)
+  assert.equal(materialAt(maps.turbine, p), 'metal')
+  for (const radius of [0, 0.1]) {
+    const hit = traceMap(maps.turbine, eye(p), point(0, 0, -1), radius)
+    assert.ok(Math.abs(hit.at.y - radius) < 0.0001)
+    assert.equal(hit.surface, 'metal')
+  }
+})
+
 test('a player can cross Spillway on two levels and a projectile cannot pass through the deck', () => {
   const plan = maps.spillway
   const p = body(0, 24.75)

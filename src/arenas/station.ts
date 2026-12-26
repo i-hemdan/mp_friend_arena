@@ -4,6 +4,8 @@ import { Stage, sides, half } from './stage.ts'
 import { dark, fixture, shell, steel, team, faces } from './structure.ts'
 import { along, mug, pallet, paper, shade, shutter, switchBox } from './hardware.ts'
 import { plant, debris } from './outdoors.ts'
+import { sequence } from './weathering.ts'
+import { drift } from './highland.ts'
 import { skis, spade, kindling } from './camp.ts'
 
 const olive = 0x657053,
@@ -43,6 +45,37 @@ function stripe(s: Stage, x: number, y: number, w: number, h: number, ink: numbe
   s.mesh(g.rotateY(Math.PI).translate(x, y, 0.052), 0xe0d6bf, 'concrete')
 }
 
+function icicles(s: Stage, x: number, y: number, z: number, width: number) {
+  const r = sequence(x + z - y * 41 + width)
+  for (let u = -width * 0.49; u < width * 0.47; u += 0.69 + r() * 1.54) {
+    const size = 0.12 + 0.39 * r()
+    const n = 2 + Math.floor(r() * 5)
+    for (let i = 0; i < n; i++) {
+      const v = x + u + 0.098 * i
+      const length = size * (0.33 + r() * 0.84)
+      s.rod(
+        [v, y, z],
+        [v + 0.015, y - length, z + 0.013],
+        0.022 + length * 0.053,
+        0xb5e1f8,
+        'paint',
+        6,
+        0.003,
+      )
+      if (length > 0.28)
+        s.rod(
+          [v - 0.017, y - 0.018, z + 0.033],
+          [v + 0.009, y - length * 0.81, z + 0.019],
+          0.008,
+          0xf2fcff,
+          'lamp',
+          4,
+          0.001,
+        )
+    }
+  }
+}
+
 function door(s: Stage, x: number) {
   s.box(x, 1.191, 0.041, 1.271, 2.382, 0.075, trim, 'wood')
   s.box(x, 1.143, 0.091, 1.151, 2.278, 0.051, 0x252820)
@@ -67,17 +100,20 @@ function door(s: Stage, x: number) {
   for (const a of sides) s.beam([x + a * 0.842, 2.576, 0.044], [x + a * 0.842, 2.871, 0.642], 0.074, trim)
   const roof = new T.BoxGeometry(2.168, 0.106, 0.917).rotateX(0.146).translate(x, 2.977, 0.384)
   s.mesh(roof, 0x847e64, 'zinc')
+  s.mesh(new T.BoxGeometry(2.201, 0.127, 0.94).rotateX(0.146).translate(x, 3.077, 0.384), 0xeaf5ff, 'snow')
+  icicles(s, x, 2.945, 0.829, 1.74)
 }
 
 function windowPane(s: Stage, x: number, y: number, w: number, lit: boolean) {
   s.box(x, y, 0.042, w + 0.237, 1.526, 0.114, trim, 'wood')
   s.box(x, y, 0.115, w + 0.076, 1.423, 0.059, 0x34392e)
-  s.panel(x, y, 0.151, w, 1.289, lit ? 0xe4b979 : 0xc3deff, lit ? 'amber' : 'windscreen')
+  s.panel(x, y, 0.151, w, 1.289, lit ? 0xffcf87 : 0xc3deff, lit ? 'amber' : 'windscreen')
   for (const k of sides) s.box(x + w * k * 0.253, y, 0.176, 0.046, 1.324, 0.061, pine)
   s.box(x, y, 0.178, 0.053, 1.424, 0.063, pine)
   s.box(x, y + 0.19, 0.189, w, 0.056, 0.049, pine)
   s.box(x, y - 0.737, 0.133, w + 0.313, 0.112, 0.245, 0x94805c, 'wood')
-  if (lit) s.pool(x, y, 0.851, 0xffd38e, 2.834, 1.083)
+  drift(s, x, y - 0.68, 0.184, w + 0.34, 0.081, 0.184)
+  if (lit) s.pool(x, y, 0.851, 0xffbd66, 3.34, 1.59)
 }
 
 function antennaMast(s: Stage, x: number, y: number, z: number) {
@@ -103,6 +139,18 @@ function roof(s: Stage, w: number, d: number, height: number, rise: number) {
     const roof = new T.BoxGeometry(w + 0.586, 0.134, Math.hypot(d / 2, rise) + 0.473)
     roof.rotateX(a * Math.atan2(rise, d / 2))
     s.mesh(roof.translate(0, eave + rise * 0.456, a * (d / 4 + 0.061)), 0x9fa398, 'zinc')
+    const cap = new T.BoxGeometry(w + 0.738, 0.201, Math.hypot(d / 2, rise) + 0.61, Math.ceil(w * 1.8), 1, 4)
+    const pos = cap.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        z = pos.getZ(i)
+      const depth = 0.046 * Math.cos(x * 2.6 + z) + 0.031 * Math.sin(x * 3.84 + z * 1.8)
+      pos.setXYZ(i, x, pos.getY(i) + depth, z * (1 + 0.016 * Math.sin(x * 2.39)))
+    }
+    cap.computeVertexNormals()
+    cap.rotateX(a * Math.atan2(rise, d / 2))
+    s.mesh(cap.translate(0, eave + rise * 0.456 + 0.139, a * (d / 4 + 0.061)), 0xeff7ff, 'snow')
+    icicles(s, 0, eave - 0.158, a * (d / 2 + 0.332), w)
     s.box(0, eave - 0.128, a * (d / 2 + 0.095), w + 0.612, 0.212, 0.426, trim, 'wood')
     s.rod(
       [-w / 2 - 0.22, eave - 0.162, a * (d / 2 + 0.32)],
@@ -229,7 +277,7 @@ export function cabin(s: Stage, b: Block) {
       s.rod([v, h - 0.75, 0], [v, h + 1.134, 0], 0.16, steel, 'paint', 12)
       s.rod([v, h + 0.945, 0], [v, h + 1.08, 0], 0.221, dark, 'paint', 12)
       s.rod([v, h + 1.158, 0], [v, h + 1.339, 0], 0.293, steel, 'paint', 12, 0.06)
-      if (barracks) s.plume(v, h + 1.175, 0, 1, 0xf2e8dd)
+      s.plume(v, h + 1.175, 0, barracks ? 1.33 : 0.89, 0xf2e8dd)
     }
     const end = depth / 2
     if (workshop || barracks) {
@@ -290,6 +338,7 @@ export function cases(s: Stage, b: Block) {
             Math.sin(j * 43 + i * 35 + v * 61) * 0.032,
             () => {
               fieldCase(s, w / n - 0.038, d / m - 0.029, r - 0.008, k % 3 === 0 ? 0x535b3f : 0x757149)
+              if (v === 1) drift(s, 0.03, r, 0, w / n, 0.083, (d / m) * 0.93)
             },
           )
         }
@@ -342,6 +391,7 @@ export function generatorHut(s: Stage, b: Block) {
   const { x, z, w, d, top: h } = b
   shell(s, b, 0xa3ae87, 'zinc')
   s.box(x, 0.251, z, w + 0.041, 0.502, d + 0.05, 0x6e7367, 'concrete')
+  drift(s, x, h, z, w + 0.05, 0.19, d + 0.21)
   s.cut(x, h - 0.126, z, w + 0.077, 0.246, d + 0.077, 0.096, 0x555b55)
   faces(s, b, (l, k, across) => {
     if (across) {

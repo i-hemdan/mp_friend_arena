@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { shaftHalf } from '../maps/turbine.ts'
 import type { Plan, Block } from '../maps/plan.ts'
 import { clamp, indoors, materialAt, topAt } from '../physics.ts'
 import { Stage, sides, half } from './stage.ts'
@@ -28,6 +29,7 @@ export function floors(s: Stage) {
         d = zs[j] - zs[j - 1],
         x = xs[i] - w / 2,
         z = zs[j] - d / 2
+      if (p.id === 'turbine' && Math.abs(x) < shaftHalf && Math.abs(z) < shaftHalf) continue
       const surface = materialAt(p, { x, z, y: 0 })
       const key: Finish = p.id === 'vault' && surface === 'concrete' ? 'tile' : surface
       const tint =

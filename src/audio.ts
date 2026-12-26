@@ -1,3 +1,5 @@
+import { inCurrent } from './cycles.ts'
+import { ambience, alertAt, type Ambience } from './soundscape.ts'
 import { maps } from './maps/index.ts'
 import type { Plan, Position, Surface } from './maps/plan.ts'
 import { along, clamp, eyeOf, gap, visible } from './physics.ts'
@@ -23,6 +25,13 @@ export const soundFiles = [
   'cycle',
   'fall',
   'farshot',
+  'freight',
+  'summit',
+  'dynamo',
+  'current',
+  'splash',
+  'sluice',
+  'alarm',
   ...Object.values(weapons).map(w => w.sound),
   ...Object.values(materials),
   ...Object.values(hitSounds),
@@ -193,6 +202,50 @@ export class ArenaAudio {
   private room?: RoomTone
   private generation = 0
   private rustleAfter = 0
+  private warning = -1
+  private bed?: {
+    clip: Ambience['clip']
+    source: AudioBufferSourceNode
+    gain: GainNode
+    stereo: StereoPannerNode
+  }
+  private silence() {
+    if (!this.bed) return
+    const { source, gain, stereo } = this.bed
+    source.stop()
+    source.disconnect()
+    gain.disconnect()
+    stereo.disconnect()
+    this.bed = undefined
+  }
+  private environment(s: State, p: Player, yaw: number) {
+    if (!context || context.state !== 'running' || s.winner || s.waiting.length) return this.silence()
+    const cue = alertAt(s.map, s.time, p)
+    if (cue && cue.cycle !== this.warning) {
+      this.warning = cue.cycle
+      this.play(cue.clip, cue.gain, { pan: panFrom(p, yaw, cue.at) * 0.74, wet: 0.42 })
+    }
+    const sound = ambience(s.map, s.time, p)
+    if (!sound) return this.silence()
+    const { clip, at } = sound
+    if (this.bed?.clip !== clip) {
+      this.silence()
+      const buffer = buffers.get(clip)
+      if (!buffer) return
+      const source = context.createBufferSource(),
+        gain = context.createGain(),
+        stereo = context.createStereoPanner()
+      source.buffer = buffer
+      source.loop = true
+      gain.gain.value = 0
+      source.connect(gain).connect(stereo).connect(master)
+      source.start(0, s.time % buffer.duration)
+      this.bed = { clip, source, gain, stereo }
+    }
+    const now = context.currentTime
+    this.bed.gain.gain.setTargetAtTime(sound.gain, now, 0.105)
+    this.bed.stereo.pan.setTargetAtTime(at ? panFrom(p, yaw, at) * 0.61 : 0, now, 0.072)
+  }
   private play(
     name: string,
     gain: number,
@@ -346,7 +399,8 @@ export class ArenaAudio {
     if (active && context) {
       this.room ??= new RoomTone(context)
       this.room.set(plan, eye)
-    }
+      this.environment(s, me, yaw)
+    } else this.silence()
     for (const shot of s.shots) {
       if (shot.id <= this.cursor) continue
       this.cursor = shot.id
@@ -441,12 +495,20 @@ export class ArenaAudio {
         })
       }
       if (gain <= 0.001) continue
+      const wet = s.map === 'spillway' && inCurrent(s.time, p.x, p.z, p.y)
+      if (wet)
+        this.play('splash', gain * 0.48, {
+          pan,
+          rate: rate * (0.91 + 0.21 * Math.random()),
+          blocked,
+          wet: 0.18,
+        })
       const surface = this.takes.choose(p.material, p.id)
       if (p.stepStance === 'prone') {
         this.play(this.takes.choose('crawl', p.id), gain, { pan, rate, blocked })
         this.play(surface, gain * 0.2, { pan, rate: rate * 0.74, blocked })
       } else
-        this.play(surface, gain, {
+        this.play(surface, gain * (wet ? 0.53 : 1), {
           pan,
           blocked,
           rate: rate * (p.stepStance === 'crouch' ? 0.89 : 1),
@@ -455,6 +517,7 @@ export class ArenaAudio {
     }
   }
   stop() {
+    this.silence()
     this.generation++
     for (const s of this.voices) s.stop()
     this.voices.clear()

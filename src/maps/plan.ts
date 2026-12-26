@@ -12,6 +12,10 @@ export type Direction = 'N' | 'E' | 'S' | 'W'
 export type Model =
   | 'tank'
   | 'boxcar'
+  | 'throughCar'
+  | 'strongroom'
+  | 'bullion'
+  | 'overturned'
   | 'pipes'
   | 'flatcar'
   | 'lumber'
@@ -49,6 +53,10 @@ export type Model =
 const finish: Partial<Record<Model, Surface>> = {
   tank: 'metal',
   boxcar: 'metal',
+  throughCar: 'metal',
+  strongroom: 'metal',
+  bullion: 'metal',
+  overturned: 'metal',
   flatcar: 'metal',
   pipes: 'metal',
   forklift: 'metal',
@@ -157,6 +165,10 @@ export function blueprint(spec: Spec) {
     wall: (x: number, z: number, w: number, d: number, h = H, model?: Model) => {
       const surface = model && finish[model]
       block('wall', x, z, w, d, h, 0, surface).model = model
+    },
+    // An overhead lintel stops shots and jumps, with a passage below.
+    lintel: (x: number, z: number, w: number, d: number, bottom: number, top: number, model: Model) => {
+      block('wall', x, z, w, d, top, bottom, finish[model]).model = model
     },
     cover: (x: number, z: number, w: number, d: number, h = 1.14, y = 0, model?: Model) => {
       const surface = model && finish[model]

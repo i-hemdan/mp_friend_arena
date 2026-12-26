@@ -96,7 +96,8 @@ export class Sunlight {
     for (const m of this.group.children) {
       if (!(m instanceof T.Mesh)) continue
       const mat = m.material as T.MeshBasicMaterial
-      if (!mat.name || mat.transparent || mat.name === 'lamp') continue
+      if (!mat.name || mat.transparent || mat.name === 'lamp' || mat.name === 'train' || mat.name === 'gate')
+        continue
       let depth = opaque
       if (mat.alphaTest) {
         if (!mat.map?.image) continue

@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { Effects } from '../src/effects.ts'
+import { Match } from '../src/game.ts'
 import { environment } from '../src/environment.ts'
 import { maps } from '../src/maps/index.ts'
 import { direction, inside, poses, radius, rayMap, topAt } from '../src/physics.ts'
@@ -39,6 +41,31 @@ export function checkArt() {
         if (hit) failures.push(plan.id + ' obstructed sightline at ' + hit.point.toArray())
       }
     }
+    // Check the actual openings at the standing and crouched eye lines.
+    // A shell or the old safe door can otherwise leave an invisible passage.
+    const checkPassage = (x: number, from: number, to: number) => {
+      for (const stance of [poses.stand, poses.crouch]) {
+        ray.far = to - from
+        ray.set(new T.Vector3(x, stance.eye, from), new T.Vector3(0, 0, 1))
+        const hit = ray.intersectObjects(meshes, false)[0]
+        if (hit)
+          failures.push(plan.id + ' blocked opening at ' + hit.point.toArray() + ' by ' + hit.object.name)
+      }
+    }
+    if (plan.id === 'vault') checkPassage(0, -18.84, -14)
+    if (plan.id === 'switchyard') for (const x of [-7.05, 7.05]) checkPassage(x, -3, 3)
+    if (plan.id === 'turbine') {
+      // The bars need both opaque steel and a real opening to the shaft.
+      const depths: number[] = []
+      for (let i = 0; i < 12; i++) {
+        ray.set(new T.Vector3(3.83 + i * 0.019, 1, 7.08), new T.Vector3(0, -1, 0))
+        ray.far = 19
+        const hit = ray.intersectObjects(meshes, false)[0]
+        if (hit) depths.push(hit.point.y)
+      }
+      if (!depths.some(y => y < -1) || !depths.some(y => Math.abs(y) < 0.05))
+        failures.push('Turbine grate ' + depths)
+    }
     for (const p of plan.spawns) {
       // Plane vertices may lie a fraction of a millimetre below zero after rotation.
       ray.far = poses.stand.height + 0.001
@@ -67,5 +94,26 @@ export function checkArt() {
     dispose()
     if (scene.children.length) failures.push(plan.id + ' left geometry behind')
   }
+  const fx = new Effects()
+  const camera = new T.PerspectiveCamera()
+  const { state } = new Match([{ id: 'one', name: 'Player', bot: false }], { map: 'spillway', mode: 'ffa' })
+  const p = state.players[0]
+  Object.assign(p, { x: 0, z: 0, y: 0, hp: 100 })
+  state.time = 12
+  const draw = () => {
+    fx.update(state, p, camera, () => {
+      throw Error('unexpected shot')
+    })
+    return fx.root.children.reduce((sum, m) => sum + (m instanceof T.InstancedMesh ? m.count : 0), 0)
+  }
+  const first = draw()
+  p.steps++
+  const splash = draw()
+  if (splash <= first || draw() !== splash) failures.push('Spillway must splash once per step')
+  p.y = 3.35
+  p.steps++
+  if (draw() !== splash) failures.push('Spillway splashed on the bridge')
+  fx.reset()
+  if (draw()) failures.push('Particles survived reset')
   return failures
 }

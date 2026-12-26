@@ -3,6 +3,7 @@ import type { Block } from '../maps/plan.ts'
 import { Stage, sides, half } from './stage.ts'
 import { shell, faces, fixture, dark, steel } from './structure.ts'
 import { along, shade } from './hardware.ts'
+import { drift } from './highland.ts'
 import { sequence } from './weathering.ts'
 
 const oxide = 0x9c4d27,
@@ -236,6 +237,7 @@ export function parapet(s: Stage, b: Block) {
         }
         s.at([x, y, z], 0.106 * (rng() - 0.5), () => {
           s.mesh(g, canvas[Math.floor(rng() * 4)], 'bags', false, undefined, true)
+          if (j === 3) drift(s, 0, rise * 0.566, z, w * 1.143, 0.106, d * 0.91)
           if (j < 2) return
           const k = (i + j) % 2 ? 1 : -1
           const hem: [number, number, number][] = []

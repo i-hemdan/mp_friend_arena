@@ -1,6 +1,18 @@
-# Combat audio
+# Combat and arena audio
 
-All playback uses local PCM WAV files, the native Web Audio graph and the game’s master volume. The new recordings were generated with Sound. The game uses mono, 16-bit, 32 kHz edits of the 23 new effects. The existing reload, equip and 20 footstep and crawl takes complete the [45-file bank](../public/audio).
+All playback uses local PCM WAV files, the native Web Audio graph and the game’s master volume. The [52-file bank](../public/audio) includes 23 combat and movement edits at 32 kHz, seven arena effects at 24 kHz, the reload and equip cues, and 20 footstep and crawl takes. The combat and arena recordings from Sound were edited as mono, 16-bit samples.
+
+## Arena sounds
+
+[The environmental mix](../src/soundscape.ts) follows player position, camera direction and [match time](../src/cycles.ts). Only one loop runs at a time. A short overlap blends each loop end into its start. Muting, leaving play or opening the pause menu stops the loop. Repeated network snapshots cannot retrigger one-shot cues.
+
+| Map | Local effects | Trigger |
+| --- | --- | --- |
+| The Vault | `alarm` | A cluster of short bell strikes near the breached door every 28 seconds. Distance limits it to the stacks. |
+| Spillway | `sluice`, `current`, `splash` | The horn starts three seconds before the gate moves. Noise follows the advancing water. A splash shares the footstep’s stance, range and occlusion checks. |
+| Switchyard | `freight` | Wheel clatter approaches from the west and follows the train along the quay. |
+| Turbine | `dynamo` | The generator rises in level near the shaft and fades towards the perimeter. |
+| High Relay | `summit` | Wind is strongest at the fort and the exposed north and south bends. |
 
 ## Listen
 

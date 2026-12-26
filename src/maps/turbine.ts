@@ -1,5 +1,11 @@
 import { blueprint, point } from './plan.ts'
 
+export const shaftHalf = 9.9
+export const foundationHalf = 5.64
+export function onGrate(x: number, z: number, pad = 0) {
+  const r = Math.max(Math.abs(x), Math.abs(z))
+  return r > foundationHalf - pad && r < shaftHalf + pad
+}
 const b = blueprint({
   id: 'turbine',
   name: 'Turbine',
@@ -10,7 +16,7 @@ const b = blueprint({
   light: 'night',
   base: 'concrete',
   accent: '#ae94fa',
-  description: 'Ring routes • Twin galleries',
+  description: 'Generator shaft • Twin galleries',
   flanks: [point(0, -27), point(0, 27)],
   zones: { north: 'Intake', south: 'Exhaust', mid: 'Core', upper: 'Gallery' },
   tactic:
@@ -20,6 +26,8 @@ const b = blueprint({
 // run across the flag approaches, with a walkable path under each.
 // The gallery can see over the cooling jackets. The stepped pressure
 // vessel and full-height spindle still separate opposite firing positions.
+// The service grating is load-bearing. Its floor and footsteps stay at y=0.
+b.floor(0, 0, shaftHalf * 2, shaftHalf * 2, 'metal')
 b.wall(0, 0, 8, 8, 4.31, 'generator')
 b.wall(0, 0, 5.6, 5.6, 4.97, 'generator')
 b.wall(0, 0, 4.24, 4.24, 8, 'generator')

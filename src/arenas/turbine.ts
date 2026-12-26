@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Block } from '../maps/plan.ts'
 import { Stage, half, sides } from './stage.ts'
 import { dark, gold, orange, steel, fixture, faces, shell, team } from './structure.ts'
+import { shaft } from './shaft.ts'
 import { louvers, scope, toolkit, sockets, spanner, mat, toolWall } from './workshop.ts'
 import { along, bolts, mug, paper, railing, shade, shutter, switchBox, wheel } from './hardware.ts'
 
@@ -198,6 +199,7 @@ function spindle(s: Stage) {
 // Spindle, cooling jacket and inspection ports sit inside the stepped
 // set of solids shared with the simulation.
 export function turbine(s: Stage) {
+  shaft(s)
   hoist(s, 16.87)
   for (const a of sides) {
     // Removable covers for the instrument lines run to the ends of the
@@ -239,7 +241,7 @@ export function turbine(s: Stage) {
     s.box(a * 5.598, 0.006, 0, 0.077, 0.012, 8.981, 0xbe8c4b, 'concrete')
     for (const k of sides) {
       s.beam([a * 5.589, 0.007, k * 4.46], [a * 4.466, 0.007, k * 5.59], 0.058, 0xb18e4d, 0.061)
-      s.flat(a * 6.33, 0.005, k * 2.35, 1.438, 2.143, 0x13141c, 'scuff', k * 0.314)
+      s.flat(a * 4.996, 0.005, k * 2.35, 0.89, 1.704, 0x13141c, 'scuff', k * 0.177)
     }
   }
   s.cut(0, 0.323, 0, 8, 0.646, 8, 0.297, smoke, 'plate')

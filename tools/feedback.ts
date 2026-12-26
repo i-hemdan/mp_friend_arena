@@ -39,7 +39,12 @@ export async function feedback(browser: Browser) {
       const { soundOn, soundFiles } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
       const source = new WeakMap<ArrayBuffer, string>(),
         samples = new WeakMap<AudioBuffer, string>()
-      const probe = { sounds: [] as string[], decoded: 0, total: soundFiles.length }
+      const probe = {
+        sounds: [] as string[],
+        decoded: 0,
+        total: soundFiles.length,
+        loops: new Set<AudioBufferSourceNode>(),
+      }
       Object.assign(window, { probe })
       const read = Response.prototype.arrayBuffer
       Response.prototype.arrayBuffer = async function () {
@@ -56,8 +61,14 @@ export async function feedback(browser: Browser) {
       }
       const start = AudioBufferSourceNode.prototype.start
       AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.loop) probe.loops.add(this)
         probe.sounds.push(samples.get(this.buffer!)!)
         start.apply(this, args)
+      }
+      const stop = AudioBufferSourceNode.prototype.stop
+      AudioBufferSourceNode.prototype.stop = function (...args) {
+        probe.loops.delete(this)
+        stop.apply(this, args)
       }
       document.querySelector('#solo')!.addEventListener('click', () => soundOn(0), { once: true })
     })
@@ -202,6 +213,41 @@ export async function feedback(browser: Browser) {
     assert.ok(result.eliminated && result.recovered, 'Grenade victim did not die and respawn cleanly')
     assert.equal(result.impacts, 1)
     assert.ok(result.muted)
+    const cues = await page.evaluate(async () => {
+      const root = '/src/'
+      const { ArenaAudio } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
+      const { Match } = (await import(root + 'game.ts')) as typeof import('../src/game.ts')
+      const { sounds, loops } = Reflect.get(window, 'probe') as {
+        sounds: string[]
+        loops: Set<AudioBufferSourceNode>
+      }
+      const start = sounds.length
+      for (const map of ['vault', 'spillway', 'switchyard', 'turbine', 'relay'] as const) {
+        const { state } = new Match([{ name: 'Player', id: 'one', bot: false }], { map, mode: 'ffa' })
+        const me = state.players[0],
+          audio = new ArenaAudio()
+        Object.assign(me, { x: 0, z: map === 'vault' ? -16 : 0, y: 0, hp: 100, material: 'metal' })
+        state.time = map === 'vault' ? 4.04 : 1.1
+        const frame = () => {
+          audio.update(state, me, 0, true)
+          const before = sounds.length
+          audio.update(state, me, 0, true)
+          if (sounds.length !== before) throw Error('Repeated ambient cue on ' + map)
+        }
+        frame()
+        state.time = 12
+        if (map === 'spillway') me.steps++
+        frame()
+        if (loops.size !== (map === 'vault' ? 0 : 1)) throw Error('Wrong loop count on ' + map)
+        audio.update(state, me, 0, false)
+        if (loops.size) throw Error('Ambient sound survived pause on ' + map)
+        audio.stop()
+      }
+      return sounds.slice(start)
+    })
+    for (const clip of ['alarm', 'sluice', 'current', 'splash', 'freight', 'dynamo', 'summit'])
+      assert.equal(cues.filter(s => s === clip).length, 1, 'Expected one ' + clip)
+    console.log('Ambient loops, alarm, warning horn, flooded steps, snapshot deduplication and pause passed.')
     await checkMix(page)
     assert.deepEqual(errors, [])
     console.log(

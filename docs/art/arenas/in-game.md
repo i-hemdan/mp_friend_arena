@@ -6,71 +6,71 @@ These views show the expanded arenas. Width and depth are both 50% larger than i
 
 ## 01 · The Vault
 
-The central light picks out a brass ring in the floor. Follow the rows of deposit boxes north to the safe, or use the bookcases and loaded trolleys for cover in the south aisle.
+The safe stands open at the north end of the crossing. Step past the overturned cart to inspect the ransacked boxes. The Pump is just outside the only exit.
 
-| The crossing | Overhead · 54 × 42 m |
+| The breach | Overhead · 54 × 42 m |
 | --- | --- |
 | ![The Vault from the player camera](vault-game.jpg) | ![The Vault from above](vault-above.jpg) |
 
-| Vault door | Ledger stacks | Pneumatic tubes |
+| Strongroom | Cutting gear | The crossing |
 | --- | --- | --- |
-| ![Vault door](vault-detail.jpg) | ![Ledger stacks](vault-detail-2.jpg) | ![Pneumatic tubes](vault-detail-3.jpg) |
+| ![Strongroom](vault-detail.jpg) | ![Cutting gear](vault-detail-2.jpg) | ![The crossing](vault-detail-3.jpg) |
 
 [Floorplan](../../maps/vault.svg) · [Concept board](vault-board.jpg) · [Playable geometry](../../../src/maps/vault.ts)
 
 ## 02 · Spillway
 
-Twin releases spill over the eastern dam. Below the crossing, water runs past the flood marks into a trench drain. A temporary pump and hoses trace the route back up the gravel bank.
+The horn sounds before the dam releases water. Follow the surge under the bridge to the west drain. Water splashes underfoot, and the upper crossing stays dry.
 
-| Eastern dam | Overhead · 81 × 54 m |
+| Gate release | Overhead · 81 × 54 m |
 | --- | --- |
 | ![Spillway from the player camera](spillway-game.jpg) | ![Spillway from above](spillway-above.jpg) |
 
-| Outlet grate | Under the bridge | Pump station |
+| Intake | Under the bridge | Low water |
 | --- | --- | --- |
-| ![Outlet grate](spillway-detail.jpg) | ![Under the bridge](spillway-detail-2.jpg) | ![Pump station](spillway-detail-3.jpg) |
+| ![Intake](spillway-detail.jpg) | ![Under the bridge](spillway-detail-2.jpg) | ![Low water](spillway-detail-3.jpg) |
 
 [Floorplan](../../maps/spillway.svg) · [Concept board](spillway-board.jpg) · [Playable geometry](../../../src/maps/spillway.ts)
 
 ## 03 · Switchyard
 
-A tug sits just offshore beneath the gantry. From the siding, follow the rails past the freight cars to a forklift midway through a delivery of timber.
+A diesel shunter pulls a mixed load past the north dock. Watch for the crossing lights from the raised siding. At midfield you can fire and move through both open wagons.
 
-| Freight lanes | Overhead · 75 × 60 m |
+| North dock | Overhead · 75 × 60 m |
 | --- | --- |
 | ![Switchyard from the player camera](switchyard-game.jpg) | ![Switchyard from above](switchyard-above.jpg) |
 
-| North dock | Forklift | Timber delivery |
+| Tank wagons | Open boxcar | Through the bay |
 | --- | --- | --- |
-| ![North dock](switchyard-detail.jpg) | ![Forklift](switchyard-detail-2.jpg) | ![Timber delivery](switchyard-detail-3.jpg) |
+| ![Tank wagons](switchyard-detail.jpg) | ![Open boxcar](switchyard-detail-2.jpg) | ![Through the bay](switchyard-detail-3.jpg) |
 
 [Floorplan](../../maps/switchyard.svg) · [Concept board](switchyard-board.jpg) · [Playable geometry](../../../src/maps/switchyard.ts)
 
 ## 04 · Turbine
 
-The generator narrows to a rotating spindle above the gallery. Cooling fans mark the lower passage. On the south side, a technician has left the oscilloscope connected and a mug on the bench.
+A service grate spans the 16 m generator shaft. Step onto it to see the flywheels and amber work lights below. The hum rises as you approach the core.
 
-| Upper gallery | Overhead · 63 × 63 m |
+| Service grate | Overhead · 63 × 63 m |
 | --- | --- |
 | ![Turbine from the player camera](turbine-game.jpg) | ![Turbine from above](turbine-above.jpg) |
 
-| Test bench | Cooling fans | Service alcove |
+| Upper gallery | Drive shaft | Core walk |
 | --- | --- | --- |
-| ![Test bench](turbine-detail.jpg) | ![Cooling fans](turbine-detail-2.jpg) | ![Service alcove](turbine-detail-3.jpg) |
+| ![Upper gallery](turbine-detail.jpg) | ![Drive shaft](turbine-detail-2.jpg) | ![Core walk](turbine-detail-3.jpg) |
 
 [Floorplan](../../maps/turbine.svg) · [Concept board](turbine-board.jpg) · [Playable geometry](../../../src/maps/turbine.ts)
 
 ## 05 · High Relay
 
-The dish marks the high road. Look west from the fort for a supply tram above the valley. Follow the low road past the wood stacks to the lit barracks, where someone left their skis outside.
+The plow has cleared a route from the garage to the barracks. Wind carries loose snow across the road and the fort. Look for chimney smoke over the warm windows.
 
-| Fort approach | Overhead · 87 × 63 m |
+| Barracks | Overhead · 87 × 63 m |
 | --- | --- |
 | ![High Relay from the player camera](relay-game.jpg) | ![High Relay from above](relay-above.jpg) |
 
-| Supply tram | Wood stacks | Barracks |
+| Fort lookout | Logging road | Supply tram |
 | --- | --- | --- |
-| ![Supply tram](relay-detail.jpg) | ![Wood stacks](relay-detail-2.jpg) | ![Barracks](relay-detail-3.jpg) |
+| ![Fort lookout](relay-detail.jpg) | ![Logging road](relay-detail-2.jpg) | ![Supply tram](relay-detail-3.jpg) |
 
 [Floorplan](../../maps/relay.svg) · [Concept board](relay-board.jpg) · [Playable geometry](../../../src/maps/relay.ts)
 
@@ -80,13 +80,15 @@ The dish marks the high road. Look west from the fort for a supply tram above th
 
 [Stage](../../../src/arenas/stage.ts) bakes local lighting and occlusion into the vertices and batches the geometry by material. The [outdoor lighting](../../../src/arenas/sunlight.ts) uses one shadow capture at setup. Clock hands, fans, the spindle, the oscilloscope trace, water, chimney smoke and signal lights use [shader animation](../../../src/arenas/weathering.ts). Muzzle flashes and explosions light the surfaces during play.
 
+The [breach](../../../src/arenas/heist.ts) and [open freight cars](../../../src/arenas/freight.ts) use wall, sill and overhead volumes from the plans. The [water front](../../../src/arenas/flow.ts) and [passing train](../../../src/arenas/train.ts) run on the match clock. The [generator shaft](../../../src/arenas/shaft.ts) replaces part of the floor mesh with open steel bars. On High Relay, the [snow shader](../../../src/arenas/snow.ts) uses the tire tracks to place packed snow along the roads. All four ambient loops and the warning effects are described in the [audio notes](../../audio.md#arena-sounds).
+
 | Arena | Environment meshes | Triangles |
 | --- | ---: | ---: |
-| The Vault | 21 | 226,258 |
-| Spillway | 31 | 299,390 |
-| Switchyard | 39 | 278,290 |
-| Turbine | 24 | 374,972 |
-| High Relay | 40 | 281,420 |
+| The Vault | 24 | 245,866 |
+| Spillway | 35 | 311,388 |
+| Switchyard | 42 | 293,086 |
+| Turbine | 24 | 416,992 |
+| High Relay | 42 | 350,882 |
 
 These counts include the sky and animated scenery. They exclude the HUD, players, pickups, flags and combat effects. Run `npm run test:browser` to check the marked sightlines against the actual triangles, sample spawn floors and forward views, and verify map cleanup.
 

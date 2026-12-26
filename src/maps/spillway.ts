@@ -10,11 +10,11 @@ const b = blueprint({
   light: 'overcast',
   base: 'concrete',
   accent: '#57c8cd',
-  description: 'Underpass • High bridge',
+  description: 'Flood channel • High bridge',
   flanks: [point(0, -25.5), point(0, 25.5)],
   zones: { north: 'North bank', south: 'South bank', mid: 'Basin', upper: 'Bridge' },
   tactic:
-    'The bridge looks into both basins. Take the GL2 underneath to stay out of view or climb from either bank. Watch the gravel paths at the edges.',
+    'The horn warns of a shallow surge under the bridge. You can still run through it to reach the GL2. Climb either bank to watch the basin.',
 })
 b.overlook('N', 4.785)
 b.overlook('S', 4.785)

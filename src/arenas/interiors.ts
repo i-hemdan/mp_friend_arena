@@ -27,6 +27,8 @@ export function interior(s: Stage) {
         )
       )
         continue
+      // The vault has its own emergency and task lighting.
+      if (bank && x === 0 && z === -18) continue
       s.lamp(x, H - 0.336, z)
       // A stepped opal-glass fitting replaces the middle strip light.
       if (bank && x === 0 && z === 0) continue

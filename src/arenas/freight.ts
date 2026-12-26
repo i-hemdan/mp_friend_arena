@@ -199,6 +199,79 @@ function boxcar(s: Stage, w: number, d: number, h: number, color: number, code: 
   }
 }
 
+// Two drop-centre transfer wagons. Build each as one continuous frame
+// around the door aperture defined by the lintel, ends and step.
+export function throughCar(s: Stage, b: Block) {
+  const { x, z, w, d, top: h, bottom: head } = b
+  const color = x < 0 ? 0xb64328 : 0x3c738c
+  const serial = x < 0 ? 'SBR 761' : 'SBR 954'
+  const end = 1.85,
+    span = w + 2 * end,
+    u = (w + end) / 2
+  s.at([x, 0, z], 0, () => {
+    shade(s, 0, 0, span * 1.31, d * 2.03)
+    s.box(0, (head + h) * 0.5, 0, span, h - head, d, frame, 'plate')
+    s.cut(0, h, 0, span + 0.07, 0.098, d + 0.105, 0.058, 0x654639, 'zinc')
+    s.box(0, 0.141, 0, w, 0.158, d, 0x776254, 'metal')
+    for (let i = -4; i <= 4; i++) s.box(i * 0.322, 0.219, 0, 0.019, 0.007, d, soot)
+    for (const k of sides) {
+      s.box(k * u, 0.417, 0, end - 0.11, 0.607, d - 0.644, soot)
+      s.box(k * u, 0.741, 0, end, 0.207, d, frame)
+      s.box(k * u, 1.838, 0, end, 1.992, d - 0.032, color, 'siding')
+      s.rod([k * u, 0.394, -0.699], [k * u, 0.394, 0.699], 0.122, soot)
+      s.at([(k * w) / 2, 0, 0], -k * half, () => {
+        s.tile(0, 1.601, 0.018, d - 0.036, 2.45, 0xd4ab81, 'wood', 1, 2)
+        for (const y of [0.34, 1.046, 2.59]) s.box(0, y, 0.048, d, 0.091, 0.08, frame)
+        for (const a of sides) s.box(a * 0.82, 1.525, 0.059, 0.075, 2.593, 0.077, 0xc2884e)
+        s.box(0, 2.43, 0.052, 1.226, 0.211, 0.09, soot)
+        s.box(0, 2.422, 0.106, 1.05, 0.093, 0.036, 0xffd690, 'lamp')
+        s.pool(0, 2.192, 0.62, 0xffbd65, 2.1, 1.86)
+        s.panel(0, 2.417, 0.146, 1.76, 0.626, 0xfbbb68, 'glow')
+      })
+      s.at([(k * span) / 2, 0, 0], k * half, () => {
+        for (let i = 0; i < 7; i++) s.box(0, 1.023 + i * 0.268, 0.027, d - 0.12, 0.085, 0.081, color)
+        for (const a of sides) s.box(a * 0.905, 1.924, 0.07, 0.117, 2.356, 0.109, frame)
+        s.rod([0, 0.782, 0.12], [0, 1.791, 0.12], 0.036, rust)
+        wheel(s, 0, 1.815, 0.16, 0.272, 0xdd8632)
+        s.box(0, 0.588, 0.06, 0.392, 0.273, 0.345, soot)
+      })
+      s.at([0, 0, k * d * 0.5], k < 0 ? Math.PI : 0, () => {
+        s.box(0, 2.953, 0, span + 0.023, 0.189, 0.152, color)
+        s.box(0, 2.83, 0, w, 0.087, 0.147, 0xffcc6d, 'hazard')
+        s.box(0, 0.159, 0, w, 0.128, 0.077, 0xffb754, 'hazard')
+        s.box(0, 0.201, 0.108, w, 0.032, 0.241, rim, 'metal')
+        for (const a of sides) {
+          const v = a * u
+          s.rod([v, 0.397, -0.448], [v, 0.397, -0.245], 0.341, 0x2a2324, 'paint', 18)
+          s.ring(v, 0.397, -0.229, 0.276, 0.039, 0x93593b, false, 'paint', 18)
+          s.rod([v, 0.397, -0.247], [v, 0.397, -0.024], 0.146, rust)
+          s.box(v, 0.49, -0.036, 1.095, 0.142, 0.155, frame)
+          s.rod([v, 0.397, -0.024], [v, 0.397, 0.089], 0.106, rust, 'paint', 12)
+          s.rod([v, 0.397, 0.089], [v, 0.397, 0.112], 0.078, rim, 'paint', 6)
+          for (const t of sides) {
+            s.beam([v + t * 0.128, 0.388, 0.033], [v + t * 0.504, 0.629, 0.033], 0.068, soot)
+            s.box(v + t * 0.504, 0.596, 0.038, 0.147, 0.225, 0.114, rust)
+          }
+          s.box(v, 0.728, 0.032, 1.62, 0.068, 0.039, 0xffc578)
+          s.box(v, 1.818, 0.037, 1.579, 1.881, 0.125, color, 'siding')
+          for (const t of sides) {
+            s.box(v + t * 0.805, 1.824, 0.103, 0.088, 1.976, 0.102, frame)
+            s.box(v + t * 0.433, 1.822, 0.126, 0.055, 1.824, 0.052, rust)
+            s.box(v, 1.824 + t * 0.925, 0.077, 1.717, 0.068, 0.101, frame)
+          }
+          s.box(v - a * 0.849, 1.511, 0.025, 0.101, 2.634, 0.192, color)
+          s.box(v - a * 0.849, 1.55, 0.121, 0.074, 1.26, 0.027, 0xffcb7a)
+          s.box(v - a * 0.544, 1.59, 0.12, 0.126, 0.496, 0.121, soot)
+          s.rod([v - a * 0.545, 1.39, 0.199], [v - a * 0.545, 1.794, 0.199], 0.038, rim)
+          if (a === 1) s.sign(serial, v, 2.46, 0.161, 1.303, 0.226, 0xffe2a3)
+          else s.panel(v, 1.774, 0.156, 0.934, 1.659, 0x421c10, 'leak')
+        }
+      })
+    }
+    for (const z of [-0.78, 0, 0.78]) s.box(0, 2.813, z, w, 0.05, 0.118, rust)
+  })
+}
+
 export function freight(s: Stage, b: Block) {
   const { x, z, w, d, top: h } = b
   s.at([x, 0, z], 0, () => {

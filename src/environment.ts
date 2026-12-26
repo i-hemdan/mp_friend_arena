@@ -10,7 +10,7 @@ import { ridge, outcrop, logs } from './arenas/highland.ts'
 import { interior } from './arenas/interiors.ts'
 import { turbine, machine, plantWall, gallery } from './arenas/turbine.ts'
 import { load } from './arenas/loads.ts'
-import { freight } from './arenas/freight.ts'
+import { freight, throughCar } from './arenas/freight.ts'
 import { yard, warehouse, dock } from './arenas/yard.ts'
 import { relay } from './arenas/exteriors.ts'
 import { spillway, basinCover, basinPlatform, basinWall } from './arenas/spillway.ts'
@@ -53,6 +53,9 @@ function yardBlock(s: Stage, b: Block) {
   if (b.kind === 'ramp') return incline(s, b)
   if (b.kind === 'deck') return dock(s, b)
   switch (b.model) {
+    case 'throughCar':
+      if (b.bottom) throughCar(s, b)
+      return
     case 'tank':
     case 'flatcar':
     case 'boxcar':

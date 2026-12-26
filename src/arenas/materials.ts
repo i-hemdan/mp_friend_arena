@@ -14,7 +14,9 @@ import works from './art/works.webp'
 import field from './art/field.webp'
 import service from './art/service.webp'
 import type { Sunlight } from './sunlight.ts'
-import { makeWear, weathering, movement } from './weathering.ts'
+import { spindrift } from './snow.ts'
+import { waterProgram } from './flow.ts'
+import { makeWear, weathering, movement, noise } from './weathering.ts'
 
 const sheets = [
   [surfaces, ['concrete', 'paint', 'wood', 'gravel', 'metal', 'tile']],
@@ -46,7 +48,16 @@ export type Finish =
   | 'sock'
   | 'beacon'
   | 'plume'
+  | 'exhaust'
   | 'trace'
+  | 'train'
+  | 'crossing'
+  | 'gate'
+  | 'warning'
+  | 'torrent'
+  | 'spray'
+  | 'snow'
+  | 'drift'
 const terrain = { relay, spillway, switchyard }
 
 function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
@@ -221,12 +232,25 @@ export function material(
       side: T.DoubleSide,
     })
     if (finish === 'pine') mat.name = finish
-    if (finish === 'rush' || finish === 'brush' || finish === 'pine') movement(mat, finish, clock)
+    if (finish === 'rush' || finish === 'brush' || finish === 'pine')
+      movement(mat, finish, clock, id === 'relay' && finish === 'pine')
     return mat
   }
   const mat = new T.MeshBasicMaterial({ map: maps.get(finish) ?? null, vertexColors: true })
   mat.name = finish
-  if (['fall', 'ripples', 'rotor', 'sock', 'beacon', 'plume', 'trace'].includes(finish)) {
+  if (finish === 'drift') {
+    spindrift(mat, clock, noise)
+    return mat
+  }
+  if (['gate', 'warning', 'torrent', 'spray'].includes(finish)) {
+    waterProgram(mat, clock, noise)
+    return mat
+  }
+  if (
+    ['fall', 'ripples', 'rotor', 'sock', 'beacon', 'plume', 'exhaust', 'trace', 'train', 'crossing'].includes(
+      finish,
+    )
+  ) {
     movement(mat, finish, clock)
     return mat
   }
@@ -249,7 +273,7 @@ export function material(
     mat.side = T.DoubleSide
   }
   if (!['lamp', 'amber', 'glass', 'forms', 'windscreen'].includes(finish)) {
-    mat.customProgramCacheKey = () => (daylight ? 'outdoor' : 'indoor')
+    mat.customProgramCacheKey = () => id + (daylight ? '-sun' : '-baked')
     mat.onBeforeCompile = shader => {
       weathering(shader, finish, id, clock, daylight)
       shader.uniforms.bursts = { value: flashes }

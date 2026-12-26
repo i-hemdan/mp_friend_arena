@@ -58,7 +58,9 @@ test('all clips are playable WAV files and each surface avoids immediate repeats
     }
     assert.ok(set.size >= 3)
   }
-  assert.equal(files.size, 45)
+  for (const name of ['freight', 'current', 'dynamo', 'summit', 'splash', 'alarm', 'sluice'])
+    assert.ok(files.has(name))
+  assert.equal(files.size, 52)
   const takes: Buffer[] = []
   const levels: number[] = [],
     shuffles: number[] = []

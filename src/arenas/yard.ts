@@ -2,10 +2,12 @@ import * as T from 'three'
 import type { Block } from '../maps/plan.ts'
 import { Stage, sides, half } from './stage.ts'
 import { dark, steel, shell } from './structure.ts'
-import { fence, paper, shade, shutter, switchBox } from './hardware.ts'
+import { fence, railing, paper, shade, shutter, switchBox } from './hardware.ts'
 import { dolly, packing, fireBottle, punchClock, handset, wheelStops } from './dispatch.ts'
 import { sequence } from './weathering.ts'
 import { debris } from './outdoors.ts'
+import { yardTrain } from './train.ts'
+import { railZ, railHeight } from '../cycles.ts'
 import { tug } from './harbour.ts'
 
 const railOffset = 9.75
@@ -126,7 +128,9 @@ function quay(s: Stage, w: number, center: number, wallHeight: number) {
   s.box(0, wallHeight / 2, -0.5, center, wallHeight, 1, 0xb59479, 'concrete', true)
   s.box(0, wallHeight - 0.033, -0.437, center, 0.107, 0.987, girders)
   s.box(0, 0.771, 0.015, center, 0.233, 0.049, red, 'concrete')
-  s.at([0, wallHeight, -0.056], 0, () => fence(s, center, 1.987, girders))
+  // A low handrail on the loading apron keeps the line in view.
+  railing(s, 0, wallHeight, -0.057, center - 12, 0.83, 0x774937)
+  for (const k of sides) s.at([k * (center / 2 - 3), wallHeight, -0.056], 0, () => fence(s, 6, 1.69, girders))
   for (const k of sides) {
     const side = (w - center) / 2
     s.at([k * (w / 2 - side / 2), 0, 0], 0, () => warehouseWall(s, side, 5.832, false))
@@ -134,8 +138,8 @@ function quay(s: Stage, w: number, center: number, wallHeight: number) {
     s.box(k * 13.5, -0.097, -6.5, 27, 0.169, 12.42, 0x81554e, 'concrete')
     for (let j = 0; j < 9; j++) {
       const u = k * (1.7 + j * 2.845)
-      s.cut(u, 0.476, -9.331, 2.729, 0.953, 2.622, 0.058, j % 2 === 0 ? 0x98523e : 0x536472, 'siding')
-      if (j % 3 === 2) s.cut(u, 1.427, -9.331, 2.729, 0.933, 2.622, 0.059, 0x86634b, 'siding')
+      s.cut(u, 0.476, -10.619, 2.729, 0.953, 2.622, 0.058, j % 2 === 0 ? 0x98523e : 0x536472, 'siding')
+      if (j % 3 === 2) s.cut(u, 1.427, -10.619, 2.729, 0.933, 2.622, 0.059, 0x86634b, 'siding')
     }
     const post = k * (center / 2 - 0.41)
     s.box(post, 2.16, 0, 0.513, 4.32, 0.309, girders)
@@ -558,6 +562,12 @@ export function yard(s: Stage) {
       6,
     )
   })
+  s.box(0, railHeight / 2, railZ, 93, railHeight, 3.658, 0x806660, 'concrete')
+  s.box(0, railHeight - 0.095, railZ + 1.829, 93, 0.178, 0.068, 0x76422d)
+  for (let j = -13; j <= 13; j++)
+    s.box(j * 3.43, railHeight / 2, railZ + 1.829, 0.173, railHeight, 0.251, steel)
+  s.at([0, railHeight, 0], 0, () => tracks(s, 0, railZ, 92))
+  yardTrain(s)
   gantry(s)
   tug(s)
 }

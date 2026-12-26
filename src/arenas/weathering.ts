@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { gateLift, trainX, trainLength, crossing, railZ, railHeight } from '../cycles.ts'
+import { snowCover, frostedBranches } from './snow.ts'
 import { direction, type Sunlight } from './sunlight.ts'
 
 // Local seed per object. Moving a set of cables won't reshuffle all the
@@ -104,7 +106,7 @@ function grain() {
   noise.needsUpdate = true
   return noise
 }
-const noise = grain()
+export const noise = grain()
 
 export function weathering(
   shader: T.WebGLProgramParametersWithUniforms,
@@ -113,7 +115,14 @@ export function weathering(
   time: T.Uniform<number>,
   daylight?: Sunlight,
 ) {
+  if (id === 'switchyard')
+    shader.uniforms.trainFront = {
+      get value() {
+        return trainX(time.value)
+      },
+    }
   const shade = daylight?.shader(shader, id === 'spillway') ?? ''
+  const snow = id === 'relay' ? snowCover(shader, finish) : ''
   const polished = ['brass', 'blued', 'marble', 'tile'].includes(finish)
   const metal = ['paint', 'metal', 'siding', 'zinc', 'shutter', 'plate', 'patina'].includes(finish)
   const wet = id === 'spillway' && ['metal', 'concrete', 'gravel', 'plate'].includes(finish)
@@ -140,6 +149,7 @@ export function weathering(
     varyings +
     `
     uniform sampler2D grainMap;
+    ${id === 'switchyard' ? 'uniform float trainFront;' : ''}
     uniform float sheen;
     uniform float damp;
     uniform float siteTime;
@@ -152,6 +162,19 @@ export function weathering(
     #include <color_fragment>
     float sunlit=1.;
     ${shade}
+    ${
+      id === 'switchyard'
+        ? `
+    // Project the moving consist along the same low sun as the gantry.
+    float trackDistance=vSite.z-(${railZ});
+    float alongRail=trainFront-vSite.x+.48*trackDistance;
+    float trainShade=smoothstep(-1.,.6,alongRail)*(1.-smoothstep(${trainLength - 0.4},${trainLength + 0.6},alongRail));
+    float roof=${railHeight}+(alongRail<12.?4.48:3.91);
+    trainShade*=step(0.,trackDistance)*(1.-smoothstep(roof-.29,roof+.41,vSite.y+.43*trackDistance));
+    diffuseColor.rgb*=1.-trainShade*sunlit*vec3(.42,.35,.25);
+    `
+        : ''
+    }
     vec2 p=vSite.xz+vSite.y*vec2(.68,-.83);
     float n=texture2D(grainMap,p*.025).r;
     float fine=texture2D(grainMap,p*.29).r;
@@ -159,6 +182,13 @@ export function weathering(
     float dusty=(1.-smoothstep(0.,.54+.38*wash,vSite.y))*(.57+.43*n);
     diffuseColor.rgb*=mix(vec3(.67,.71,.73),vec3(1.0),smoothstep(.06,.75,wash));
     diffuseColor.rgb*=1.+.21*(fine-.5)-.36*dusty;
+    ${snow}
+    // The emergency lights at the back of the vault spill through its breach.
+    if(lights.z==4.25 && vSite.z< -12. && abs(vSite.x)<5.7) {
+      float pulse=smoothstep(.09,.93,sin(siteTime*2.237));
+      vec3 delta=(vSite-vec3(0.,3.4,-20.4))*vec3(.9,.75,.54);
+      diffuseColor.rgb+=vec3(.26,.012,.003)*pulse*pow(1.-smoothstep(0.,5.2,length(delta)),2.);
+    }
     if(sheen>0. || damp>0.) {
       vec3 N=normalize(vFace);
       vec3 E=normalize(cameraPosition-vSite);
@@ -200,9 +230,10 @@ export function weathering(
 
 // Small movements stay anchored to the model. They follow match time,
 // including a pause, without attaching a separate update loop to each prop.
-export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Uniform<number>) {
-  mat.customProgramCacheKey = () => finish
-  if (finish === 'plume') {
+export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Uniform<number>, frosted = false) {
+  mat.customProgramCacheKey = () => (frosted ? 'snowyPine' : finish)
+  const smoke = finish === 'plume' || finish === 'exhaust'
+  if (smoke) {
     mat.transparent = true
     mat.depthWrite = false
   }
@@ -219,13 +250,50 @@ export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Unifo
   if (finish === 'rotor' || finish === 'sock') mat.side = T.DoubleSide
   mat.onBeforeCompile = shader => {
     shader.uniforms.now = time
+    if (frosted) frostedBranches(shader)
     const vertex = (body: string, extra = '') => {
       shader.vertexShader =
         'uniform float now;\n' +
         extra +
+        '\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body)
     }
-    if (finish === 'rotor') {
+    if (finish === 'train') {
+      shader.uniforms.front = {
+        get value() {
+          return trainX(time.value)
+        },
+      }
+      shader.uniforms.grainMap = { value: noise }
+      vertex(
+        'transformed.x+=front; vBody=position.xy+vec2(.31,-.5)*position.z;',
+        'uniform float front; varying vec2 vBody;',
+      )
+      shader.fragmentShader =
+        'varying vec2 vBody; uniform sampler2D grainMap;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        float grit=texture2D(grainMap,vBody*.074).r;
+        float rain=texture2D(grainMap,vBody*vec2(.23,.024)).r;
+        diffuseColor.rgb*=.65+.37*grit+.31*rain;
+      `,
+        )
+    } else if (finish === 'crossing') {
+      shader.uniforms.crossing = {
+        get value() {
+          return crossing(time.value) ? 1 : 0
+        },
+      }
+      vertex(
+        `
+        float light=step(0.,sin(now*6.28)*sign(abs(position.x)-12.));
+        vColor.rgb*=.045+crossing*light*1.8;
+      `,
+        'uniform float crossing;',
+      )
+    } else if (finish === 'rotor') {
       vertex(
         `
         float a=hub.w*now;
@@ -252,20 +320,28 @@ export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Unifo
         diffuseColor.a*=ink*(.74+.41*exp(-trail*6.))*.044/(.032+span);
       `,
         )
-    } else if (finish === 'plume') {
+    } else if (smoke) {
+      const diesel = finish === 'exhaust'
+      if (diesel)
+        shader.uniforms.front = {
+          get value() {
+            return trainX(time.value)
+          },
+        }
       shader.uniforms.grainMap = { value: noise }
       vertex(
         `
         float seed=dot(position,vec3(.273,.199,.087));
-        float age=fract(now*.216+drift.x+seed);
+        float age=fract(now*${diesel ? '.536' : '.216'}+drift.x+seed);
         float gust=sin(4.8*age-now*1.8+seed);
         float span=drift.y*(.47+2.84*age);
         vec3 wind=vec3(3.3*age*age+.21*age*gust,3.08*age-.6*age*age,.35*age*gust);
+        ${diesel ? `transformed.x+=front;wind.x=-13.47*age+wind.x*.41;wind.y*=1.26;span*=1.38;` : ''}
         transformed+=drift.y*wind;
         transformed+=(vec3((uv-.5)*span,0.)*mat3(viewMatrix));
         vSmoke=vec4(uv-.5,age,drift.x+seed);
       `,
-        'attribute vec2 drift; varying vec4 vSmoke;\n',
+        (diesel ? 'uniform float front;' : '') + 'attribute vec2 drift; varying vec4 vSmoke;\n',
       )
       shader.fragmentShader =
         'varying vec4 vSmoke; uniform sampler2D grainMap;\n' +
@@ -283,9 +359,24 @@ export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Unifo
         )
     } else if (finish === 'fall') {
       shader.uniforms.grainMap = { value: noise }
-      vertex('vChannel=uv;', 'varying vec2 vChannel;\n')
+      shader.uniforms.release = {
+        get value() {
+          return gateLift(time.value)
+        },
+      }
+      vertex(
+        `
+        vChannel=uv;
+        vDischarge=1.;
+        if(position.x>41.) {
+          vDischarge=smoothstep(.0,.28,release)-.28*(1.-release);
+          transformed.x+=(1.-release)*(1.-uv.y)*2.86;
+          transformed.y+=release*1.87*uv.y;
+        }`,
+        'uniform float release; varying float vDischarge; varying vec2 vChannel;\n',
+      )
       shader.fragmentShader =
-        'varying vec2 vChannel; uniform float now; uniform sampler2D grainMap;\n' +
+        'varying float vDischarge; varying vec2 vChannel; uniform float now; uniform sampler2D grainMap;\n' +
         shader.fragmentShader.replace(
           '#include <color_fragment>',
           `
@@ -299,7 +390,7 @@ export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Unifo
         float white=smoothstep(.13,.94,.54*wide+.38*lace+.21*spray);
         float rim=smoothstep(.01,.084,min(q.x,1.-q.x)+.037*(spray-.5));
         diffuseColor.rgb*=.49+.55*white;
-        diffuseColor.a*=(.69+.31*white)*rim;
+        diffuseColor.a*=(.69+.31*white)*rim*max(0.,vDischarge);
       `,
         )
     } else if (finish === 'ripples') {

@@ -6,7 +6,7 @@ Use a desktop browser with a mouse and keyboard. Choose **Solo play** for bots. 
 
 A keyboard-and-mouse arena shooter built with TypeScript, Three.js, Vite and PeerJS. The [five arenas](docs/art/arenas/in-game.md) span a bank vault, a dam, a freight terminal, a generator hall and an alpine relay station. The articulated characters and five conventional weapons share original Image Gen reference art and material sheets.
 
-![Looking towards the crane through the freight lanes on Switchyard](docs/art/arenas/switchyard-game.jpg)
+![A diesel locomotive and mixed freight passing the north dock in Switchyard](docs/art/arenas/switchyard-game.jpg)
 
 ## Run locally
 
@@ -124,7 +124,7 @@ Sound fades with distance and is muffled behind cover. Bots use the same falloff
 
 Each weapon has a distinct report. Close passes create a directional crack along the travelled segment. A shotgun volley produces at most one near miss and one environmental strike. Metal can ring or ricochet, concrete chips, timber splits and gravel absorbs a shot. The first floor contact triggers each casing sound. Gunshots crossfade into distant reports, walls filter them and the room reflections change under the bridge and in the two indoor arenas.
 
-The 45 local WAV effects include 23 new combat and movement cues from Sound. The [audio notes](docs/audio.md) describe the edits and event timing. No audio service runs during play.
+The 52 local WAV effects include seven [environmental sounds](docs/audio.md#arena-sounds) from Sound. The sluice warning precedes the water, wheel noise follows the train and the generator gets louder near the centre. All effects use the same volume control. No audio service runs during play.
 
 ## Hosting
 
@@ -132,7 +132,7 @@ The [Pages workflow](.github/workflows/pages.yml) tests the game and publishes t
 
 Use the [public game](https://i-hemdan.github.io/mp_friend_arena/) to create a room for friends. Invite links carry only the lobby code in the URL fragment and use the address where you opened the game. A link from `localhost` points to the recipient's own machine.
 
-After the arena expansion, refresh the game on every device and create a new room. The compact and expanded builds keep rooms and rejoin codes separate because each client predicts movement against its own local floorplan.
+Refresh the game on every device and create a new room after updating. The breached strongroom and the open wagons change movement and shot collision. This build uses a new room prefix so older clients cannot join with a different floorplan.
 
 The host tab runs a 60 Hz simulation. Guests send input, predict local movement at the same fixed step and receive authoritative snapshots. Guest jumps follow a full local arc while the host confirms takeoff. Movement prediction stops when updates stall. Both browsers must use the same game version. Each guest receives fresh shot paths on the reliable data channel. Smoke, spent brass and falls are cosmetic and run on each client. The game has no dedicated application server. You can also serve `dist/` from a different HTTPS host, including a project subdirectory.
 

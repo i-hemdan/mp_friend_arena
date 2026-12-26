@@ -10,7 +10,7 @@ const b = blueprint({
   light: 'day',
   base: 'gravel',
   accent: '#a3cc78',
-  description: 'Diagonal bases • Hill fort',
+  description: 'Snowbound fort • Diagonal bases',
   flanks: [point(0, -26.7), point(0, 26.7)],
   zones: { north: 'North bend', south: 'South bend', mid: 'Low road', upper: 'Fort' },
   tactic:

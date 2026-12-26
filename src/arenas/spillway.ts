@@ -4,6 +4,7 @@ import { Stage, sides, half } from './stage.ts'
 import { faces, fixture, shell, team, steel, gold, dark } from './structure.ts'
 import { along, bolts, railing, shade, switchBox, wheel } from './hardware.ts'
 import { sequence } from './weathering.ts'
+import { flood } from './flow.ts'
 import { returns, lifeRing, ladder, runoff } from './drainage.ts'
 import { pines } from './exteriors.ts'
 import { debris, plant as tuft, stone } from './outdoors.ts'
@@ -18,12 +19,22 @@ const iron = 0x273638
 // before dropping into the lower reservoir behind the basin wall.
 function release(s: Stage, x: number, w: number) {
   s.box(x, 12.433, -6.877, 5.816, 5.497, 0.337, 0x303d42)
-  s.tile(x, 14.296, -6.696, 5.336, 1.243, 0x789387, 'patina', 2)
+  // The raised intake slides up its two guides before the apron floods.
+  s.mechanism('gate', () => {
+    s.box(x, 14.86, -6.334, 5.24, 2.72, 0.264, 0x678e89)
+    for (let i = 0; i < 5; i++) s.box(x, 13.595 + i * 0.587, -6.145, 5.27, 0.119, 0.166, steel)
+    for (const a of sides) {
+      s.box(x + a * 1.648, 14.884, -6.141, 0.176, 2.674, 0.215, oxide)
+      s.beam([x, 13.73, -6.098], [x + a * 1.624, 16.061, -6.098], 0.164, 0x90aaa1)
+    }
+    s.box(x, 13.543, -6.028, 5.23, 0.222, 0.201, copper)
+  })
+  s.rod([x, 19.628, -6.387], [x, 20.143, -6.387], 0.233, 0xff500e, 'warning', 10)
   for (const a of sides) {
     s.box(x + a * 2.779, 12.131, -6.516, 0.189, 6.357, 0.361, steel)
     s.box(x + a * 2.667, 14.876, -6.523, 0.286, 0.458, 0.475, oxide)
   }
-  s.box(x, 13.677, -6.564, 5.51, 0.179, 0.467, steel)
+  s.box(x, 13.466, -6.327, 5.51, 0.15, 0.694, steel)
   s.box(x, 12.643, -6.479, w + 0.218, 0.172, 0.94, 0x707c76)
   const surface = new T.PlaneGeometry(1, 1, 12, 18)
   const { position: p, uv } = surface.attributes
@@ -39,7 +50,20 @@ function release(s: Stage, x: number, w: number) {
     )
   }
   surface.computeVertexNormals()
+  // A bright top lip and a second, broken curtain behind the main fall.
+  const veil = surface.clone()
+  const v = veil.attributes.position
+  for (let i = 0; i < v.count; i++) {
+    const t = 1 - veil.attributes.uv.getY(i)
+    v.setXYZ(
+      i,
+      x + (v.getX(i) - x) * (1.03 + 0.075 * t),
+      v.getY(i) - 0.064,
+      v.getZ(i) - 0.83 * t + 0.17 * Math.sin(v.getX(i) * 7 + t * 3),
+    )
+  }
   s.mesh(surface, 0xc6dae3, 'fall', false, undefined, true)
+  s.mesh(veil, 0x7999a2, 'fall', false, undefined, true)
   // Paired hoists wind the gate cables onto a steel drum at the crest.
   for (const a of sides) {
     const u = x + a * 2.431
@@ -169,6 +193,7 @@ function catchBasins(s: Stage, k: number) {
 export function spillway(s: Stage) {
   const { halfX: X, halfZ: Z } = s.plan
   returns(s)
+  flood(s)
   // A trench drain bisects the basin. Removable grate sections sit in
   // paired rusted channels and become a smaller pipe under the sluices.
   s.box(0, 0.006, 0, 2 * X, 0.012, 1.13, 0x8f8a80, 'grate')
@@ -213,15 +238,22 @@ function sluice(s: Stage, w: number, h: number, tint: number) {
   const r = w * 0.356,
     step = (h - 0.442) / 6
   s.box(0, h * 0.5, 0.04, w, h, 0.078, 0x1e292b)
+  // Each lower leaf passes in front of the fixed upper slats. The
+  // slotted trash rack behind it remains a solid backstop for players.
+  for (let j = -11; j <= 11; j++) s.box(j * 0.218, 0.874, 0.076, 0.047, 1.707, 0.057, 0x516563)
   for (let i = 0; i < 6; i++) {
     const y = (i + 0.5) * step + 0.082
-    s.box(0, y, 0.093, w - 0.421, step - 0.033, 0.083, sea, 'patina')
-    s.box(0, y + step * 0.351, 0.169, w - 0.282, 0.087, 0.103, oxide)
-    s.box(0, y - step * 0.459, 0.139, w - 0.29, 0.065, 0.051, 0x354a4b)
-    for (const k of sides) {
-      s.rod([k * r, y, 0.21], [k * r, y, 0.245], 0.048, 0xb59870, 'paint', 6)
-      s.rod([k * w * 0.434, y, 0.21], [k * w * 0.434, y, 0.244], 0.037, 0x866f51, 'paint', 6)
+    const panel = () => {
+      s.box(0, y, 0.093, w - 0.421, step - 0.033, 0.083, sea, 'patina')
+      s.box(0, y + step * 0.351, 0.169, w - 0.282, 0.087, 0.103, oxide)
+      s.box(0, y - step * 0.459, 0.139, w - 0.29, 0.065, 0.051, 0x354a4b)
+      for (const k of sides) {
+        s.rod([k * r, y, 0.21], [k * r, y, 0.245], 0.048, 0xb59870, 'paint', 6)
+        s.rod([k * w * 0.434, y, 0.21], [k * w * 0.434, y, 0.244], 0.037, 0x866f51, 'paint', 6)
+      }
     }
+    if (i < 3) s.mechanism('gate', () => s.at([0, 0, 0.154], 0, panel))
+    else panel()
   }
   for (const k of sides) {
     s.box(k * (w / 2 - 0.08), h * 0.5, 0.119, 0.22, h, 0.225, tint)
@@ -255,6 +287,10 @@ function sluice(s: Stage, w: number, h: number, tint: number) {
   s.box(0, h - 0.198, 0.151, w + 0.267, 0.341, 0.235, iron)
   s.box(0, h - 0.107, 0.2, w + 0.325, 0.086, 0.31, oxide)
   s.box(0, 0.043, 0.172, w, 0.086, 0.078, dark)
+  for (const k of sides) {
+    s.box(k * 2.557, h - 0.279, 0.356, 0.411, 0.465, 0.201, iron)
+    s.rod([k * 2.557, h - 0.279, 0.458], [k * 2.557, h - 0.279, 0.586], 0.166, 0xff550e, 'warning', 16)
+  }
   fixture(s, 0, h - 0.183, 0.266, 1.54)
   s.box(0, h + 0.026, 0.08, 1.357, 0.258, 0.213, iron)
   s.box(0, h + 0.045, 0.194, 0.672, 0.153, 0.043, 0x763b22)
@@ -267,14 +303,18 @@ function sluice(s: Stage, w: number, h: number, tint: number) {
       a === 1 ? 'lamp' : 'paint',
       10,
     )
-  // The short lower kicker and corner bolts pick up the line of rust.
-  for (const a of sides) {
-    const u = a * w * 0.296
-    s.box(u, 0.548, 0.203, 0.359, 0.347, 0.054, 0x324949)
-    s.rod([u, 0.561, 0.223], [u, 0.561, 0.273], 0.116, 0x8e6652, 'paint', 14)
-    s.rod([u, 0.561, 0.271], [u, 0.561, 0.296], 0.057, 0x9b957b, 'paint', 6)
-    s.panel(u * 0.942, 0.866, 0.241, 0.811, 1.514, 0x484128, 'leak')
-  }
+  s.mechanism('gate', () =>
+    s.at([0, 0, 0.154], 0, () => {
+      s.box(0, 0.141, 0.202, w - 0.372, 0.177, 0.104, copper)
+      s.box(0, 0.211, 0.224, w - 0.37, 0.06, 0.134, steel)
+      for (const a of sides) {
+        const u = a * w * 0.296
+        s.box(u, 0.548, 0.203, 0.359, 0.347, 0.054, 0x324949)
+        s.rod([u, 0.561, 0.223], [u, 0.561, 0.273], 0.116, 0x8e6652, 'paint', 14)
+        s.rod([u, 0.561, 0.271], [u, 0.561, 0.296], 0.057, 0x9b957b, 'paint', 6)
+      }
+    }),
+  )
 }
 
 function outlet(s: Stage, x: number, y: number, r: number, flow = 0) {
