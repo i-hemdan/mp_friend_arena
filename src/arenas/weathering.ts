@@ -108,6 +108,29 @@ function grain() {
 }
 export const noise = grain()
 
+// A shallow, front-facing decal behind the broken lock. Shade the actual
+// wall and curved collar so no part of the stain can float across the gap.
+const lockScorch = `
+    vec3 lockOffset=vSite-vec3(-2.14,1.48,-16.59);
+    float depthMask=1.-smoothstep(.16,.29,abs(lockOffset.z));
+    if(depthMask>0. && dot(lockOffset.xy,lockOffset.xy)<2.56) {
+      vec2 q=lockOffset.xy;
+      q.x+=.24*max(0.,q.y);
+      float r=length(q);
+      float plume=texture2D(grainMap,q*.043).r;
+      float grit=texture2D(grainMap,q*.187).r;
+      float dust=texture2D(grainMap,q*.81).r;
+      // Soot fans out from the torn socket in broken radial streaks.
+      float streak=texture2D(grainMap,q*(.092/max(.09,r)+.012)).r;
+      float edge=r+.33*(plume-.5)+.17*(grit-.5)+.33*(streak-.5)+.085*(dust-.5);
+      float charred=1.-smoothstep(.23,.92,edge);
+      float ash=1.-smoothstep(.47,1.18,edge);
+      float facing=smoothstep(-.15,.83,vFace.z);
+      float soot=depthMask*facing*(.71*charred+.27*ash)*(.88+.21*dust);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.079,.055,.049),soot);
+    }
+`
+
 export function weathering(
   shader: T.WebGLProgramParametersWithUniforms,
   finish: string,
@@ -224,6 +247,7 @@ export function weathering(
         diffuseColor.rgb+=lampTint*reflection*sheen*(.76+.73*hotspot);
       }
     }
+    ${id === 'vault' ? lockScorch : ''}
   `,
     )
 }

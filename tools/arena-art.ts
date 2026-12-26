@@ -52,7 +52,20 @@ export function checkArt() {
           failures.push(plan.id + ' blocked opening at ' + hit.point.toArray() + ' by ' + hit.object.name)
       }
     }
-    if (plan.id === 'vault') checkPassage(0, -18.84, -14)
+    if (plan.id === 'vault') {
+      checkPassage(0, -18.84, -14)
+      // The lock is outside the left jamb. Check from the approach, where
+      // a one-sided transparent stain can cover the opening in mid-air.
+      const overlays = scene.children[0].children.filter(
+        m => m instanceof T.Mesh && m.material.transparent && m.material.blending === T.NormalBlending,
+      )
+      for (const x of [-1.4, -1.2, -1]) {
+        ray.set(new T.Vector3(x, poses.stand.eye, -15), new T.Vector3(0, 0, -1))
+        ray.far = 2.4
+        const hit = ray.intersectObjects(overlays, false)[0]
+        if (hit) failures.push('Vault overlay across the doorway at ' + hit.point.toArray())
+      }
+    }
     if (plan.id === 'switchyard') for (const x of [-7.05, 7.05]) checkPassage(x, -3, 3)
     if (plan.id === 'turbine') {
       // The bars need both opaque steel and a real opening to the shaft.

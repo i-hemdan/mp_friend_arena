@@ -82,10 +82,8 @@ function breach(s: Stage) {
     s.rod([x, 3.63, -20.738], [x, 3.63, -20.556], 0.16, 0xff2e13, 'beacon', 16)
     s.panel(x, 3.63, -20.497, 3.3, 2.73, 0xff3416, 'glow')
   }
-  // Blowout at the lock, with exposed copper, a hanging escutcheon
-  // and a scorched fan on the stone beside the opening.
-  s.panel(-2.126, 1.518, -16.293, 2.53, 2.23, 0x150f0d, 'dirt')
-  s.panel(-2.05, 1.025, -16.311, 1.78, 1.77, 0x2c150a, 'leak')
+  // The scorch is projected onto the wall and rings in weathering.ts.
+  // Leave the broken lock and its exposed wires in front of the burn.
   s.at(
     [-2.143, 1.46, -16.417],
     -0.12,

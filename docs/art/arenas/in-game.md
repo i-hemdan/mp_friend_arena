@@ -84,7 +84,7 @@ The [breach](../../../src/arenas/heist.ts) and [open freight cars](../../../src/
 
 | Arena | Environment meshes | Triangles |
 | --- | ---: | ---: |
-| The Vault | 24 | 245,866 |
+| The Vault | 22 | 245,862 |
 | Spillway | 35 | 311,388 |
 | Switchyard | 42 | 293,086 |
 | Turbine | 24 | 416,992 |
