@@ -101,6 +101,13 @@ async function open(name: string, invite?: string, deviceScaleFactor = 1) {
 }
 async function enter(page: Page) {
   await page.click('#start')
+  // A slow join can outlast the browser's user activation. In that case
+  // the game prompts for a fresh click before it can acquire pointer lock.
+  await page.waitForFunction(
+    () => document.pointerLockElement || document.querySelector('dialog[open] h2')?.textContent === 'Match ready',
+  )
+  const confirm = page.getByRole('button', { name: 'Enter arena', exact: true })
+  if (await confirm.isVisible()) await confirm.click()
   await page.waitForFunction(
     () => document.pointerLockElement && document.querySelector('#ammo b')?.textContent,
   )

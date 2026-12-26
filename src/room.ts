@@ -1,7 +1,7 @@
 import { Peer, type DataConnection } from 'peerjs'
 import type { Match } from './game.ts'
 import { defaults, type Rules, type Command, type State } from './rules.ts'
-import { callsign, inviteCode, command, prefix, type Lobby } from './protocol.ts'
+import { callsign, inviteCode, command, heartbeatDeadline, prefix, type Lobby } from './protocol.ts'
 import { HostSeats, type Admission, type Offer } from './seats.ts'
 import { rejoinKey, remember } from './tickets.ts'
 
@@ -23,12 +23,12 @@ type Guest = { link: DataConnection; cursor: number }
 // Even in the menu, while dead, or before the round has started, distinguish
 // an idle player from a silent network failure with no WebRTC close event.
 function watch(link: DataConnection, lost: () => void) {
-  let seen = performance.now()
-  link.on('data', () => {
-    seen = performance.now()
+  let deadline = heartbeatDeadline(performance.now())
+  link.on('data', packet => {
+    deadline = heartbeatDeadline(performance.now(), packet)
   })
   const timer = window.setInterval(() => {
-    if (!link.open || performance.now() - seen > 12000) {
+    if (!link.open || performance.now() > deadline) {
       clearInterval(timer)
       lost()
       link.close()
@@ -146,6 +146,8 @@ export class Room {
           this.hooks.lobby(packet.lobby)
           break
         case 'game': {
+          // A new guest or a new round builds the map inside hooks.game.
+          if (this.guestRound !== packet.round && link.open) link.send({ type: 'ping', loading: true })
           // Packets can arrive between renders. Retain a short history on
           // the client without resending pellet data every snapshot.
           this.guestRound = packet.round

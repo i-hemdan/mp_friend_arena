@@ -1,9 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { callsign, command, inviteCode, inviteFromHash, inviteLink } from '../src/protocol.ts'
+import { callsign, command, heartbeatDeadline, inviteCode, inviteFromHash, inviteLink } from '../src/protocol.ts'
 import { idle } from '../src/rules.ts'
 import { game, advance, input } from './common.ts'
 
+test('only a map loading heartbeat extends the time until the next packet', () => {
+  assert.equal(heartbeatDeadline(1000), 13000)
+  assert.equal(heartbeatDeadline(1000, { type: 'ping', loading: true }), 31000)
+  assert.equal(heartbeatDeadline(2000, { type: 'ping' }), 14000)
+  assert.equal(heartbeatDeadline(2000, { ...idle(), loading: true }), 14000)
+  assert.equal(heartbeatDeadline(2000, { type: 'ping', loading: 'true' }), 14000)
+})
 test('guest controls preserve legal stances, slots and actions while rejecting invalid movement', () => {
   const c = {
     ...idle(),

@@ -5,6 +5,12 @@ const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 // Peers predict motion against the local floor plan. Keep rooms from
 // earlier builds with different collision geometry on a separate prefix.
 export const prefix = 'sublevel-v6-'
+// Building the scene and compiling shaders can block the first heartbeat.
+// The very next regular packet restores the normal silence limit.
+export function heartbeatDeadline(now: number, packet?: unknown) {
+  const ping = packet as { type?: unknown; loading?: unknown } | undefined
+  return now + (ping?.type === 'ping' && ping.loading === true ? 30000 : 12000)
+}
 export function inviteCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), n => alphabet[n % 32]).join('')
 }
