@@ -178,6 +178,30 @@ test('between-frame inputs latch fire, selection, jump, pickup and reload once',
   assert.equal(a.slots[1].key, 'launcher')
 })
 
+test('a stalled host releases held controls but consumes the guest’s pending actions once', () => {
+  const { m, a } = duel()
+  const { x, z } = a
+  input(m, a, { select: 1, stance: 'prone', forward: 1, right: 1, sprint: true })
+  m.releaseHeld(a.id)
+  advance(m, 0.35)
+  assert.equal(a.active, 1)
+  assert.equal(a.stance, 'prone')
+  assert.deepEqual([a.x, a.z], [x, z])
+  input(m, a, { shoot: true, aim: true })
+  m.releaseHeld(a.id)
+  advance(m, 0.8)
+  assert.equal(a.shots, 1)
+  assert.equal(m.controls.get(a.id)?.aim, false)
+  input(m, a, { reload: true })
+  m.releaseHeld(a.id)
+  m.tick(dt)
+  assert.ok(a.reload > 0)
+  advance(m, weapons.pistol.load + 0.1)
+  assert.equal(weaponOf(a).ammo, weapons.pistol.size)
+  assert.equal(a.shots, 1)
+  assert.equal(m.controls.get(a.id)?.reload, false)
+})
+
 test('staying out of combat restores health only after a delay', () => {
   const { m, a, b } = duel()
   input(m, a, { shoot: true })

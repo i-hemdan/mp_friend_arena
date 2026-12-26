@@ -163,6 +163,14 @@ export class Match {
       select: c.select === -1 ? (prev?.select ?? -1) : c.select,
     })
   }
+  // The host can stall between receiving a packet and simulating it.
+  // Stop held controls without losing the taps waiting for that first tick.
+  releaseHeld(id: string) {
+    const c = this.controls.get(id)
+    if (!c) return
+    c.forward = c.right = 0
+    c.sprint = c.shoot = c.aim = false
+  }
   private kill(p: Player, q: Player) {
     const s = this.state
     q.deaths++

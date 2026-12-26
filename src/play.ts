@@ -274,7 +274,7 @@ export class Play {
       // Stop stale remote movement if a tab or data channel stalls.
       for (const [id, time] of this.lastPacket)
         if (now - time > 500) {
-          this.match.controls.delete(id)
+          this.match.releaseHeld(id)
           this.lastPacket.delete(id)
         }
       this.elapsed += dt
