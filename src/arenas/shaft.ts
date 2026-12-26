@@ -11,36 +11,52 @@ const rust = 0xa14c28,
 
 // The central machine is supported by a thrust bearing and a shaft down
 // to the sump. The annulus between its foot and the galleries is open.
-function grating(s: Stage, width: number) {
-  const span = r - plinth,
-    center = (r + plinth) / 2
-  for (const offset of [plinth, r]) {
-    s.box(0, -0.169, offset, width, 0.34, 0.121, graphite)
-    s.box(0, -0.028, offset, width, 0.058, 0.173, 0xffcb57, 'hazard')
+function grating(s: Stage, short: boolean) {
+  // Inset both bands into the opening. The longer sides own the corners
+  // of each square. The cap stands 8 mm above the adjoining floor so its
+  // edge also wins the depth test at shallow angles.
+  const band = 0.18,
+    inner = plinth + band,
+    outer = r - band
+  for (const edge of [inner, r]) {
+    const length = 2 * (edge - (short ? band : 0))
+    const offset = edge - band / 2
+    s.box(0, -0.19, offset, length, 0.3, band, graphite)
+    // Keep the diagonal paint inside one row of the texture. Crossing its
+    // vertical repeat would put a step halfway through every stripe.
+    const cap = new T.BoxGeometry(length, 0.048, band)
+    const uv = cap.attributes.uv
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * length) / 0.72, 0.25 + uv.getY(i) * 0.5)
+    s.mesh(cap.translate(0, -0.016, offset), 0xffcb57, 'hazard', false, undefined, true)
   }
-  for (const z of [plinth + 0.154, r - 0.154]) s.box(0, -0.011, z, width, 0.024, 0.081, steel)
+  const width = 2 * (short ? inner : outer),
+    rail = 0.08,
+    span = outer - inner - 2 * rail,
+    center = (outer + inner) / 2
+  for (const z of [inner + rail / 2, outer - rail / 2]) s.box(0, -0.018, z, width, 0.044, rail, steel)
   // Open bars cast a real silhouette from both the low road and gallery.
   const cells = Math.ceil(width / 0.176)
   for (let i = 0; i < cells; i++)
-    s.box(width * ((i + 0.5) / cells - 0.5), -0.019, center, 0.021, 0.038, span - 0.143, 0xb5b6ba)
+    s.box(width * ((i + 0.5) / cells - 0.5), -0.019, center, 0.021, 0.038, span, 0xb5b6ba)
   for (let i = 1; i < 15; i++) {
-    const z = plinth + (i * span) / 15
-    s.box(0, -0.024, z, width, 0.041, 0.018, 0x7e8390)
+    const z = inner + rail + (i * span) / 15
+    s.box(0, -0.033, z, width, 0.041, 0.018, 0x7e8390)
   }
   const panels = Math.round(width / 2.22)
   for (let j = 0; j <= panels; j++) {
-    const x = width * (j / panels - 0.5)
-    s.box(x, -0.102, center, 0.064, 0.208, span, graphite)
-    s.box(x, -0.014, center, 0.101, 0.029, span, 0x9c9694, 'plate')
+    const x = (width - 0.17) * (j / panels - 0.5)
+    s.box(x, -0.12, center, 0.064, 0.18, span, graphite)
+    s.box(x, -0.013, center, 0.101, 0.034, span, 0x9c9694, 'plate')
     for (const k of sides) {
-      s.box(x, -0.035, center + k * 1.802, 0.17, 0.083, 0.144, 0x69626b)
-      s.rod([x, 0, center + k * 1.802], [x, 0.017, center + k * 1.802], 0.048, 0xac8562, 'paint', 6)
+      const z = center + k * (span / 2 - 0.12)
+      s.box(x, -0.031, z, 0.17, 0.082, 0.144, 0x69626b)
+      s.rod([x, 0, z], [x, 0.019, z], 0.048, 0xac8562, 'paint', 6)
     }
   }
   s.box(0, -0.179, center, width, 0.201, 0.084, 0x443f4c)
   for (const k of sides) {
-    s.box(0, -0.097, center + k * 0.064, width, 0.068, 0.172, 0x514046)
-    s.box(0, -0.064, center + k * 0.064, width, 0.015, 0.059, rust)
+    s.box(0, -0.097, center + k * 0.096, width, 0.068, 0.172, 0x514046)
+    s.box(0, -0.064, center + k * 0.096, width, 0.015, 0.059, rust)
   }
 }
 
@@ -102,7 +118,8 @@ function flywheel(s: Stage, y: number, speed: number, count: number) {
 }
 
 function shaftWall(s: Stage) {
-  s.box(0, -8.1, r + 0.15, r * 2, 16.2, 0.3, 0x6e7380, 'concrete')
+  // Terminate below the floor, which already covers the top of the wall.
+  s.box(0, -8.125, r + 0.15, r * 2, 16.15, 0.3, 0x6e7380, 'concrete')
   for (let i = -4; i <= 4; i++) {
     const x = i * 2.188
     s.box(x, -8.092, 9.718, 0.231, 16.13, 0.238, 0x6c6978, 'plate')
@@ -155,7 +172,7 @@ export function shaft(s: Stage) {
   s.rod([0, -16.13, 0], [0, -0.426, 0], 2.864, 0x6f7081, 'paint', 32)
   for (let i = 0; i < 4; i++) {
     s.at([0, 0, 0], i * half, () => {
-      grating(s, 2 * (i % 2 ? plinth : r))
+      grating(s, i % 2 === 1)
       shaftWall(s)
       // A braced support below each service hatch carries the deck load.
       s.beam([0, -0.473, 4.16], [0, -0.473, 9.72], 0.245, graphite, 0.271)

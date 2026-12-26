@@ -227,9 +227,11 @@ export function turbine(s: Stage) {
         s.box(conduit, 0.017, v + 0.66 * a, 0.113, 0.006, 0.034, navy)
       }
       s.at([conduit, 0, a * 5.984], t === a ? 0 : half, () => {
-        s.box(0, 0.006, 0, 1.124, 0.014, 1.075, smoke)
-        s.box(0, 0.014, 0, 1.028, 0.009, 0.976, 0x737282, 'plate')
-        s.flat(0, 0.02, 0, 0.647, 0.543, 0x44414a, 'grate')
+        s.box(0, 0.009, 0, 1.124, 0.02, 1.075, smoke)
+        // The hatch covers the adjacent panel fasteners. Keep its top
+        // above their heads and the vent clear of the lid.
+        s.box(0, 0.017, 0, 1.028, 0.012, 0.976, 0x737282, 'plate')
+        s.flat(0, 0.027, 0, 0.647, 0.543, 0x44414a, 'grate')
         for (const k of sides) {
           s.box(0, 0.022, k * 0.368, 0.271, 0.012, 0.058, smoke)
           for (const j of sides)

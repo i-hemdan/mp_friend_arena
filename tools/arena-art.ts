@@ -3,6 +3,7 @@ import { Effects } from '../src/effects.ts'
 import { Match } from '../src/game.ts'
 import { environment } from '../src/environment.ts'
 import { maps } from '../src/maps/index.ts'
+import { foundationHalf, shaftHalf } from '../src/maps/turbine.ts'
 import { direction, inside, poses, radius, rayMap, topAt } from '../src/physics.ts'
 
 // Run in the same headless WebGL browser as the other rendering checks.
@@ -68,10 +69,34 @@ export function checkArt() {
     }
     if (plan.id === 'switchyard') for (const x of [-7.05, 7.05]) checkPassage(x, -3, 3)
     if (plan.id === 'turbine') {
+      // Sample both warning bands, their corner joints and the adjoining
+      // floor. Two upward faces at the same height flicker from the gallery.
+      const down = new T.Vector3(0, -1, 0)
+      const checkRim = (x: number, z: number) => {
+        ray.set(new T.Vector3(x, 0.1, z), down)
+        ray.far = 0.16
+        const [top, next] = ray.intersectObjects(meshes, false)
+        const stripe = Math.max(Math.abs(x), Math.abs(z)) < shaftHalf
+        if (!top || (stripe && (top.object.name !== 'hazard' || top.point.y < 0.002)))
+          failures.push('Missing raised Turbine rim or floor at ' + [x, z])
+        else if (next && next.distance - top.distance < 0.002)
+          failures.push('Overlapping Turbine rim surfaces at ' + [x, z])
+      }
+      for (const side of [-1, 1]) {
+        for (const [u, v] of [
+          [3.327, foundationHalf + 0.04],
+          [3.327, shaftHalf - 0.04],
+          [shaftHalf - 0.12, shaftHalf - 0.045],
+          [3.327, shaftHalf + 0.13],
+        ]) {
+          checkRim(u * side, v * side)
+          checkRim(v * side, -u * side)
+        }
+      }
       // The bars need both opaque steel and a real opening to the shaft.
       const depths: number[] = []
       for (let i = 0; i < 12; i++) {
-        ray.set(new T.Vector3(3.83 + i * 0.019, 1, 7.08), new T.Vector3(0, -1, 0))
+        ray.set(new T.Vector3(3.83 + i * 0.019, 1, 7.08), down)
         ray.far = 19
         const hit = ray.intersectObjects(meshes, false)[0]
         if (hit) depths.push(hit.point.y)
