@@ -60,7 +60,18 @@ test('all clips are playable WAV files and each surface avoids immediate repeats
   }
   for (const name of ['freight', 'current', 'dynamo', 'summit', 'splash', 'alarm', 'sluice'])
     assert.ok(files.has(name))
-  assert.equal(files.size, 98)
+  assert.equal(files.size, 134)
+  assert.equal([...files].filter(key => key.startsWith('raid-')).length, 29)
+  for (const name of [
+    'entry-stone',
+    'entry-train',
+    'entry-lift',
+    'entry-boat',
+    'layer-charge',
+    'layer-break',
+    'layer-full',
+  ])
+    assert.ok(files.has(name))
   assert.equal([...files].filter(key => key.startsWith('voice-')).length, 42)
   const takes: Buffer[] = []
   const levels: number[] = [],

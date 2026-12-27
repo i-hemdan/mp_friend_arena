@@ -26,12 +26,14 @@ export function ambience(map: MapId, time: number, p: Position): Ambience | unde
   if (map === 'metro')
     return {
       clip: 'subway',
-      gain: 0.032 + Math.abs(p.z) * 0.001,
-      at: { x: 23 * Math.sin(time * 0.28), z: 12.7, y: 1 },
+      gain: 0.03 + Math.min(22, Math.abs(p.z)) * 0.001,
+      at:
+        p.z > 4
+          ? { x: 18.3, z: 16 + 13 * Math.sin(time * 0.28), y: 1 }
+          : { x: 8 + 28 * Math.sin(time * 0.28), z: -23.3, y: 1 },
     }
   if (map === 'court') return { clip: 'desert', gain: 0.031 + p.y * 0.005 }
-  if (map === 'storm')
-    return { clip: 'storm', gain: Math.abs(p.x) < 2.5 && Math.abs(p.z - 10) < 3 ? 0.023 : 0.053 }
+  if (map === 'storm') return { clip: 'storm', gain: p.z < -25.5 && Math.abs(p.x) < 20.5 ? 0.023 : 0.053 }
   if (map === 'grand') return { clip: 'atrium', gain: 0.016 + 0.022 * distanceGain(Math.hypot(p.x, p.z), 28) }
   if (map === 'switchyard') {
     const front = trainX(time)

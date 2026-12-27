@@ -736,6 +736,61 @@ dialog.tactics h2 {
   bottom: calc(5vh + 68px);
   left: 4vw;
 }
+#overshield {
+  position: absolute;
+  bottom: calc(5vh + 64px);
+  left: 4vw;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 7px 21px;
+  background: linear-gradient(108deg,#0a242cf2,#061118e8);
+  color: #82ebff;
+  border-left: 3px solid currentColor;
+  padding-left: 18px;
+}
+#overshield b {
+  min-width: 46px;
+  font: 700 30px/1 'Barlow Condensed', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#overshield > div {
+  min-width: 8vw;
+}
+#overshield small {
+  display: block;
+  font: var(--mono);
+  font-size: 10px;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+}
+#overshield meter {
+  display: block;
+  width: 100%;
+  height: 13px;
+}
+#overshield meter::-webkit-meter-optimum-value {
+  background: #49d9ff;
+}
+#overshield meter::-moz-meter-bar {
+  background: #49d9ff;
+}
+#overshield.charging {
+  color: #ceffff;
+  box-shadow: inset 0 0 14px #3af1ff50;
+}
+#overshield.broken {
+  color: #ffc092;
+}
+#overshield:not([hidden]) + #stance {
+  bottom: calc(5vh + 114px);
+}
+#damage.absorbed {
+  box-shadow: inset 0 0 85px 8px #35bcffad;
+}
+#damage.shattered {
+  box-shadow: inset 0 0 90px 7px #5ce3ff, inset 0 0 26px 4px #e8ffff;
+}
 #feed,
 #stance,
 #info {
@@ -950,5 +1005,12 @@ dialog.results .caption {
   }
   #stance {
     bottom: calc(5vh + 58px);
+  }
+  #overshield {
+    bottom: calc(5vh + 57px);
+    padding: 4px 14px 4px 11px;
+  }
+  #overshield:not([hidden]) + #stance {
+    bottom: calc(5vh + 100px);
   }
 }

@@ -2,6 +2,19 @@ import * as T from 'three'
 import { gateLift, trainX, trainLength, crossing, railZ, railHeight } from '../cycles.ts'
 import { snowCover, frostedBranches } from './snow.ts'
 import { direction, type Sunlight } from './sunlight.ts'
+import storm from '../maps/storm.ts'
+
+// Both falling drops and the rings they leave on the deck follow the
+// real roof spans. Generate the test once, including the short west eave.
+export const underRoof = (position: string) =>
+  storm.blocks
+    .filter(b => b.bottom > 0 && (b.model === 'hangar' || b.kind === 'deck'))
+    .map(b => {
+      const centre = [b.x, b.z].map(v => v.toFixed(3)).join(',')
+      const half = [b.w, b.d].map(v => (v * 0.5).toFixed(3)).join(',')
+      return `(${position}.y < ${b.top.toFixed(3)} && all(lessThan(abs(${position}.xz - vec2(${centre})), vec2(${half}))))`
+    })
+    .join(' || ')
 
 // Local seed per object. Moving a set of cables won't reshuffle all the
 // plants, tire marks or loose paperwork in the rest of the level.
@@ -241,16 +254,25 @@ export function weathering(
         vec2 wave=vec2(.0028,-.0076)*siteTime;
         float eddy=texture2D(grainMap,p*.077+wave).r+.52*texture2D(grainMap,p*.213-wave).r;
         float sparkle=pow(clamp(eddy-.42,0.,1.),4.)*.29;
+        ${
+          id === 'storm'
+            ? `
+        bool dry = ${underRoof('vSite')};
+        float covered = dry ? .31 : 1.;
+        if(dry) pond*=.18;
+        `
+            : `
         float covered=1.-.69*(1.-smoothstep(1.71,2.47,abs(p.x)))*(1.-smoothstep(8.64,9.37,abs(p.y)));
+        `
+        }
         vec3 sky=vec3(.168,.214,.241)*(.38+.65*sunlit)*covered;
         diffuseColor.rgb*=1.-.45*pond;
         diffuseColor.rgb+=pond*(sky*(.51+1.68*grazing+sparkle)+ambient*.16);
         ${
           id === 'storm'
             ? `
-        // Small expanding rain rings break up the reflected sky on the
-        // exposed deck. The dispatch passage stays out of the rain.
-        if (abs(p.y-10.)>3. || abs(p.x)>8.65) {
+        // Small expanding rain rings on the exposed deck.
+        if (!dry) {
           vec2 cell=p*1.67;
           float seed=texture2D(grainMap,floor(cell)*.183).r;
           float age=fract(1.38*siteTime+seed*31.);
@@ -313,16 +335,36 @@ export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Unifo
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body)
     }
     if (finish === 'supply') {
+      shader.uniforms.grainMap = { value: noise }
       // The supply boat lies to a mooring in the swell. Rock every part
       // about the same waterline so the deck cargo stays fixed to the hull.
-      vertex(`
-        vec3 q = position - vec3(8., -5.7, -68.);
+      vertex(
+        `
+        vec3 pivot = position.z>0. ? vec3(22.,-5.7,34.5) : vec3(8.,-5.7,-68.);
+        vec3 q = position - pivot;
+          vHull = q;
         float roll=.048*sin(.95*now+.4);
         float pitch=.027*sin(1.21*now);
         q.xy=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*q.xy;
         q.yz=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*q.yz;
-        transformed=q+vec3(8., -5.7+.39*sin(1.48*now), -68.);
-      `)
+        transformed=q+pivot+vec3(0.,.39*sin(1.48*now),0.);
+        `,
+        'varying vec3 vHull;',
+      )
+      // Keep salt streaks in hull space as the boat rolls in the swell.
+      shader.fragmentShader =
+        'varying vec3 vHull; uniform sampler2D grainMap;\n' +
+        shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        vec2 hullUv=vHull.xz+vec2(.36,-.65)*vHull.y;
+        float grit=texture2D(grainMap,hullUv*.226).r;
+        float salt=texture2D(grainMap,hullUv*.049).r;
+        diffuseColor.rgb*=vec3(.81,.83,.84)+grit*.22+salt*.11;
+        diffuseColor.rgb*=.83+.17*smoothstep(.59,2.76,vHull.y);
+      `,
+        )
     } else if (finish === 'train') {
       shader.uniforms.front = {
         get value() {

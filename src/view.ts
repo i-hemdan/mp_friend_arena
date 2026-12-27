@@ -16,6 +16,7 @@ import {
   type Body,
 } from './physics.ts'
 import { teams, weaponOf, weapons, type Player, type State, type Shot, type Weapon } from './rules.ts'
+import { arrivals } from './models/arrival.ts'
 import { operative } from './models/operative.ts'
 import { model, mounts } from './models/weapons.ts'
 import { FirstPerson } from './models/firstPerson.ts'
@@ -87,6 +88,7 @@ export class View {
   private clearMap?: () => void
   private arenaTime = new T.Uniform(0)
   private props = group(this.scene)
+  private signal?: ReturnType<typeof arrivals>
   private agents = new Map<string, ReturnType<typeof character>>()
   private pads: T.Group[] = []
   private timers: ReturnType<typeof recharge>[] = []
@@ -133,6 +135,7 @@ export class View {
     this.effects.reset()
     this.motion = new Motion()
     this.props.clear()
+    this.signal = arrivals(maps[s.map], this.props)
     this.agents.clear()
     this.life = -1
     this.zoom = 0
@@ -333,6 +336,7 @@ export class View {
     this.camera.updateMatrixWorld()
     this.actors(s, me, dt, contact)
     this.items(s, me)
+    this.signal?.(s.wave?.inbound, s.time)
     if (me.hp) this.fp.update(me, this.zoom, s.time, dt, m)
     this.effects.update(s, me, this.camera, shot => this.outlet(shot, me), contact)
     this.renderer.clear()

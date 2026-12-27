@@ -242,6 +242,62 @@ export async function feedback(browser: Browser) {
       return sounds.slice(start).filter(name => name.startsWith('voice-'))
     })
     assert.deepEqual(lines, ['voice-holdout', 'voice-warden', 'voice-complete'])
+    const raid = await page.evaluate(async () => {
+      const root = '/src/'
+      const { ArenaAudio } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
+      const { Match } = (await import(root + 'game.ts')) as typeof import('../src/game.ts')
+      const { sounds } = Reflect.get(window, 'probe') as { sounds: string[] }
+      const start = sounds.length
+      const audio = new ArenaAudio()
+      const { state } = new Match([{ name: 'Host', id: 'one', bot: false }], {
+        map: 'storm',
+        mode: 'holdout',
+      })
+      const me = state.players[0],
+        wave = state.wave!
+      wave.startsAt = 0
+      const frame = (time: number) => {
+        state.time = time
+        audio.update(state, me, 0, true)
+        audio.update(state, me, 0, true)
+      }
+      frame(6.5)
+      wave.shout = { x: me.x + 3, y: 1.6, z: me.z, clip: 'raid-mark', at: 6.94 }
+      wave.inbound = { x: 0, y: 0, z: 0, at: 7.92, since: 7, gate: 0 }
+      frame(7)
+      wave.inbound = undefined
+      me.breakTime = me.hurtTime = 8
+      me.overshield = 0
+      frame(8)
+      me.overshield = 2
+      frame(10.3)
+      me.overshield = 7
+      frame(10.425)
+      me.overshield = 3
+      me.hurtTime = 10.5
+      frame(10.5)
+      me.overshield = 5
+      frame(12.8)
+      me.overshield = 100
+      frame(15.18)
+      wave.shout = { ...wave.shout, at: 13, clip: 'raid-push' }
+      wave.inbound = { x: 0, y: 0, z: 0, at: 16.91, since: 15.99, gate: 1 }
+      frame(16)
+      audio.stop()
+      return sounds.slice(start).filter(name => /^(entry|raid|layer)-/.test(name))
+    })
+    assert.deepEqual(raid, [
+      'raid-mark',
+      'entry-lift',
+      'layer-break',
+      'layer-charge',
+      'layer-charge',
+      'layer-full',
+      'entry-boat',
+    ])
+    console.log(
+      'Holdout audio passed charge interruption, stale orders, both approaches and repeated snapshots.',
+    )
     console.log(
       'Announcer opening, independent mute, priority override, result and snapshot deduplication passed.',
     )

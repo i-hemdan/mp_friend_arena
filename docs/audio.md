@@ -1,6 +1,6 @@
 # Combat and arena audio
 
-All playback uses local PCM WAV files, the native Web Audio graph and the game’s master volume. The [98-file bank](../public/audio) includes 23 combat and movement edits, eleven arena effects, the reload and equip cues, 20 footstep and crawl takes and 42 original voice lines.
+All playback uses local PCM WAV files, the native Web Audio graph and the game’s master volume. The [134-file bank](../public/audio) includes 42 announcer lines, 29 raider calls, seven Holdout shield and entrance cues, combat, movement and arena sounds.
 
 ## Announcer
 
@@ -14,6 +14,14 @@ The announcer uses two original spoken takes from Sound. Each line has a separat
 | Holdout | [Heavy inbound](../public/audio/voice-heavy.wav) · [The Warden approaches](../public/audio/voice-warden.wav) · [All waves cleared](../public/audio/voice-complete.wav) |
 
 The [host](../src/announcer.ts) records numbered events in a short history. Clients skip stale or duplicate entries, keep personal callouts private and play one voice at a time. Results can interrupt lower-priority lines. Spectator audio follows the living teammate on screen while the viewer keeps their own medal history.
+
+## Holdout cues
+
+Four additional voices perform the [raider calls](../src/raids.ts). They play from a position in the world and fade behind obstacles. A captain can call for a [flank](../public/audio/raid-flank.wav). A recruit can [panic](../public/audio/raid-run.wav) when its leader falls. The Warden [warns before firing](../public/audio/raid-time.wav). The voices duck while the announcer speaks. The Announcer control adjusts the announcer independently of the squad.
+
+The player hears the overshield [break](../public/audio/layer-break.wav), [charge](../public/audio/layer-charge.wav) and [reach full strength](../public/audio/layer-full.wav). Taking damage interrupts the charging sound. Switching the spectated player resets the cue history for that meter.
+
+Approach sounds include [train doors](../public/audio/entry-train.wav), [loose stone](../public/audio/entry-stone.wav), a [freight lift](../public/audio/entry-lift.wav) and a [boat](../public/audio/entry-boat.wav). Consecutive attackers using the same approach share a sound for seven seconds. The entrance light and HUD marker still show each warning.
 
 ## Arena sounds
 
@@ -29,7 +37,7 @@ The [host](../src/announcer.ts) records numbered events in a short history. Clie
 | The Grand | `atrium` | The empty room is loudest near the centre of the baths. |
 | Last Stop | `subway` | A low rumble pans along the outbound tracks. |
 | Sun Court | `desert` | Wind rises above the outer walls as the listener climbs the sanctuary. |
-| Stormwatch | `storm` | Driving rain softens under the dispatch building. |
+| Stormwatch | `storm` | Driving rain softens inside the rescue hangar. |
 
 ## Listen
 
@@ -52,7 +60,7 @@ The [host](../src/announcer.ts) records numbered events in a short history. Clie
 3. At close range the shooter hears the weapon immediately. Other players hear the report after a distance-dependent delay. Long shots blend with a distant recording. Occluded sounds lose high frequencies and level.
 4. A near miss requires the listener to be beside a hostile bullet’s unobstructed path. The closest pass across the entire volley supplies the pan, pitch sweep and volume. A bullet stopped before the listener cannot trigger it. Direct hits use a separate impact cue.
 5. The closest material hit supplies the impact. A glancing strike on metal favours a ricochet. The impact delay includes the outward bullet path and the return trip to the listener. A grenade has separate launch and detonation events.
-6. A small bank of filtered, panned delay taps adds reflections. The Vault has a shorter return than Turbine. Last Stop preserves more treble along the tiled platforms, while The Grand has a softer tail. The open court returns a distant reflection. Rain dominates the exposed rescue platform until you cross under dispatch. A compressor limits busy volleys before the volume control. A small output trim leaves room for overlapping transients. Pausing clears pending voices and disconnects the returns.
+6. A small bank of filtered, panned delay taps adds reflections. The Vault has a shorter return than Turbine. Last Stop preserves more treble along the tiled platforms, while The Grand has a softer tail. The open court returns a distant reflection. Rain dominates the exposed rescue platform until you enter the north hangar. A compressor limits busy volleys before the volume control. A small output trim leaves room for overlapping transients. Pausing clears pending voices and disconnects the returns.
 
 ## Recordings and edits
 

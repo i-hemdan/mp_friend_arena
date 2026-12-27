@@ -113,6 +113,16 @@ async function enter(page: Page) {
     () => document.pointerLockElement && document.querySelector('#ammo b')?.textContent,
   )
 }
+async function checkLayer(page: Page) {
+  await page.waitForSelector('#overshield')
+  for (const id of ['health', 'overshield']) {
+    assert.equal(await page.textContent('#' + id + ' b'), '100')
+    const bounds = await page
+      .locator('#' + id + ' meter')
+      .evaluate(m => [(m as HTMLMeterElement).max, (m as HTMLMeterElement).value])
+    assert.deepEqual(bounds, [100, 100])
+  }
+}
 async function leave(page: Page) {
   await page.keyboard.press('Escape')
   await page.click('#exit')
@@ -120,6 +130,7 @@ async function leave(page: Page) {
 }
 async function exercise(page: Page) {
   await page.waitForFunction(() => !document.querySelector('#info')?.textContent?.startsWith('Waiting'))
+  assert.ok(await page.locator('#overshield').isHidden())
   await page.keyboard.press('2')
   await page.keyboard.press('z')
   await page.waitForFunction(
@@ -305,6 +316,7 @@ async function solo() {
     await page.keyboard.press('Escape')
     await enter(page)
     await page.waitForFunction(() => document.querySelector('#goal')?.textContent?.includes('Wave 1 / 9'))
+    await checkLayer(page)
     await page.waitForFunction(
       () => document.querySelector('#goal')?.textContent?.includes('left'),
       undefined,
@@ -488,6 +500,7 @@ async function peers() {
   assert.equal(await host.locator('.step b').innerText(), '0')
   await enter(host)
   await enter(guest)
+  await Promise.all([checkLayer(host), checkLayer(guest)])
   await guest.waitForFunction(
     () => document.querySelector('#goal')?.textContent?.includes('left'),
     undefined,
@@ -497,6 +510,7 @@ async function peers() {
   await late.waitForSelector('dialog #start')
   assert.match(await late.innerText('dialog'), /Join the defenders/i)
   await enter(late)
+  await checkLayer(late)
   await late.keyboard.down('Tab')
   await late.waitForSelector('#board .you')
   assert.equal(await late.locator('#board .score:not(.heading)').count(), 3)
@@ -508,6 +522,25 @@ async function peers() {
   await guest.waitForSelector('#copy')
   assert.equal(await host.locator('.step b').innerText(), '0')
   assert.equal(await host.locator('.member').count(), 3)
+  // Return the same clients to a competitive match. There must be no
+  // shield meter or extra durability from the previous Holdout session.
+  await host.click('#mode-ffa')
+  await guest.waitForSelector('#mode-ffa')
+  await enter(host)
+  await enter(guest)
+  await enter(late)
+  for (const page of [host, guest, late]) {
+    await page.waitForFunction(
+      () =>
+        document.querySelector('#goal')?.textContent &&
+        !document.querySelector('#goal')?.textContent?.includes('Wave'),
+    )
+    assert.ok(await page.locator('#overshield').isHidden())
+  }
+  await host.keyboard.press('Escape')
+  await host.click('#return')
+  await late.waitForSelector('#copy')
+  await guest.waitForSelector('#copy')
   await host.click('#leave')
   await host.click('#close-lobby')
   await guest.waitForFunction(() => document.querySelector('dialog h2')?.textContent === 'Unable to play')

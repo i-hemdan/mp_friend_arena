@@ -1,11 +1,10 @@
 import * as T from 'three'
-import { sequence } from './weathering.ts'
+import { noise, sequence, underRoof } from './weathering.ts'
 import { Stage, half, sides, type XYZ } from './stage.ts'
 import { steel, dark, gold } from './structure.ts'
-import { noise } from './weathering.ts'
 
 // The rain follows a common wind vector with variation in drop speed.
-// Clip under the dispatch roof, including when viewed from outside.
+// Clip under the hangar or bridge, including when viewed from outside.
 function rain(s: Stage) {
   const rand = sequence(797)
   const g = new T.InstancedBufferGeometry()
@@ -13,7 +12,7 @@ function rain(s: Stage) {
   g.setIndex(quad.index)
   g.setAttribute('position', quad.attributes.position)
   const offsets = []
-  for (let i = 0; i < 4400; i++) offsets.push(rand(), rand(), rand(), rand())
+  for (let i = 0; i < 7850; i++) offsets.push(rand(), rand(), rand(), rand())
   g.setAttribute('drift', new T.InstancedBufferAttribute(new Float32Array(offsets), 4))
   g.instanceCount = offsets.length / 4
   const mat = new T.ShaderMaterial({
@@ -27,8 +26,8 @@ function rain(s: Stage) {
       varying float fade;
       void main() {
         float age = fract(drift.y + clock*(.88 + .36*drift.w));
-        vec3 center = vec3(drift.x*55. - 30. + age*6., (1.-age)*15., drift.z*61. - 30.5 + age*1.56);
-        bool covered = center.y < 5.62 && abs(center.z - 10.) < 3.06 && abs(center.x)<8.8;
+        vec3 center = vec3(drift.x*81. - 43. + age*6., (1.-age)*15., drift.z*94. - 47.5 + age*1.56);
+        bool covered = ${underRoof('center')};
         float dist = distance(cameraPosition,center);
         fade = (covered ? 0. : 1.) * smoothstep(.84,3.,dist) * (1.-smoothstep(14.,32.,dist)) * (.15 + drift.w*.34);
         vec3 dir = vec3(-.4,1.,-.104)*(.24+drift.w*.43);
@@ -85,6 +84,13 @@ function ocean(s: Stage) {
         water+=vec3(.028,.01,.009)*smoothstep(.57,.88,n);
         float crest=smoothstep(.37,.67,sea.y+5.7+waves*.34-.12);
         water+=vec3(.106,.24,.32)*crest*smoothstep(.38,.86,waves);
+        // Churn around the boarding cutter, then dissipate in its wake.
+        vec2 boat=p-vec2(22.,34.5);
+        float wake=1.-smoothstep(.3,2.6,abs(length(boat/vec2(3.5,1.)) - 1.84 - n*.57));
+        float drift=1.-smoothstep(0.,4.,abs(boat.y)-max(0.,boat.x-6.)*.13);
+        float wash=smoothstep(3.,9.,boat.x)*(1.-smoothstep(10.,32.,boat.x))*drift;
+        float spray=texture2D(grain,boat*vec2(.061,.137)-vec2(.1*clock,0.)).r;
+        water+=vec3(.45,.82,.97)*(wake+wash*.67)*smoothstep(.31,.8,spray);
         vec2 v=p-cameraPosition.xz;
         float d=max(length(v),.001);
         vec2 ray=v/d;
@@ -229,8 +235,8 @@ export function offshore(s: Stage) {
   ocean(s)
   rain(s)
   supplyBoat(s)
-  crane(s, 29.7, -3, -0.804, 19)
-  crane(s, -34, 18, -2.78, 15)
+  crane(s, 40.1, 1.5, -0.804, 19)
+  crane(s, -40, 21, -2.78, 15)
   for (const [x, z, yaw] of [
     [-42, -55, 0.34],
     [63, -47, -0.78],
@@ -238,12 +244,4 @@ export function offshore(s: Stage) {
     [-66, -9, 1.43],
   ])
     rig(s, x, z, yaw)
-  for (let i = 0; i < 4; i++) {
-    const spawn = i % 2 ? 23.67 : 28.71
-    s.at([0, 0, 0], i * half, () => {
-      // The outer belting and service deck can be seen from the ramps.
-      s.box(0, -0.79, spawn, 46 + (i % 2) * 10, 0.48, 2.78, steel, 'plate')
-      s.box(0, -1.11, spawn + 1.24, 46 + (i % 2) * 10, 0.267, 0.34, gold)
-    })
-  }
 }

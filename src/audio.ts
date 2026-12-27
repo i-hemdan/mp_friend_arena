@@ -1,3 +1,5 @@
+import { chargeDelay, overshieldMax } from './holdout.ts'
+import { squadSounds } from './raids.ts'
 import { inCurrent } from './cycles.ts'
 import { Commentary, voiceKeys, type Call } from './announcer.ts'
 import { ambience, alertAt, type Ambience } from './soundscape.ts'
@@ -37,6 +39,14 @@ export const soundFiles = [
   'subway',
   'storm',
   'desert',
+  'layer-break',
+  'layer-charge',
+  'layer-full',
+  'entry-train',
+  'entry-stone',
+  'entry-lift',
+  'entry-boat',
+  ...squadSounds,
   ...voiceKeys.map(k => 'voice-' + k),
   ...Object.values(weapons).map(w => w.sound),
   ...Object.values(materials),
@@ -86,6 +96,8 @@ type Previous = Pick<
   | 'landTime'
   | 'hp'
   | 'sprinting'
+  | 'overshield'
+  | 'breakTime'
 >
 type Spatial = {
   pan?: number
@@ -212,6 +224,13 @@ export class ArenaAudio {
   private generation = 0
   private rustleAfter = 0
   private warning = -1
+  private lastShout = -1
+  private lastGate = -1
+  private gateAt = -10
+  private speaker?: AudioBufferSourceNode
+  private charging?: AudioBufferSourceNode
+  private chargeAt = -1
+  private listening = ''
   private bed?: {
     clip: Ambience['clip']
     source: AudioBufferSourceNode
@@ -345,6 +364,80 @@ export class ArenaAudio {
     this.voices.add(src)
     src.onended = () => this.voices.delete(src)
     src.start(context.currentTime + delay)
+    return src
+  }
+
+  // The host supplies a single time-stamped call and a short entrance cue.
+  // Listen from the spectated body. Never replay stale calls on resume.
+  private holdout(plan: Plan, s: State, me: Player, eye: Position, yaw: number, active: boolean) {
+    const { shout, inbound } = s.wave!
+    const playing = active && !s.winner && !s.waiting.length
+    if (!playing) {
+      this.speaker?.stop()
+      this.speaker = undefined
+    }
+    if (shout && shout.at > this.lastShout) {
+      this.lastShout = shout.at
+      if (playing && s.time - shout.at < 0.45) {
+        const duck = context && this.speaking && this.speaking.end > context.currentTime ? 0.45 : 1
+        const gain = 0.73 * duck * distanceGain(gap(eye, shout), 68)
+        if (gain > 0.025) {
+          this.speaker?.stop()
+          this.speaker = this.play(shout.clip, gain, {
+            pan: panFrom(me, yaw, shout),
+            blocked: !visible(plan, eye, shout),
+            wet: 0.34,
+          })
+        }
+      }
+    }
+    if (
+      inbound &&
+      inbound.since > this.gateAt &&
+      (inbound.gate !== this.lastGate || inbound.since - this.gateAt > 7)
+    ) {
+      this.lastGate = inbound.gate
+      this.gateAt = inbound.since
+      if (playing && s.time - inbound.since < 0.38) {
+        const gate = plan.front!.gates[inbound.gate]
+        this.play('entry-' + gate.cue, 0.23 + 0.17 * distanceGain(gap(me, gate.mouth), 50), {
+          pan: panFrom(me, yaw, gate.mouth),
+          rate: 0.97 + Math.random() * 0.06,
+          wet: 0.61,
+        })
+      }
+    }
+    const prev = this.prev.get(me.id)
+    const changed = this.listening !== me.id || !prev || me.spawnTime !== prev.spawnTime
+    this.listening = me.id
+    const level = me.overshield
+    if (
+      !playing ||
+      changed ||
+      !me.hp ||
+      level === undefined ||
+      level >= overshieldMax ||
+      me.hurtTime !== prev.hurtTime
+    ) {
+      this.charging?.stop()
+      this.charging = undefined
+      this.chargeAt = -1
+    }
+    if (!playing || changed || level === undefined || prev.overshield === undefined || s.wave!.startsAt)
+      return
+    if (me.breakTime !== undefined && me.breakTime !== prev.breakTime && s.time - me.breakTime < 0.35)
+      this.play('layer-break', 0.44)
+    if (!me.hp) return
+    if (level === overshieldMax && prev.overshield < level) this.play('layer-full', 0.18)
+    else if (
+      this.chargeAt !== me.hurtTime &&
+      level < overshieldMax - 8 &&
+      level > prev.overshield &&
+      s.time - me.hurtTime >= chargeDelay
+    ) {
+      this.chargeAt = me.hurtTime
+      this.charging = this.play('layer-charge', 0.19)
+    }
   }
 
   private shot(plan: Plan, s: State, me: Player, eye: Position, yaw: number, shot: Shot) {
@@ -436,6 +529,7 @@ export class ArenaAudio {
       eye = eyeOf(me)
     // Spatial audio follows the camera. Personal medals stay with the viewer.
     this.narrate(s, viewer, active, announcer)
+    if (s.wave) this.holdout(plan, s, me, eye, yaw, active)
     if (active && context) {
       this.room ??= new RoomTone(context)
       this.room.set(plan, eye)
@@ -486,6 +580,8 @@ export class ArenaAudio {
         landTime,
         hp,
         sprinting,
+        overshield: p.overshield,
+        breakTime: p.breakTime,
       })
       if (!active || !old || p.spawnTime !== old.spawnTime) continue
       const self = p === me

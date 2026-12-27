@@ -69,6 +69,30 @@ export function checkArt() {
       }
     }
     if (plan.id === 'switchyard') for (const x of [-7.05, 7.05]) checkPassage(x, -3, 3)
+    if (plan.id === 'metro') {
+      for (const x of [-5.9, 10.15]) checkPassage(x, -26, -19)
+      for (const h of [poses.stand.eye, poses.crouch.eye]) {
+        ray.set(new T.Vector3(-11, h, 3.5), new T.Vector3(1, 0, 0))
+        ray.far = 16
+        if (ray.intersectObjects(meshes, false).length)
+          failures.push('Last Stop obstructed baggage underpass')
+      }
+    }
+    if (plan.id === 'court') checkPassage(-18, -20, -14)
+    if (plan.id === 'storm') {
+      ray.set(new T.Vector3(3, poses.crouch.eye, -24.5), new T.Vector3(0, 0, 1))
+      ray.far = 5
+      if (ray.intersectObjects(meshes, false).length) failures.push('Stormwatch tail blocks crouched travel')
+      for (const [z, y] of [
+        [-6, 1],
+        [7, 1],
+        [0.5, 1],
+      ]) {
+        ray.set(new T.Vector3(0, y, z), new T.Vector3(0, -1, 0))
+        ray.far = 5
+        if (ray.intersectObjects(meshes, false).length) failures.push('Stormwatch water filled at ' + z)
+      }
+    }
     if (plan.id === 'turbine') {
       // Sample both warning bands, their corner joints and the adjoining
       // floor. Two upward faces at the same height flicker from the gallery.

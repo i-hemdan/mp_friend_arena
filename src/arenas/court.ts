@@ -3,6 +3,7 @@ import type { Block } from '../maps/plan.ts'
 import { Stage, half, sides, type XYZ } from './stage.ts'
 import { arch, palm, paving, sheet } from './detail.ts'
 import { sequence } from './weathering.ts'
+import { perimeter } from './front.ts'
 import { faces, shell } from './structure.ts'
 
 const honey = 0xffdea3,
@@ -39,7 +40,7 @@ function pillar(s: Stage, h: number, r: number) {
   s.cut(0, h - 0.18, 0, 2.56 * r, 0.36, 2.56 * r, 0.13, limestone, stone)
 }
 
-// Chipped free-standing blocks, rather than a single rectangular stump.
+// Chipped masonry with a dark mortar core behind the joints.
 function rubbleWall(s: Stage, b: Block) {
   const rand = sequence(1300 + Math.round(12 * b.x + 17 * b.z))
   const across = b.w > b.d,
@@ -48,6 +49,7 @@ function rubbleWall(s: Stage, b: Block) {
   s.at([b.x, b.bottom, b.z], across ? 0 : half, () => {
     const h = b.top - b.bottom,
       rows = Math.max(1, Math.round(h / 0.83))
+    s.box(0, (h - 0.16) * 0.5, 0, l - 0.17, h - 0.16, d - 0.17, 0xb58a58, stone)
     for (let i = 0; i < rows; i++) {
       let x = -l / 2
       while (x < l / 2 - 0.03) {
@@ -85,7 +87,8 @@ function rubbleWall(s: Stage, b: Block) {
 }
 
 function needle(s: Stage, b: Block) {
-  const { x, z, w, top: h } = b
+  const { x, z, top: h } = b
+  const w = Math.min(b.w, b.d)
   const base = w * 0.48,
     peak = h - 0.55 * w
   s.cut(x, 0.29, z, w, 0.58, w, 0.085, honey, stone)
@@ -141,62 +144,100 @@ function sanctuary(s: Stage, b: Block) {
   const { x, z, w, d, bottom: y, top } = b
   if (b.kind === 'deck') {
     shell(s, b, 0xfff4d7, stone)
-    for (let i = 0; i < 4; i++)
-      s.at([0, top, 0], i * half, () => {
-        for (const side of sides) {
-          s.box(4.45 * side, -0.21, 6.531, 4.12, 0.32, 0.08, jade)
-          s.box(4.45 * side, -0.43, 6.529, 4.12, 0.085, 0.065, gold)
-        }
-        s.box(0, -0.055, 6.45, 12.75, 0.18, 0.21, limestone, 'granite')
+    faces(s, b, length => {
+      s.box(0, top - 0.24, 0.004, length - 0.06, 0.31, 0.071, jade)
+      s.box(0, top - 0.43, 0.009, length - 0.09, 0.057, 0.062, gold)
+      s.box(0, top - 0.05, -0.016, length - 0.035, 0.14, 0.131, limestone, 'granite')
+    })
+    if (w > 20) {
+      s.at([-4.5, top, 25], 0, () => {
+        for (const [r, t, c] of [
+          [4.24, 0.068, bronze],
+          [4.04, 0.026, jade],
+          [1.44, 0.07, jade],
+          [1.61, 0.035, gold],
+        ])
+          s.ring(0, 0.012, 0, r, t, c, true, 'paint', 64)
+        for (let i = 0; i < 24; i++)
+          s.at([0, 0, 0], (Math.PI * i) / 12, () => {
+            const l = i % 2 ? 1.76 : 1.19
+            s.mesh(
+              new T.ConeGeometry(0.13, l, 4).rotateX(half).translate(0, -0.02, 1.73 + l * 0.5),
+              i % 2 ? bronze : jade,
+            )
+          })
       })
-    for (const [r, t, color] of [
-      [4.24, 0.084, bronze],
-      [4.04, 0.026, jade],
-      [1.44, 0.07, jade],
-      [1.61, 0.035, gold],
-    ])
-      s.ring(0, top + 0.019, 0, r, t, color, true, 'paint', 64)
-    for (let i = 0; i < 24; i++)
-      s.at([0, top, 0], (Math.PI * i) / 12, () => {
-        const l = i % 2 ? 1.76 : 1.19
-        s.mesh(
-          new T.ConeGeometry(0.156, l, 4).rotateX(half).translate(0, -0.018, 1.73 + l * 0.5),
-          i % 2 ? bronze : jade,
-        )
-      })
+      for (const u of [-16.5, 7.5]) {
+        s.flat(u, top + 0.009, 23.1, 3.6, 6.8, 0xeee6d8, 'carpet')
+        s.flat(u, top + 0.012, 32.75, 3.6, 6.55, 0xf6feeb, 'carpet', Math.PI)
+      }
+    } else {
+      for (const side of sides) s.box(x + side * (w / 2 - 0.51), top + 0.009, z, 0.2, 0.019, d - 0.23, jade)
+      s.flat(x, top + 0.011, z, 2.55, 2.55, 0xfce8ba, 'solar')
+    }
     return
   }
   if (b.up) {
     shell(s, b, 0xfff8da, stone)
-    s.at([x, 0, z], { N: Math.PI, S: 0, E: half, W: -half }[b.up], () => {
-      // Thin nosings follow the continuous collision ramp.
-      for (let i = 1; i < 15; i++) {
-        const t = i / 15
-        s.box(0, t * top + 0.006, 6 * t - 3, 4.79, 0.065, 0.094, i % 5 ? 0xf9cd91 : bronze, 'concrete')
+    s.at([x, 0, z], b.up === 'N' ? Math.PI : 0, () => {
+      const n = 18
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n
+        s.box(
+          0,
+          u * top - 0.049,
+          d * (u - 0.5),
+          w - 0.21,
+          0.19,
+          d / n + 0.006,
+          i % 6 ? 0xffe7b8 : 0xf5c682,
+          stone,
+        )
+        s.box(
+          0,
+          u * top + 0.021,
+          d * (u - 0.5) - d / n / 2,
+          w - 0.22,
+          0.052,
+          0.043,
+          i % 6 ? 0xdeab6e : bronze,
+        )
       }
-      for (const side of sides)
-        s.beam([side * 2.24, 0.01, -3], [side * 2.24, top + 0.01, 3], 0.18, limestone, 0.15)
+      for (const side of sides) {
+        s.beam(
+          [side * (w * 0.5 - 0.14), 0.03, -d * 0.5],
+          [side * (w * 0.5 - 0.14), top + 0.03, d * 0.5],
+          0.28,
+          limestone,
+          0.18,
+        )
+        s.beam(
+          [side * (w * 0.5 - 0.16), 0.126, -d * 0.5],
+          [side * (w * 0.5 - 0.16), top + 0.126, d * 0.5],
+          0.078,
+          jade,
+          0.046,
+        )
+      }
     })
     return
   }
   const h = top - y
   s.cut(x, y + h * 0.47, z, w * 0.94, h * 0.92, d * 0.94, 0.1, limestone, stone)
-  s.cut(x, y + h - 0.12, z, w, 0.24, d, 0.075, old, 'granite')
-  s.cut(x, y + h - 0.29, z, w * 0.98, 0.12, d * 0.98, 0.04, jade)
+  s.cut(x, top - 0.12, z, w, 0.24, d, 0.075, old, 'granite')
+  s.cut(x, top - 0.29, z, w * 0.98, 0.12, d * 0.98, 0.04, jade)
   faces(s, b, l => {
     if (l < 1.5) return
-    const count = Math.floor(l / 0.75)
-    for (let j = 0; j < count; j++)
-      s.panel(((j + 0.5) / count - 0.5) * l, h * 0.38, 0.008, 0.5, 0.5, honey, 'solar')
+    const n = Math.floor(l / 0.75)
+    for (let j = 0; j < n; j++) s.panel(((j + 0.5) / n - 0.5) * l, h * 0.38, 0.008, 0.5, 0.5, honey, 'solar')
   })
 }
-
 // The ring hangs from four independent fabric panels. Their catenary and
-// central opening leave a pool of direct sunlight on the launcher below.
+// central opening leave a pool of direct sunlight on the sanctuary floor.
 function canopy(s: Stage) {
   const pin = (i: number): XYZ => [
     Math.cos(i * half + Math.PI / 4) * 7.64,
-    i % 2 ? 6.15 : 8.1,
+    i % 2 ? 7.58 : 8.1,
     Math.sin(i * half + Math.PI / 4) * 7.64,
   ]
   for (let i = 0; i < 4; i++) {
@@ -234,69 +275,159 @@ function canopy(s: Stage) {
     })
 }
 
-function gate(s: Stage, i: number) {
-  s.at([0, 0, 0], i * half, () => {
-    for (const side of sides) {
-      s.at([6 * side, 0, 15.8], 0, () => pillar(s, 6.5, 1.02))
-      // Pennants hang on the outside of each gateway.
-      s.at([6 * side, 0, 15.8], Math.PI, () => {
-        s.rod([-0.92, 6.09, 1.36], [0.92, 6.09, 1.36], 0.051, bronze)
-        sheet(
-          s,
-          14,
-          8,
-          (u, v) => [
-            (u - 0.5) * 1.66,
-            3.78 + 2.31 * v,
-            1.375 + 0.069 * Math.sin(13 * u + v * 2) + 0.26 * square(1 - v),
-          ],
-          0xffffed,
-          'wing',
-          true,
-        )
+function banner(s: Stage, h: number, width: number) {
+  const drop = width * 1.68
+  s.rod([-width * 0.61, h, 0.14], [width * 0.61, h, 0.14], 0.048, bronze)
+  sheet(
+    s,
+    14,
+    8,
+    (u, v) => [
+      (u - 0.5) * width,
+      h - drop * (1 - v),
+      0.16 + 0.066 * Math.sin(13 * u + v * 2) + 0.23 * square(1 - v),
+    ],
+    0xffffed,
+    'wing',
+    true,
+  )
+}
+
+// The aqueduct has a flat lintel at the actual impact height and a broken
+// second course above it. The narrow shaded walk runs underneath.
+function arcade(s: Stage, b: Block) {
+  s.at([b.x, b.bottom, b.z], 0, () => {
+    const w = b.w
+    s.box(0, 1.12, 0, w, 2.24, b.d, old, stone, true)
+    for (const k of sides) {
+      s.at([0, 0, k * 1.05], k === 1 ? 0 : Math.PI, () => {
+        s.box(0, 0.13, 0, w, 0.26, 0.28, honey, stone)
+        s.box(0, 1.91, 0, w, 0.36, 0.26, limestone, stone)
+        s.box(0, 1.65, 0.012, w, 0.15, 0.23, jade)
+        s.tile(0, 0.97, 0.019, w - 0.1, 1.2, 0xffeac0, 'inlay', 8)
+        for (const x of [-4.4, 4.4]) s.at([x, 0, 0.22], 0, () => banner(s, 1.86, 1.12))
       })
     }
-    s.at([0, 0, 15.8], 0, () => {
-      arch(s, 5.94, 10.37, 3.04, 0.69, 1.7, limestone, stone)
-      s.cut(0, 9.25, 0, 1.71, 1.69, 1.93, 0.1, honey, stone)
-      for (const k of sides) {
-        s.at([0, 0, k * 0.991], k > 0 ? 0 : Math.PI, () => {
-          s.panel(0, 9.22, 0.034, 1.54, 1.54, 0xffffff, 'solar')
-          s.box(0, 9.22, 0.001, 1.61, 1.61, 0.055, bronze)
-        })
-        for (const d of [0, 0.68]) {
-          const arc: XYZ[] = Array.from({ length: 25 }, (_, i) => [
-            (5.185 + d) * Math.cos((i * Math.PI) / 24),
-            5.94 + (3.04 + d) * Math.sin((i * Math.PI) / 24),
-            0.867 * k,
-          ])
-          s.pipe(arc, d ? 0.116 : 0.071, d ? 0x297878 : bronze, 'paint', 6, 32)
-        }
-      }
-    })
-    for (let j = 0; j < 8; j++) {
-      const length = 6.125,
-        x = (j - 3.5) * length
-      s.cut(x, 0.634, 25.04, length - 0.016, 1.27, 1.08, 0.09, honey, stone)
-      s.cut(x, 1.283, 25.01, length - 0.018, 0.13, 1.09, 0.054, old, 'granite')
-      if ((i + j) % 3 === 1) continue
-      s.cut(x, 1.61, 25.36, 1.57, 0.66, 1.62, 0.08, limestone, stone)
-      const h = (i + j) % 2 ? 4 : 2.8
-      s.rod([x, 1.92, 25.36], [x, h, 25.36], 0.56, honey, 'granite', 10, 0.48)
-      s.cut(x, h + 0.13, 25.36, 1.26, 0.3, 1.26, 0.065, old, stone)
+    for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * 3.46
+      s.cut(x, 3.18, 0, 0.86, 2, 0.98, 0.09, honey, stone)
+      if (i !== 3) s.at([x + 1.73, 0, 0], 0, () => arch(s, 4.14, 2.67, 1.55, 0.42, 0.99, limestone, stone, 9))
     }
+    s.cut(0, 6.25, 0, w + 0.59, 0.53, 1.33, 0.08, honey, stone)
+    for (const side of sides) s.box(0, 6.75, 0.56 * side, w + 0.59, 0.48, 0.24, old, stone)
   })
 }
 
-// Terraces, aqueducts and palm groves beyond the movement boundary.
+function rim(s: Stage) {
+  const rand = sequence(719)
+  perimeter(s, (w, index, edge, mid) => {
+    const back = mid.z === 38.5
+    const face = mid.x > 12 && mid.z < 9 && !edge && w > 5
+    if (edge) {
+      const y = back ? 2.25 : 0
+      s.box(0, y + 0.625, -0.28, w, 1.25, 0.56, old, stone)
+      s.cut(0, y + 1.236, -0.283, w - 0.03, 0.215, 0.66, 0.05, honey, stone)
+      const n = Math.floor(w / 5)
+      for (let j = 0; j < n; j++) {
+        const u = ((j + 0.5) / n - 0.5) * w
+        if (back || j % 2) {
+          s.at([u, y, -0.82], 0, () => pillar(s, back ? 7.25 : 4.7, 0.71))
+          if (back && j % 2 === 1) s.at([u, y, 0.01], 0, () => banner(s, 6.42, 1.71))
+        } else palm(s, u, -1.4, 7 + rand() * 4, 120 + index + j * 6, 0.9)
+      }
+      if (back) {
+        s.cut(0, 9.91, -0.84, w + 0.32, 0.87, 2, 0.16, limestone, stone)
+        s.box(0, 9.88, 0.19, w, 0.21, 0.09, jade)
+      }
+      return
+    }
+    if (face || mid.z > 29 || w < 4.1) {
+      // Recessed funerary doors and blind niches are set into the cliff.
+      s.box(0, 6, -0.48, w, 12, 0.95, 0xe9ba8e, stone, true)
+      const h = mid.z > 29 ? 8.6 : 7.89
+      s.box(0, 0.56, 0, w - 0.02, 1.12, 0.22, old, stone)
+      s.cut(0, h, -0.05, w - 0.03, 0.76, 0.73, 0.14, honey, stone)
+      s.box(0, h - 0.51, 0.22, w - 0.04, 0.19, 0.21, jade)
+      for (let i = 0, n = Math.max(1, Math.floor(w / 5.6)); i < n; i++) {
+        const pitch = w / n
+        s.at([pitch * (i + 0.5) - w * 0.5, 0, 0], 0, () => {
+          const door = Math.min(3.45, pitch * 0.65)
+          s.cut(0, 3.27, 0.07, door, 6.54, 0.13, 0.06, 0x7c4b35, stone)
+          s.box(0, 3, 0.146, door * 0.8, 5.96, 0.035, 0x603722, 'wood')
+          for (const k of sides) {
+            s.cut((k * door) / 2, 3.33, 0.15, 0.36, 6.66, 0.36, 0.067, limestone, stone)
+            s.box(0.29 * k * door, 2.8, 0.186, 0.064, 5.6, 0.058, bronze, 'brass')
+            for (const y of [1.1, 2, 3.7, 5.22])
+              s.box(0.22 * k * door, y, 0.201, 0.38 * door, 0.117, 0.063, bronze)
+            s.ring(0.088 * door * k, 2.25, 0.258, 0.147, 0.032, gold, false, 'brass', 12)
+          }
+          s.cut(0, 6.38, 0.21, door + 0.89, 0.68, 0.43, 0.063, honey, stone)
+          s.tile(0, 6.39, 0.439, door + 0.38, 0.45, 0xffedc6, 'inlay', 3)
+          s.panel(0, 4.51, 0.237, 1.27, 1.27, 0xffdda0, 'solar')
+        })
+      }
+    } else {
+      // Eroded, leaning strata meet exactly at their shared edges. Vary the
+      // profile above head height while keeping the foot of the cut solid.
+      const n = Math.max(5, Math.ceil(w / 0.94)),
+        layers = 7
+      const phase = rand() * 8.9
+      const geometry = new T.PlaneGeometry(w, 1, n, layers * 3)
+      const pos = geometry.attributes.position,
+        uv = geometry.attributes.uv
+      for (let k = 0; k < pos.count; k++) {
+        const u = uv.getX(k),
+          steps = Math.round(uv.getY(k) * layers * 3)
+        const j = Math.floor(steps / 3),
+          l = steps % 3
+        const f = (j + [0, 0.14, 0.88][l]) / layers,
+          x = u * w
+        const end = Math.min(1, x, w - x)
+        const wave = Math.sin(x * 0.88 + phase + f * 0.9) + Math.sin(x * 0.47 + phase + f * 1.45) * 0.91
+        const y = f * (13.1 + end * wave * 0.82) + Math.sin(x * 0.36 + phase) * Math.sin(f * Math.PI) * 0.95
+        const ledge = l === 0 ? -0.085 : l === 1 ? 0.127 : 0.053
+        const bump = 0.025 + ledge + end * (wave * 0.083 + 0.04 * rand()) * (0.51 + Math.min(1, y * 0.24))
+        const v = Math.min(1, Math.max(0, y / 9))
+        pos.setXYZ(k, x - w * 0.5 + end * (rand() - 0.5) * 0.45, y, bump + v * v * end * (0.55 * wave - 0.69))
+        uv.setXY(k, x / 3.8, y / 2.45)
+      }
+      geometry.computeVertexNormals()
+      s.mesh(geometry, index % 3 ? 0xf6ad71 : 0xee995d, 'granite', false, undefined, true)
+      s.box(0, 6, -1.79, w, 12, 3.36, 0xd9844d, 'granite')
+      for (let i = 0; i < w / 4.65; i++) {
+        const x = ((i + 0.5) * w) / Math.ceil(w / 4.65) - w * 0.5
+        s.mesh(
+          new T.DodecahedronGeometry(1)
+            .rotateY(rand() * 4.3)
+            .scale(1.95 + rand() * 1.4, 1.82 + rand() * 3.7, 1.71)
+            .translate(x, 11.75, -1.56),
+          0xf6b77c,
+          'granite',
+        )
+        const h = 0.74 + rand() * 1.74
+        s.mesh(
+          new T.DodecahedronGeometry(1)
+            .rotateY(rand() * 4)
+            .scale(1.74, h, 0.46)
+            .translate(x + 0.38, 0.14, -0.19),
+          0xc78656,
+          'granite',
+        )
+        for (let k = 0; k < 3; k++)
+          agave(s, x + rand() * 1.45 - 0.8, 0.11 + rand() * 0.15, 0.4 + rand() * 0.73, rand)
+      }
+    }
+    if (w > 6.2 && index % 2 === 1) palm(s, w * 0.17, -1.95, 5.2 + rand() * 3.8, 330 + index, 0.93, 11.65)
+  })
+}
 function oasis(s: Stage) {
   const rand = sequence(451)
-  s.mesh(new T.PlaneGeometry(158, 158).rotateX(-half).translate(0, -3, 0), 0xe3b47b, 'gravel')
+  s.mesh(new T.PlaneGeometry(220, 220).rotateX(-half).translate(0, -3, 0), 0xe3b47b, 'gravel')
   for (let i = 0; i < 4; i++)
     s.at([0, 0, 0], i * half, () => {
       for (let j = 0; j < 8; j++) {
-        const x = j * 8 - 27,
-          z = 29 + rand() * 4
+        const x = j * 11 - 38,
+          z = 47 + rand() * 4
         palm(s, x, z, 6.9 + rand() * 5.9, 67 + j + i * 99, 0.65 + rand() * 0.41, -2.9)
         for (let k = 0; k < 3; k++) {
           const h = rand() * 5.6
@@ -304,7 +435,7 @@ function oasis(s: Stage) {
             new T.DodecahedronGeometry(1)
               .scale(2 + rand() * 4, h, 3 + rand() * 3)
               .rotateY(rand() * 3)
-              .translate(x + rand() * 5, -3, 35 + rand() * 14),
+              .translate(x + rand() * 5, -3, 54 + rand() * 14),
             0xd8a47b,
             'granite',
           )
@@ -312,7 +443,7 @@ function oasis(s: Stage) {
       }
       for (let j = -4; j <= 4; j++) {
         const x = j * 9.45,
-          z = 53 + i * 3,
+          z = 70 + i * 2,
           h = (i % 2 ? 2 : 6) + (j > -3 && j < 4 ? i * 2 : 0)
         s.cut(x, h * 0.5 - 1.55, z, 9.42, h + 3.02, 5, 0.12, old, stone)
         if ((j + 5 + i) % 4 !== 1) {
@@ -323,7 +454,7 @@ function oasis(s: Stage) {
       }
       if (i === 2) return
       const x = i % 2 ? 14 : -22
-      s.at([x, 0, 42], -0.08, () => {
+      s.at([x, 0, 59], -0.08, () => {
         for (let j = 0; j < 5; j++)
           s.cut(0, 1 + j * 3.3, 0, 16 - j * 1.79, 3.33, 15 - j * 1.74, 0.08, limestone, stone)
         for (const side of sides) s.box(2.9 * side, 17.6, 0, 0.79, 4.7, 3.48, honey, stone)
@@ -452,79 +583,172 @@ function pottery(s: Stage, x: number, z: number, height: number) {
   s.rod([x, height, z], [x, height + 0.004, z], r * 0.36, 0x36161a)
 }
 
+// A thin layer of water remains in the circular mosaic. It catches the
+// sun but does not hide the flush footing or the broken stones around it.
+function cistern(s: Stage) {
+  const x = -5,
+    z = 3
+  paving(s, x, z, 15, 12.75, stone, limestone, 0.012)
+  s.mesh(new T.CircleGeometry(5.6, 60).rotateX(-half).translate(x, 0.022, z), 0xd6c8a7, 'mosaic')
+  for (const [r, w, c] of [
+    [5.51, 0.073, bronze],
+    [5.18, 0.062, jade],
+    [4.41, 0.052, bronze],
+    [4.28, 0.05, jade],
+  ])
+    s.ring(x, 0.027, z, r, w, c, true, 'brass', 64)
+  for (let i = 0; i < 36; i++) {
+    const a = (i * Math.PI) / 18
+    s.at([x, 0.03, z], a, () => {
+      s.box(0, 0, 4.83, 0.067, 0.037, 0.65, jade)
+      if (i % 4 === 1 || i % 9 === 0 || (i > 26 && i < 30)) return
+      s.cut(0, 0.052, 5.88, 0.95, 0.133, 0.47, 0.067, i % 3 ? honey : old, stone)
+    })
+  }
+  const water = new T.Mesh(
+    new T.CircleGeometry(4.21, 64).rotateX(-half),
+    new T.ShaderMaterial({
+      uniforms: { t: s.clock },
+      vertexShader: `varying vec2 st;
+      void main(){st=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `uniform float t;varying vec2 st;
+      void main(){
+        float edge=smoothstep(2.7,4.32,length(st));
+        vec2 p=st*6.;
+        float u=sin(p.x*.74+sin(1.31*p.y+t*.7)+.78*t);
+        float v=sin(p.y+sin(p.x+.32*t)+.53*t);
+        float streak=pow(1.-abs(u*v),10.);
+        vec3 c=mix(vec3(.024,.284,.251),vec3(.17,.54,.45),edge);
+        c+=vec3(.061,.128,.141)*streak+pow(max(0.,u*v),29.)*.27;
+        gl_FragColor=vec4(c,.7);
+        #include <colorspace_fragment>
+      }`,
+      transparent: true,
+      depthWrite: false,
+    }),
+  )
+  water.position.set(x, 0.042, z)
+  s.root.add(water)
+}
+
+function garden(s: Stage, b: Block, rand: () => number) {
+  const { x, z, w, d, top: h } = b
+  s.cut(x, h * 0.5, z, w, h, d, 0.54, 0xffd6a3, stone, 0.14)
+  s.cut(x, h - 0.31, z, w + 0.045, 0.21, d + 0.045, 0.46, jade)
+  s.cut(x, h - 0.034, z, w + 0.13, 0.18, d + 0.13, 0.57, honey, stone)
+  s.cut(x, h + 0.045, z, w - 0.49, 0.14, d - 0.49, 0.44, 0x6a4132, 'gravel')
+  palm(s, x + 0.25, z - 0.1, 6.8 + rand() * 4, Math.round(rand() * 3700), 1.06, h)
+  s.at([x, h + 0.12, z], 0, () => {
+    for (let i = 0; i < 10; i++) {
+      const a = i * 0.628
+      agave(s, Math.cos(a) * w * 0.34, Math.sin(a) * d * 0.34, 0.58 + rand() * 0.85, rand)
+    }
+  })
+}
+
+function dates(s: Stage, seed: number) {
+  const rand = sequence(seed)
+  s.rod([0, 0.01, 0], [0, 0.312, 0], 0.212, 0xca9c60, 'wood', 14, 0.321)
+  for (let j = 0; j < 6; j++)
+    s.ring(0, 0.063 + 0.052 * j, 0, 0.23 + j * 0.019, 0.021, j === 3 ? jade : bronze, true, 'canvas', 14)
+  for (let j = 0; j < 12; j++) {
+    const a = (j * Math.PI) / 6,
+      u = Math.cos(a),
+      v = Math.sin(a)
+    s.rod([u * 0.205, 0.028, v * 0.205], [u * 0.32, 0.31, v * 0.32], 0.012, 0xf6ce8b, 'wood', 5)
+  }
+  s.rod([0, 0.31, 0], [0, 0.386, 0], 0.29, 0x853e1a, 'wood', 12, 0.113)
+  for (let i = 0; i < 42; i++) {
+    const r = 0.271 * Math.sqrt(i / 42),
+      a = i * 2.4
+    s.mesh(
+      new T.IcosahedronGeometry(0.048)
+        .scale(1.29, 0.87, 0.8)
+        .rotateY(rand() * 6)
+        .translate(r * Math.cos(a), 0.391 - r * r * 0.82 + rand() * 0.022, r * Math.sin(a)),
+      [0xd99746, 0x842a14, 0xb45616, 0x72311a][i % 4],
+      'paint',
+    )
+  }
+  s.flat(0, 0.026, 0, 0.86, 0.87, 0x66351e, 'shade')
+}
+
 export function court(s: Stage) {
   const rand = sequence(913)
-  paving(s, 0, 0, 49, 49, 'gravel', 0xffdfab)
-  // The four processional ways are cut where the ramp takes over.
-  for (let i = 0; i < 4; i++) {
-    gate(s, i)
-    s.at([0, 0, 0], i * half, () => {
-      paving(s, 0, 18.5, 8.98, 12, stone, 0xffffe4, 0.012)
-      for (const k of sides) {
-        paving(s, k * 3.46, 9.5, 2.07, 6, stone, 0xffe4bc, 0.012)
-        s.box(k * 4.29, 0.014, 15.5, 0.25, 0.015, 18, old, 'granite')
-        s.box(k * 3.97, 0.016, 15.5, 0.09, 0.013, 18, jade)
-        pottery(s, 4.95 * k, 16.86, 0.87)
-        pottery(s, 5.52 * k, 17.13, 0.58)
-      }
-      // Low windswept dune lips and scatter confined to the feet of masonry.
-      for (const [x, z] of [
-        [-9, 9],
-        [9, 9],
-        [19, 16],
-        [19, -11],
-        [-17, 18],
-        [-6, 16],
-        [6, 16],
-        [0, 18.6],
-        [21.5, 22.3],
-      ]) {
-        s.flat(x, 0.027, z, 5, 3.3, 0x9b552b, 'dirt', rand() * 5)
-        for (let j = 0; j < 11; j++) {
-          const angle = rand() * 6.28,
-            r = 1.31 + rand() * 1.06
-          const size = 0.06 + rand() ** 2 * 0.32
+  paving(s, 0, 0, 83, 77, 'gravel', 0xffdfab)
+  oasis(s)
+  rim(s)
+  cistern(s)
+  for (const b of s.plan.blocks) {
+    if (b.kind === 'edge' || b.model === 'cliff') continue
+    if (b.model === 'obelisk') needle(s, b)
+    else if (b.model === 'arcade') arcade(s, b)
+    else if (b.model === 'planter') garden(s, b, rand)
+    else if (b.model === 'ruin') rubbleWall(s, b)
+    else sanctuary(s, b)
+    if ((b.model === 'ruin' || b.model === 'planter' || b.model === 'obelisk') && b.top > 3) {
+      const ground = b.bottom || (b.x > -23 && b.x < 14 && b.z > 20 ? 2.25 : 0)
+      const x = b.x + b.w * 0.31,
+        z = b.z + b.d * 0.5
+      s.at([x, ground, z], 0, () => {
+        s.flat(0, 0.023, 0, 3.75, 2.68, 0x97552c, 'dirt', rand() * 4.6)
+        for (let j = 0; j < 10; j++) {
+          const a = rand() * 3.14,
+            r = 0.37 + rand() * 0.63,
+            size = 0.074 + rand() ** 2 * 0.28
           s.mesh(
             new T.DodecahedronGeometry(size)
               .rotateZ(rand())
-              .scale(1, 0.48, 0.75)
-              .translate(x + r * Math.cos(angle), 0.018, z + r * Math.sin(angle)),
-            rand() < 0.3 ? 0xb38255 : 0xfbc786,
+              .scale(1, 0.46, 0.76)
+              .translate(r * Math.cos(a), 0.018, r * Math.sin(a)),
+            rand() < 0.28 ? 0x984628 : 0xfbc484,
             'granite',
           )
         }
-      }
-      palm(s, -21.54, 24.95, 9.6 + rand() * 3.8, 191 + i, 1.18)
-      palm(s, 24.96, 10, 8 + rand() * 2.5, 112 + i, 0.89)
-      for (const [x, z] of [
-        [9, 7.65],
-        [7.67, 8.3],
-        [10.34, 9.23],
-        [9.8, 10.33],
-        [17.49, 12],
-        [17.6, 13],
-        [16.93, 11.48],
-        [3.04, 18.5],
-        [-2.35, 17.43],
-        [7.09, 16.8],
-        [5.33, 14.15],
-        [14.64, 13.41],
-        [4.5, 6.78],
-        [-3.8, 6.88],
-      ])
-        agave(s, x, z, 0.45 + rand() * 0.53, rand)
-      s.at([0, 1.04, 0], 0, () => {
-        for (let j = 0; j < 11; j++) agave(s, -23 + j * 4.56, 25.69, 0.67 + rand() * 0.95, rand)
+        if (rand() < 0.7) agave(s, -0.48, 0.15, 0.45 + rand() * 0.62, rand)
+        if (rand() < 0.32) pottery(s, 0.23, 0.17, 0.67)
       })
+    }
+  }
+  for (const [x, z, angle] of [
+    [-14.2, 27.4, Math.PI],
+    [4.3, 27.4, Math.PI],
+    [-14.2, 29.3, 0],
+    [4.3, 29.3, 0],
+  ]) {
+    s.at([x, 2.25, z], angle, () => {
+      for (const side of sides) s.at([side * 3.42, 0, 0.08], 0, () => banner(s, 3.53, 1.46))
+      pottery(s, 2.18, 0.25, 0.92)
+      pottery(s, 1.61, 0.37, 0.57)
+      if (angle) s.at([1.02, 0, 0.41], 0, () => dates(s, Math.round(520 + x)))
     })
   }
-  for (const b of s.plan.blocks) {
-    if (b.kind === 'edge' || b.model === 'pier') continue
-    if (b.model === 'obelisk') needle(s, b)
-    else if (b.model === 'ruin') rubbleWall(s, b)
-    else sanctuary(s, b)
+  for (const [x, z, angle] of [
+    [-16.5, 9.7, 0.04],
+    [7.5, 9.44, 0],
+    [-17, -17, 0],
+    [25, -8, 0.11],
+    [-28, -2, 0.38],
+    [16.8, -21.3, 0],
+  ]) {
+    s.at([x, 0, z], angle, () => {
+      for (let j = 0; j < 5; j++)
+        for (let k = 0; k < 2; k++) {
+          if (rand() > 0.69) continue
+          s.cut(
+            (k - 0.5) * 1.72,
+            -0.076,
+            1.1 - 1.22 * j,
+            1.65,
+            0.196,
+            1.17,
+            0.14,
+            rand() < 0.5 ? 0xf7cd90 : 0xffe2ae,
+            stone,
+          )
+        }
+    })
   }
-  canopy(s)
-  oasis(s)
+  s.at([-4.5, 0, 25], 0, () => canopy(s))
   swifts(s)
 }

@@ -1,3 +1,4 @@
+import type { Rank } from '../raids.ts'
 import { raiders, type Role } from '../holdout.ts'
 import { Kit, XAXIS, ZAXIS, dark, iron, edge, rubber } from './kit.ts'
 
@@ -6,11 +7,21 @@ const enamel = 0xa32a24
 
 // All helmets use the same eye pivot as the underlying operative. Keep the
 // sight slit at eye level and the bulk of the shell inside the head target.
-export function helmet(role: Role) {
+export function helmet(role: Role, rank: Rank) {
   const k = new Kit(),
     tint = raiders[role].tint
   const heavy = role === 'heavy' || role === 'warden'
   const boss = role === 'warden'
+  if (rank === 'captain') {
+    // A raised brass comb and the angled shoulder are visible from behind
+    // a low wall, even if the officer happens to carry a regular's rifle.
+    for (const side of sides) {
+      k.box(0xffc451, [side * 0.062, 0.172, 0.001], [0.047, 0.078, 0.236], [-0.098, 0, side * -0.1])
+      k.box(0xffe195, [side * 0.062, 0.197, -0.121], [0.05, 0.032, 0.022], [0, 0, 0], 'glow')
+    }
+    k.box(0xc95e1b, [0, 0.196, 0.056], [0.078, 0.067, 0.198], [-0.19, 0, 0])
+    k.box(0xffbe36, [0, 0.104, -0.147], [0.205, 0.041, 0.061], [-0.37, 0, 0])
+  }
   if (role === 'runner') {
     k.loft(
       tint,
@@ -99,7 +110,7 @@ export function greave(role: Role) {
   return k.finish()
 }
 
-export function armor(role: Role) {
+export function armor(role: Role, rank: Rank) {
   const k = new Kit(),
     tint = raiders[role].tint
   const heavy = role === 'heavy' || role === 'warden'
@@ -158,6 +169,37 @@ export function armor(role: Role) {
   } else {
     for (const s of sides)
       k.box(tint, [0.144 * s, 0.521, -0.152], [0.065, 0.037, 0.026], [0, 0, -s * 0.16], 'glow')
+  }
+  if (rank === 'captain') {
+    const gold = 0xffb634
+    // Keep the signaling shoulder free. The high pauldron sits on the
+    // weapon side, with paired chevrons on the chest and radio pack.
+    for (const j of [0, 1, 2]) {
+      const x = 0.29 - 0.041 * j
+      k.box(dark, [x, 0.426 + j * 0.082, 0.024], [0.183, 0.137, 0.369], [0, 0, -0.37])
+      k.box(gold, [x + 0.016, 0.46 + j * 0.082, 0.019], [0.195, 0.089, 0.381], [0, 0, -0.37])
+    }
+    k.box(iron, [0.069, 0.441, 0.216], [0.285, 0.378, 0.127])
+    k.tube(dark, [0.19, 0.69, 0.24], 0.011, 0.362, [0, 0, -0.136], 7)
+    for (const sign of sides) {
+      for (const y of [0.404, 0.48]) {
+        k.box(0xffcf59, [sign * 0.079, y, -0.199], [0.154, 0.039, 0.032], [0, 0, sign * -0.44], 'glow')
+        k.box(gold, [0.062 + sign * 0.065, y, 0.286], [0.147, 0.041, 0.027], [0, 0, sign * -0.44], 'glow')
+      }
+    }
+  } else if (rank === 'recruit') {
+    k.loft(
+      0xf6832d,
+      [
+        [0.52, 0.192, 0.215],
+        [0.586, 0.217, 0.196],
+        [0.63, 0.157, 0.149],
+      ],
+      8,
+      'cloth',
+    )
+    for (const kx of [-1, 1])
+      k.box(0xea741f, [kx * 0.103, 0.439, 0.201], [0.084, 0.313, 0.04], [0.158, 0, -kx * 0.36], 'cloth')
   }
   if (!heavy)
     for (const s of sides) k.box(tint, [s * 0.145, 0.432, 0.167], [0.047, 0.164, 0.036], [0, 0, -s * 0.21])

@@ -1,7 +1,25 @@
+import { formation, type Deployment, type Shout } from './raids.ts'
+import type { Lane } from './maps/stronghold.ts'
 import { call, type Line } from './announcer.ts'
 import type { Position, Start } from './maps/plan.ts'
-import { gap } from './physics.ts'
 import { capacity, equip, modes, type Difficulty, type Player, type State, type Weapon } from './rules.ts'
+
+export const overshieldMax = 100
+export const regenDelay = 4.5,
+  regenRate = 20
+export const chargeDelay = regenDelay / 2,
+  chargeRate = regenRate * 2
+
+export function recover(p: Player, time: number, dt: number) {
+  const quiet = time - p.hurtTime
+  if (p.overshield !== undefined && p.overshield < overshieldMax && quiet > chargeDelay + 1e-9) {
+    // Only the unblocked part of the tick counts. Snap the last fraction
+    // to full so different tick rates give the same ready cue.
+    const next = p.overshield + Math.min(dt, quiet - chargeDelay) * chargeRate
+    p.overshield = next >= overshieldMax - 1e-7 ? overshieldMax : next
+  }
+  if (p.hp < 100 && quiet > regenDelay) p.hp = Math.min(100, p.hp + dt * regenRate)
+}
 
 export const raiders = {
   runner: { name: 'Runner', hp: 45, gun: 'pistol', tint: 0xf6a349 },
@@ -12,7 +30,7 @@ export const raiders = {
   warden: { name: 'Warden', hp: 420, gun: 'launcher', tint: 0xff462e },
 } as const satisfies Record<string, { name: string; hp: number; gun: Weapon; tint: number }>
 export type Role = keyof typeof raiders
-export type Raider = { role: Role; health: number }
+export type { Raider } from './raids.ts'
 export type Wave = {
   number: number
   lives: number
@@ -20,21 +38,11 @@ export type Wave = {
   total: number
   // Positive during the opening countdown or a resupply break.
   startsAt: number
-  inbound?: Position & { at: number }
+  inbound?: Position & { at: number; gate: Lane; since: number }
+  shout?: Shout
   wardenDown?: boolean
 }
 const waveNames: Line[] = ['one', 'two', 'three', 'four', 'fiveWave', 'six', 'seven', 'eight', 'final']
-const patterns: Role[][] = [
-  ['runner', 'runner', 'rifleman'],
-  ['runner', 'breacher', 'rifleman', 'runner'],
-  ['rifleman', 'runner', 'rifleman', 'breacher'],
-  ['marksman', 'runner', 'runner', 'rifleman'],
-  ['breacher', 'runner', 'breacher', 'rifleman'],
-  ['rifleman', 'marksman', 'runner', 'breacher', 'rifleman'],
-  ['marksman', 'breacher', 'rifleman', 'runner', 'heavy'],
-  ['breacher', 'rifleman', 'heavy', 'runner', 'marksman', 'breacher'],
-  ['rifleman', 'runner', 'breacher', 'heavy', 'marksman', 'rifleman'],
-]
 const pressure = {
   easy: { base: 0.24, ramp: 0.01 },
   medium: { base: 0.36, ramp: 0.016 },
@@ -75,12 +83,22 @@ export function lostDefender(s: State, p: Player) {
   if (!--wave.lives) call(s, 'noLives', 5)
 }
 
-export function armRaider(p: Player, role: Role, defenders: number) {
+export function armRaider(p: Player, role: Role, defenders: number, unit?: Deployment) {
+  delete p.overshield
+  delete p.breakTime
   const profile = raiders[role]
   const health = profile.hp + (role === 'warden' ? (defenders - 1) * 160 : 0)
-  p.raider = { role, health }
+  const rank = unit?.rank ?? (role === 'warden' ? 'warden' : role === 'runner' ? 'recruit' : 'regular')
+  p.raider = {
+    role,
+    health,
+    rank,
+    lane: unit?.lane ?? 0,
+    flank: unit?.flank ?? false,
+    squad: unit?.squad ?? 0,
+  }
   p.hp = health
-  p.name = profile.name
+  p.name = rank === 'captain' ? 'Captain' : profile.name
   p.slots = [equip(profile.gun), equip(role === 'warden' ? 'rifle' : 'pistol')]
   // Reserve magazines never turn a breacher or marksman into a rifleman.
   p.slots[0].reserve = -1
@@ -88,31 +106,30 @@ export function armRaider(p: Player, role: Role, defenders: number) {
   p.cooldown = 0.65
 }
 
-type Entry = { id: string; role: Role; start: Start }
+type Entry = { id: string; unit: Deployment; start: Start }
 const slots = capacity + 2
-function warning({ x, y, z }: Start, at: number) {
-  return { x, y, z, at }
+function warning({ x, y, z, gate }: Start, since: number, delay: number) {
+  return { x, y, z, at: since + delay, since, gate: gate ?? 0 }
 }
 // Hold the actual wave roster on the host. Only the status counters and
 // one short, telegraphed approach cross the network. Dead raiders keep their
 // slot until both the death animation and their last projectile have finished.
 export class Assault {
-  private queue: Role[] = []
+  private queue: Deployment[] = []
+  private primary?: Lane
   private entry?: Entry
   private cap = 0
   private next = 0
-  private begin(s: State, wave: Wave) {
+  private begin(s: State, wave: Wave, random: () => number) {
     const n = wave.number
     const extra = squad(s).length - 1
     const total = n + 3 + extra * (2 + Math.floor((n - 1) / 3))
     // The second and third sectors add heavier weapons. Keep the number
     // of simultaneous attackers at most two above the squad size.
     this.cap = (n < 4 ? 2 : 3) + extra
-    const mix = patterns[n - 1]
-    this.queue = Array.from({ length: total }, (_, i) => mix[i % mix.length])
-    if (n === modes.holdout.limit) this.queue[1] = 'warden'
-    else if (n % 3 === 0) this.queue[Math.floor(total * 0.48)] = 'heavy'
-    if (n === 6) this.queue[total - 1] = 'heavy'
+    if (this.primary === undefined) this.primary = random() < 0.5 ? 0 : 1
+    else if (n <= 3 || random() < 0.72) this.primary = this.primary === 0 ? 1 : 0
+    this.queue = formation(s, total, this.primary)
     wave.remaining = wave.total = total
     wave.startsAt = 0
     call(s, waveNames[n - 1], 5)
@@ -138,6 +155,7 @@ export class Assault {
     for (const p of squad(s)) {
       if (p.hp) {
         p.hp = 100
+        if (p.overshield !== undefined) p.overshield = overshieldMax
         p.slots = [equip(p.slots[0].key), equip(p.slots[1].key)]
         p.reload = 0
       } else {
@@ -146,7 +164,13 @@ export class Assault {
       }
     }
   }
-  update(s: State, dt: number, choose: () => Start, deploy: (entry: Entry) => void) {
+  update(
+    s: State,
+    dt: number,
+    random: () => number,
+    choose: (lane: Lane, current?: Start) => Start,
+    deploy: (entry: Entry) => void,
+  ) {
     const wave = s.wave!
     if (!s.players.some(p => !p.raider && !p.eliminated)) {
       s.winner = 'red'
@@ -159,7 +183,7 @@ export class Assault {
     }
     if (wave.startsAt) {
       if (s.time < wave.startsAt) return
-      this.begin(s, wave)
+      this.begin(s, wave, random)
     }
     const alive = attackers.filter(p => p.hp).length
     wave.remaining = this.queue.length + alive
@@ -169,12 +193,16 @@ export class Assault {
       return
     }
     if (this.entry && wave.inbound && s.time >= wave.inbound.at) {
-      // A player can run into the warned position before deployment.
-      if (s.players.some(p => p.hp && gap(p, this.entry!.start) < 1.55)) {
-        this.entry.start = choose()
-        wave.inbound = warning(this.entry.start, s.time + 0.75)
+      // Re-check a warned gate just before deployment. A changed spawn
+      // gets its own warning even when it moved within the same entrance.
+      const start = choose(this.entry.unit.lane, this.entry.start)
+      if (start !== this.entry.start) {
+        this.entry.start = start
+        wave.inbound = warning(start, s.time, 0.75)
         return
       }
+      const unit = this.entry.unit
+      unit.lane = start.gate ?? unit.lane
       deploy(this.entry)
       this.entry = undefined
       wave.inbound = undefined
@@ -189,10 +217,11 @@ export class Assault {
     let slot = 0
     while (slot < slots && s.players.some(p => p.id === 'raid' + slot)) slot++
     if (slot >= slots) return
-    const role = this.queue[0],
-      start = choose()
-    this.entry = { id: 'raid' + slot, role, start }
-    wave.inbound = warning(start, s.time + (role === 'warden' ? 2.1 : 0.92))
+    const unit = this.queue[0],
+      role = unit.role,
+      start = choose(unit.lane)
+    this.entry = { id: 'raid' + slot, unit, start }
+    wave.inbound = warning(start, s.time, role === 'warden' ? 2.1 : 0.92)
     if (role === 'warden' || role === 'heavy') call(s, role, 4)
   }
 }

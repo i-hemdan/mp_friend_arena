@@ -74,17 +74,18 @@ Friendly fire is off. Health regenerates at 20 HP/s after 4.5 seconds without da
 
 Choose **Solo play** or **Create lobby**, then **Holdout**. One to six defenders share a reserve of three lives plus one per starting player. A death uses one reserve. With none left, a fallen player can watch a surviving teammate and use **Space** to change views. If the squad clears the wave, everyone returns. Losing the last defender with no respawns pending ends the match.
 
-- Each kill restores 20 HP, up to 100. Red inbound markers warn of new attackers. The final two raiders are marked to help you finish a wave.
-- Each clear restores health, ammunition and pickup pads. Waves 3 and 6 give the squad a longer break and at least three extra lives.
-- Runners close the gap while breachers carry the Pump. Marksmen and riflemen cover the approaches. Focus the armoured heavies and leave room to dodge the Warden’s GL2 in wave 9.
+- Human defenders start with **100 HP and 100 overshield**. Damage drains the cyan bar first and any excess reaches health. The shield recovers at 40 points per second after 2.25 seconds without damage. Health starts after 4.5 seconds at 20 HP per second. A new hit restarts both timers. Firing and picking up a weapon end brief spawn protection but leave the overshield intact.
+- Each kill restores 20 HP, up to 100. Each clear restores health, shield, ammunition and pickup pads. Waves 3 and 6 give the squad a longer break and at least three extra lives.
+- Watch for the gold shoulder plate and raised arm. Killing a captain interrupts its squad’s advance. Nearby recruits scatter while regulars cover the withdrawal. The [raider lineup](docs/art/arenas/in-game.md#raiders) shows the warning poses for marksmen and the wave-nine Warden.
+- Lights, sounds and red markers announce an approach. The final two raiders are marked. A teammate taking over a fill bot inherits its health and starts with an empty shield. A returning player keeps the state of the body their stand-in was controlling. Use the same build for everyone in a lobby.
 
 Only these maps appear in Holdout. The competitive modes use their own six arenas, including [The Grand](docs/art/arenas/in-game.md#06--the-grand).
 
 | Map | First move |
 | --- | --- |
-| [Last Stop](docs/art/arenas/in-game.md#h1--last-stop) | Take the mezzanine for a long view, then check gaps in the trains. |
-| [Sun Court](docs/art/arenas/in-game.md#h2--sun-court) | Guard the four sanctuary ramps or circle the altar through the outer ruins. |
-| [Stormwatch](docs/art/arenas/in-game.md#h3--stormwatch) | Cover the helicopter from the twin catwalks or use the dispatch passage below. |
+| [Last Stop](docs/art/arenas/in-game.md#h1--last-stop) | Leave the west ticket booths for a long shot down the platform. Watch for the freight team under the transfer bridge. |
+| [Sun Court](docs/art/arenas/in-game.md#h2--sun-court) | Face north from the sanctuary. Watch the aqueduct on the left and the tombs on the right. The GL2 waits by the cistern. |
+| [Stormwatch](docs/art/arenas/in-game.md#h3--stormwatch) | Leave the north hangar and take a pier. Cross the high bridge to the other side or fall back behind the helicopter. |
 
 ## Controls
 

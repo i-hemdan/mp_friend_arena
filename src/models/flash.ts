@@ -60,3 +60,35 @@ export function animateFlash(flash: T.Sprite, key: Weapon, muzzle: number, count
   flash.material = variants[count % 4]
   flash.scale.setScalar(sizes[key] * (1 - (0.88 * age) / 0.052))
 }
+
+// Depth-tested glints at the monocular or launcher. The bright cross is
+// readable at the far end of a lane, even when the sound is turned off.
+let optic: T.SpriteMaterial | undefined
+export function warningLight() {
+  if (!optic) {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 128
+    const c = canvas.getContext('2d')!
+    c.translate(64, 64)
+    const halo = c.createRadialGradient(0, 0, 0, 0, 0, 64)
+    halo.addColorStop(0, 'white')
+    halo.addColorStop(0.14, '#ffffffe8')
+    halo.addColorStop(0.37, '#ffffff68')
+    halo.addColorStop(1, '#ffffff00')
+    c.fillStyle = halo
+    c.fillRect(-64, -64, 128, 128)
+    c.fillStyle = 'white'
+    for (let i = 0; i < 4; i++) {
+      c.rotate(Math.PI / 2)
+      c.beginPath()
+      c.moveTo(-5, 0)
+      c.lineTo(0, i % 2 ? 62 : 37)
+      c.lineTo(5, 0)
+      c.fill()
+    }
+    const map = new T.CanvasTexture(canvas)
+    map.colorSpace = T.SRGBColorSpace
+    optic = new T.SpriteMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending })
+  }
+  return new T.Sprite(optic)
+}

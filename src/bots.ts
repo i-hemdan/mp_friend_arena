@@ -1,3 +1,4 @@
+import { Tactics, type Intent } from './raidAI.ts'
 import { audibleStep, distanceGain, occludedGain } from './acoustics.ts'
 import { grenadeGravity, grenadeSpeed, nearbyPad } from './arsenal.ts'
 import type { Plan, Position } from './maps/plan.ts'
@@ -93,6 +94,7 @@ type Brain = {
   reserveUntil: number
   seeking?: Pad
   seekUntil: number
+  intent?: Intent
 }
 function position(p: Position) {
   return { x: p.x, y: p.y, z: p.z }
@@ -110,8 +112,10 @@ export class Bots {
   private nav: Navigation
   private plan: Plan
   private rng: () => number
+  private tactics?: Tactics
   private brains = new Map<string, Brain>()
   constructor(plan: Plan, rng: () => number) {
+    if (plan.front) this.tactics = new Tactics(plan)
     this.plan = plan
     this.nav = navigation(plan)
     this.rng = rng
@@ -192,21 +196,6 @@ export class Bots {
   }
   private objective(s: State, p: Player, brain: Brain) {
     const closest = brain.interest
-    if (s.wave) {
-      // Raiders get an approach order, not a firing solution. Acquisition,
-      // reaction time, hearing and cover still work as they do in PvP.
-      if (closest) return closest
-      const enemies = s.players.filter(q => q.hp && hostile(p, q)).sort((a, b) => gap(p, a) - gap(p, b))
-      if (enemies.length && (p.raider || s.wave.remaining <= 2)) return position(enemies[0])
-      if (!p.raider) {
-        const leader = s.players.find(q => !q.bot && q.hp)
-        if (leader && gap(leader, p) > 10) return position(leader)
-        if (s.wave.inbound) return s.wave.inbound
-        if (s.wave.startsAt) return this.plan.flags.blue
-        if (enemies.length) return position(enemies[0])
-      }
-      return this.plan.flags.blue
-    }
     const pad = s.pads.filter(a => a.remaining === 0).sort((a, b) => gap(p, a) - gap(p, b))[0]
     const unarmed = !p.slots.some(g => g.key !== 'rifle' && g.key !== 'pistol')
     if (s.mode === 'ctf' && p.team !== 'free') {
@@ -295,8 +284,16 @@ export class Bots {
         b.strafe *= -1
         b.swapAt = t + 0.4 + this.rng() * 0.72
       }
-      b.plan = this.objective(s, p, b)
-      if (t >= b.nextPath || distance(p, b.dest) < 0.48) {
+      if (s.wave && this.tactics) {
+        const intent = this.tactics.think(s, p, target, b.interest)
+        if (intent.motion !== b.intent?.motion || gap(intent.goal, b.plan) > 4) b.nextPath = t
+        b.intent = intent
+        b.plan = intent.goal
+      } else b.plan = this.objective(s, p, b)
+      if (b.intent?.motion === 'hold' || b.intent?.motion === 'duck') {
+        b.dest = position(p)
+        b.indirect = false
+      } else if (t >= b.nextPath || distance(p, b.dest) < 0.48) {
         if (distance(b.previous, p) < 0.22 && distance(p, b.plan) > 1.2) b.stuck++
         else b.stuck = 0
         const next = this.nav.waypoint(p, b.plan)
@@ -313,7 +310,8 @@ export class Bots {
       }
     }
     const q = s.players.find(v => v.id === b.target && v.hp > 0 && sees(this.plan, p, v))
-    const combat = !!q
+    const intent = b.intent
+    const combat = !!q && !intent?.turnAway
     if (!combat) b.target = ''
     const range = q ? gap(p, q) : Infinity
     const key = weaponOf(p).key
@@ -322,9 +320,11 @@ export class Bots {
     // carrier and losing sight of them before the reaction delay elapses.
     const intercept = q && carrying(s, q) && range < 3.5
     const charge = p.raider?.role === 'breacher' ? 4.5 : p.raider?.role === 'runner' ? 6 : 14
-    const rushing = !holdSight && !intercept && (s.mode === 'ctf' || b.indirect || range > charge || !combat)
+    const rushing = intent?.motion
+      ? intent.motion === 'move'
+      : !holdSight && !intercept && (s.mode === 'ctf' || b.indirect || range > charge || !combat)
     const heading = facing(p, b.dest)
-    let targetYaw = heading,
+    let targetYaw = intent?.watch ? facing(p, intent.watch) : heading,
       pitch = 0
     const pad = nearbyPad(s, p)
     c.pickup =
@@ -348,7 +348,9 @@ export class Bots {
       const aim = b.aim
       aim.x += (q.x - aim.x) * follow
       aim.z += (q.z - aim.z) * follow
-      const height = key === 'launcher' ? 0.2 : poses[q.stance].height * 0.68
+      let height = key === 'launcher' ? 0.2 : poses[q.stance].height * 0.68
+      if (s.wave && !visible(this.plan, eyeOf(p), { x: q.x, y: q.y + height, z: q.z }))
+        height = poses[q.stance].eye
       aim.y += (q.y + height - aim.y) * follow
       const err = (key === 'scout' ? 0.027 : key === 'launcher' ? 0.035 : 0.073) * level.error
       targetYaw = facing(p, aim) + b.errorX * err
@@ -362,20 +364,32 @@ export class Bots {
         (key !== 'launcher' || range > 4.5)
       c.aim = range > 10 && (!rushing || key === 'scout')
     } else if (weaponOf(p).ammo <= 3) c.reload = true
+    if (
+      intent?.quiet ||
+      p.raider?.action === 'scatter' ||
+      p.raider?.action === 'signal' ||
+      p.raider?.action === 'salvo'
+    )
+      c.shoot = false
     const turn = dt * (combat ? level.turn : 7.7)
     c.yaw = p.yaw + clamp(angleDelta(p.yaw, targetYaw), -turn, turn)
     c.pitch = clamp(p.pitch + clamp(pitch - p.pitch, -turn * 0.58, turn * 0.58), -1.45, 1.45)
     if (rushing) {
       const left = distance(p, b.dest)
-      const speed = Math.min(combat && !carrying(s, p) ? 0.72 : 0.98, left / (dt * poses.stand.speed))
-      c.forward = Math.cos(c.yaw - heading) * speed
-      c.right = Math.sin(c.yaw - heading) * speed
+      const speed = Math.min(
+        combat && !carrying(s, p) && !intent?.run ? 0.72 : 0.98,
+        left / (dt * poses.stand.speed),
+      )
+      c.forward = Math.cos(c.yaw - heading) * speed * (intent?.speed ?? 1)
+      c.right = Math.sin(c.yaw - heading) * speed * (intent?.speed ?? 1)
       c.sprint =
         p.raider?.role !== 'heavy' &&
         p.raider?.role !== 'warden' &&
-        (!combat || carrying(s, p)) &&
+        (!combat || carrying(s, p) || (intent?.run && !c.shoot) === true) &&
         c.forward > 0.85 &&
         distance(p, b.dest) > 4
+    } else if (intent?.motion) {
+      if (intent.motion === 'duck') c.stance = 'crouch'
     } else if (holdSight && q && visible(this.plan, { ...eyeOf(p), y: p.y + poses.prone.eye }, eyeOf(q))) {
       c.stance = 'prone'
     } else {

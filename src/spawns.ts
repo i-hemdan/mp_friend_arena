@@ -1,4 +1,5 @@
 import type { Plan, Position, Start } from './maps/plan.ts'
+import type { Lane } from './maps/stronghold.ts'
 import { angleDelta, canWalk, distance, eyeOf, facing, gap, poses, visible } from './physics.ts'
 import { hostile, type Player } from './rules.ts'
 
@@ -102,11 +103,24 @@ export class Spawns {
     }
     return list.sort((a, b) => Number(a.dangerous) - Number(b.dangerous) || b.score - a.score)
   }
-  choose(p: Player, players: Player[], time: number, rng: () => number) {
+  choose(p: Player, players: Player[], time: number, rng: () => number, lane?: Lane, warned?: Start) {
     const list = this.rank(p, players, time)
     if (!list.length) throw new Error('No unoccupied start on ' + this.plan.id)
-    const best = list[0]
-    const safe = list.filter(
+    // Prefer the squad's gate unless doing so exposes the new arrival.
+    // Preserve a valid warning instead of rolling another location on every tick.
+    const open = lane === undefined ? [] : list.filter(c => c.start.gate === lane && !c.dangerous)
+    const candidates = open.length ? open : list
+    const best = candidates[0]
+    if (warned) {
+      const old = list.find(c => c.start === warned)
+      if (
+        old &&
+        (!old.dangerous ||
+          (best.dangerous && old.exposed <= best.exposed && old.nearest >= Math.min(3, best.nearest)))
+      )
+        return old
+    }
+    const safe = candidates.filter(
       s => s.dangerous === best.dangerous && s.score >= best.score - 6 && s.exposed === best.exposed,
     )
     return safe[Math.floor(rng() * safe.length)] ?? best

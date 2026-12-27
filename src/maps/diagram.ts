@@ -11,18 +11,20 @@ function label(x: number, z: number, text: string, size: number, fill: string) {
 }
 export function diagram(plan: Plan, detail = true, routes = true) {
   const { halfX: x, halfZ: z } = plan
-  const size = x / 24
+  const { front } = plan
+  const size = front ? 1.46 : x / 24
   // Keep the annotations legible as the floor plan grows. World geometry
   // and the 2 m grid keep their measured coordinates.
-  const mark = z / 21
+  const mark = front ? 1.35 : z / 21
   const margin = 1.4
   let elevations = ''
   let art = rect({ x: 0, z: 0, w: x * 2, d: z * 2 }, '#142022')
-  if (plan.holdout) {
-    // Raiders approach from several directions. Group the actual starts
-    // visually instead of colouring opposing ends of the map.
-    for (const p of plan.spawns)
-      art += `<circle cx="${p.x}" cy="${p.z}" r="1.85" fill="${team[p.side]}" opacity=".15"/>`
+  let border = ''
+  if (front) {
+    const silhouette = 'M' + front.outline.map(p => p.x + ',' + p.z).join('L') + 'Z'
+    const clip = 'shape-' + plan.id + (detail ? '-map' : '-badge') + (routes ? '-routes' : '')
+    art = `<defs><clipPath id="${clip}"><path d="${silhouette}"/></clipPath></defs><g clip-path="url(#${clip})">${art}`
+    border = `</g><path d="${silhouette}" fill="none" stroke="#c0cecd" stroke-width=".43" stroke-linejoin="round"/>`
   } else {
     for (const s of [-1, 1]) {
       art += rect(
@@ -38,11 +40,21 @@ export function diagram(plan: Plan, detail = true, routes = true) {
     for (let i = 2 - 2 * Math.ceil(z / 2); i < z; i += 2)
       art += `<path d="M${-x},${i} h${x * 2}" stroke="#d2fafa" opacity=".09" stroke-width=".06"/>`
   }
+  if (front) for (const r of front.water) art += rect(r, '#0a1214')
   for (const b of plan.blocks) {
-    if (b.kind === 'wall' && b.bottom > 0) {
+    if (
+      front &&
+      (b.kind === 'edge' ||
+        b.model === 'cliff' ||
+        b.model === 'terminal' ||
+        (b.model === 'rail' && !b.bottom))
+    )
+      continue
+    if (b.kind === 'wall' && b.bottom > 0 && (!front || (b.bottom > 1 && b.bottom < 3))) {
       art += rect(b, 'none', 'stroke="#bad4d8" stroke-width=".08" stroke-dasharray=".24 .18"')
       continue
     }
+    if (front && b.kind === 'wall' && b.bottom >= 4) continue
     if (b.model === 'throughCar' && b.kind === 'cover') continue
     // The bridge plan already shows the walkable surface above its piers.
     if (
@@ -78,6 +90,10 @@ export function diagram(plan: Plan, detail = true, routes = true) {
       elevations += `<g transform="translate(${u} ${v}) scale(${mark})"><rect x="-1.68" y="-.63" width="3.36" height="1.26" rx=".18" fill="#142f38"/>${label(0, 0, '+' + b.top, 0.98, '#c6ffff')}</g>`
     }
   }
+  art += border
+  if (front)
+    for (const p of plan.spawns)
+      art += `<circle cx="${p.x}" cy="${p.z}" r="1.63" fill="${team[p.side]}" opacity="${detail ? 0.28 : 0.62}"/>`
   if (detail && routes) {
     for (const r of plan.routes) {
       const ink = { lane: '#ffaf59', flank: '#a8efa4', sight: '#ff7294' }[r.kind]

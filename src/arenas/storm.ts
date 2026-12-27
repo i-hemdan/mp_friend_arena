@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type { Block } from '../maps/plan.ts'
 import { Stage, sides, half } from './stage.ts'
+import { perimeter } from './front.ts'
 import { paving, band } from './detail.ts'
 import { sequence } from './weathering.ts'
 import { shell, faces, fixture, dark, steel, gold, orange } from './structure.ts'
@@ -35,16 +36,20 @@ function lampPost(s: Stage, x: number, z: number, yaw: number, h: number) {
 
 function rail(s: Stage, width: number) {
   s.box(0, 0.135, 0, width, 0.27, 0.27, steel, 'plate')
-  s.box(0, 1.062, 0, width, 0.106, 0.147, gold)
+  // A steel kick panel and safety mesh fill the part of the guard that
+  // actually catches shots, especially when firing up at the bridge.
+  s.box(0, 0.427, 0, width - 0.05, 0.342, 0.058, slate, 'siding')
+  s.tile(0, 0.872, 0, width - 0.06, 0.54, 0xb8cad4, 'wire', width * 0.91, 0.55)
+  s.box(0, 1.168, 0, width, 0.106, 0.147, gold)
   s.box(0, 0.625, 0, width, 0.059, 0.079, steel)
-  const n = Math.floor(width / 2.35)
+  const n = Math.max(1, Math.floor(width / 2.35))
   for (let i = 0; i <= n; i++) {
     const x = (i / n - 0.5) * width
-    s.box(x, 0.651, 0, 0.09, 0.826, 0.092, gold)
+    s.box(x, 0.694, 0, 0.09, 0.946, 0.092, gold)
     s.box(x, 0.301, 0, 0.176, 0.24, 0.18, dark)
     if (i % 3 === 1) {
-      s.cut(x, 1.194, 0, 0.172, 0.214, 0.178, 0.032, 0xff491e, 'beacon')
-      s.panel(x, 1.204, 0.127, 1.27, 1.27, 0xf04e25, 'glow')
+      s.cut(x, 1.302, 0, 0.172, 0.214, 0.178, 0.032, 0xff491e, 'beacon')
+      s.panel(x, 1.318, 0.127, 1.27, 1.27, 0xf04e25, 'glow')
       s.pool(x, 0.671, 0.225, 0xff4d16, 2.41, 2.34)
     }
     if (i % 6 === 3) {
@@ -63,56 +68,151 @@ function rail(s: Stage, width: number) {
   }
 }
 const vermilion = 0xff521b
+// Plating terminates at the exact water cutouts used for support. Batches
+// share world UVs so the joins follow the same corrugations along both arms.
 function deck(s: Stage) {
-  paving(s, 0, 0, 45, 55, 'seaPlate', 0xf7fdff)
+  const { halfX, halfZ, front } = s.plan
+  const rows = [
+    ...new Set([-halfZ, halfZ, ...front!.water.flatMap(r => [r.z - r.d / 2, r.z + r.d / 2])]),
+  ].sort((a, b) => a - b)
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1],
+      b = rows[i],
+      z = (a + b) / 2
+    const blocked = front!.water.filter(r => Math.abs(z - r.z) < r.d / 2).sort((a, b) => a.x - b.x)
+    let x = -halfX
+    const strip = (end: number) => {
+      if (end > x) paving(s, (x + end) / 2, z, end - x, b - a, 'seaPlate', 0xf7fdff)
+    }
+    for (const r of blocked) {
+      strip(r.x - r.w / 2)
+      x = r.x + r.w / 2
+    }
+    strip(halfX)
+  }
+  const skirt = (w: number) => {
+    s.box(0, -0.56, 0, w, 1.09, 0.38, navy, 'siding')
+    s.box(0, -0.97, -0.19, w, 0.265, 0.18, gold)
+    const count = Math.ceil(w / 6)
+    for (let i = 0; i < count; i++) {
+      const u = ((i + 0.5) * w) / count - w * 0.5
+      s.rod([u, -7.6, 0.64], [u, -0.19, 0.64], 0.55, slate, 'metal', 12)
+      s.rod([u, -4.56, 0.64], [u, -3.44, 0.64], 0.579, orange, 'paint', 12)
+      s.beam([u, -4.28, 0.4], [u + Math.min(2.3, (w / count) * 0.42), -0.69, 0.06], 0.31, steel)
+    }
+  }
+  perimeter(s, (w, _i, _edge, p) => {
+    skirt(w)
+    if (p.z <= -30.5 && Math.abs(p.x) <= 20.5) {
+      s.box(0, 3.048, -0.109, w, 6.093, 0.352, 0x597786, 'siding')
+      const n = Math.max(1, Math.floor(w / 5.15))
+      for (let i = 0; i < n; i++) {
+        const u = ((i + 0.5) * w) / n - w * 0.5,
+          l = w / n - 0.39
+        s.box(u, 2.36, 0.071, l, 4.73, 0.189, navy)
+        if (w > 12 && i % 2 === 0) {
+          s.tile(u, 2.24, 0.172, l - 0.31, 4.48, 0xb2bfc1, 'shutter', 1, 1.5)
+          s.box(u, 4.62, 0.181, l - 0.14, 0.22, 0.099, white, 'hazard')
+        } else {
+          const bays = Math.max(1, Math.floor((l - 0.22) / 1.18))
+          for (let j = 0; j < bays; j++) {
+            const span = (l - 0.21) / bays,
+              a = u + span * (j - (bays - 1) / 2)
+            s.box(a, 1.27, 0.214, span - 0.044, 2.38, 0.16, j % 3 === 1 ? orange : 0x6190a2, 'metal')
+            s.panel(a, 2.107, 0.305, span * 0.71, 0.32, silver, 'vent')
+            s.box(a - span * 0.31, 1.29, 0.332, 0.06, 0.286, 0.088, steel)
+            s.box(a, 0.294, 0.301, span * 0.73, 0.062, 0.023, navy)
+            s.panel(a, 1.81, 0.306, 0.268, 0.153, white, 'forms')
+          }
+          s.box(u, 2.581, 0.204, l - 0.11, 0.119, 0.22, orange)
+          s.tile(u, 3.52, 0.187, l - 0.29, 1.37, 0xffd083, 'amber', bays)
+          for (const side of sides) s.box(u + side * l * 0.223, 3.52, 0.196, 0.08, 1.46, 0.08, navy)
+        }
+        fixture(s, u, 4.89, 0.115, 1.19, 0xffc064)
+      }
+    } else {
+      rail(s, w)
+      band(s, 0, 0.46, w - 0.26, 0.126, gold, 0.015)
+    }
+  })
+  s.at([0, 0, -11.5], Math.PI, () => {
+    skirt(19)
+    rail(s, 19)
+  })
+  // Rescue crew egress stripes bend around the two blind corners.
+  for (const side of sides) {
+    const bend = side < 0 ? -16 : 18
+    const span = Math.abs(bend) - 3
+    for (const edge of sides) {
+      const run = span - edge * 0.77
+      band(s, side * (3 + run / 2), -35 + edge * 0.77, run, 0.087, white, 0.019)
+      const length = 7.52 - edge * 0.77
+      band(s, bend - side * edge * 0.77, -27.48 - length / 2, 0.087, length, gold, 0.022)
+    }
+    const chevrons = (x: number, z: number, yaw: number) => {
+      s.at([x, 0, z], yaw, () => {
+        for (const j of [-0.46, 0, 0.46])
+          for (const k of sides)
+            s.flat(0.235 * k, 0.027, j, 0.567, 0.111, j ? gold : white, 'paint', k * 0.572)
+      })
+    }
+    chevrons(bend - side * 3.33, -35, side * half)
+    chevrons(bend, -32.14, 0)
+    const rim = side < 0 ? -14.5 : 16.5
+    for (const z of [-33.4, -31.61]) {
+      s.box(rim + side * 0.21, 1.71, z, 0.111, 3.21, 0.094, navy)
+      s.box(rim + side * 0.285, 1.72, z, 0.047, 2.99, 0.051, 0x77ffed, 'lamp')
+    }
+    s.pool(bend, 1.33, -32.65, 0x63ffe3, 3.87, 2.71)
+  }
+  for (const k of sides)
+    s.at([k * 9.5, 0, -4], k * half, () => {
+      skirt(15)
+      rail(s, 15)
+    })
   for (const k of sides) {
-    s.at([22.64 * k, 0, 0], -k * half, () => rail(s, 55.1))
-    s.at([0, 0, 27.63 * k], k > 0 ? Math.PI : 0, () => rail(s, 45.21))
-    for (const x of [-21.67, -16.46, -10.85]) {
-      band(s, k * x, 0, 0.13, 54.06, x === -16.46 ? white : gold)
+    for (const z of [-20, 3, 20]) {
+      const side = z === -20 ? (k > 0 ? 36.93 : 30.92) : z > 4 ? 31.91 : 36.92
+      lampPost(s, k * side, z, -half * k, z === 3 ? 9.51 : 7.41)
+    }
+    const center = k < 0 ? -16.5 : 17.5
+    for (const x of [-4.77, 4.77]) {
+      band(s, center + x, -1, 0.13, 38.04, gold, 0.021)
+      for (let j = -8; j <= 8; j++)
+        if (j % 3) band(s, center + x + Math.sign(x) * 0.32, j * 1.94, 0.114, 1.84, white, 0.014)
     }
     for (let j = -12; j <= 12; j++) {
-      if (j % 3) band(s, k * 9.94, j * 1.99, 0.112, 1.92, white)
-      s.cut(k * 21.98, 0.039, j * 2, 0.15, 0.129, 0.887, 0.036, slate)
-      s.box(k * 21.98, 0.108, j * 2, 0.118, 0.017, 0.67, j % 4 ? 0x70bdd2 : 0xff531d, 'lamp')
+      const z = j * 1.65
+      if (k === -1 && z > 12) continue
+      s.cut(k * 8.87, 0.035, z - 1, 0.15, 0.113, 0.89, 0.035, slate)
+      s.box(k * 8.87, 0.099, z - 1, 0.116, 0.015, 0.68, j % 4 ? 0x70bdd2 : 0xff5a32, 'lamp')
     }
-    band(s, 0, 26.783 * k, 43.52, 0.127, gold)
-    for (let j = -12; j <= 12; j++) {
-      const x = j * 1.67
-      s.box(x, 0.024, 27.12 * k, 1.177, 0.049, 0.131, j % 2 ? dark : warning)
-    }
-    for (const z of [24, -22, 3]) lampPost(s, 22.82 * k, z, -half * k, 7.4 + (z === 3 ? 2.13 : 0))
   }
   for (let i = 0; i < 2; i++) {
-    s.at([0, 0, -12.5], 0, () => {
-      const r = i ? 7.446 : 7.97
-      s.mesh(
-        new T.RingGeometry(r, i ? r + 0.11 : r + 0.301, 80).rotateX(-half).translate(0, 0.009, 0),
-        i ? 0xffa72b : white,
-        'paint',
-        false,
-        undefined,
-        true,
-      )
-    })
+    const r = i ? 7.44 : 7.97
+    s.mesh(
+      new T.RingGeometry(r, i ? r + 0.11 : r + 0.3, 80).rotateX(-half).translate(0, 0.016, -22),
+      i ? 0xffa72b : white,
+      'paint',
+      false,
+      undefined,
+      true,
+    )
   }
-  for (let i = 0; i < 20; i++) {
-    s.at([0, 0, -12.5], (i * Math.PI) / 10, () => {
+  for (let i = 0; i < 20; i++)
+    s.at([0, 0, -22], (i * Math.PI) / 10, () => {
       const z = 8.52
       s.cut(0, 0.057, z, 0.412, 0.113, 0.279, 0.07, navy)
       s.box(0, 0.126, z, 0.312, 0.054, 0.153, i % 5 ? 0x66ffda : 0xffcc53, 'lamp')
       s.flat(0, 0.171, z, 1.43, 1.82, i % 5 ? 0x64ffe4 : 0xffcc53, 'glow')
       s.pool(0, 0.261, z, i % 5 ? 0x3affde : 0xffaf38, 1.61, 2.83)
     })
+  for (const k of sides) {
+    band(s, k * 2.06, -22, 0.9, 9.62, white, 0.021)
+    s.flat(k * 4.113, 0.018, -22, 8.48, 0.514, 0xffffff, 'hazard', half)
+    band(s, k * 10.23, -28.5, 13, 0.133, gold, 0.015)
   }
-  // Flush paint on the landing pad.
-  for (const j of sides) band(s, j * 2.06, -12.5, 0.9, 9.62, white, 0.014)
-  band(s, 0, -12.5, 3.22, 0.987, white, 0.014)
-  for (const j of sides) {
-    s.flat(j * 4.113, 0.013, -12.5, 8.48, 0.514, 0xffffff, 'hazard', half)
-    band(s, 0, 10 + j * 3.27, 18, 0.166, gold)
-    band(s, 2.044 * j, 10, 0.097, 6.31, gold)
-  }
+  band(s, 0, -22, 3.22, 0.987, white, 0.021)
 }
 const navy = 0x1d2d42
 
@@ -214,81 +314,101 @@ function dispatch(s: Stage, b: Block) {
   const { x, z, w, d, top: h } = b
   if (b.bottom) {
     shell(s, b, slate, 'plate')
-    for (const k of sides) {
-      s.box(0, 4.57, z + k * 3, 5, 0.27, 0.105, white, 'hazard')
-      s.box(0, 5.12, z + k * 3, 5, 0.22, 0.099, orange)
+    if (d < 2) return
+    s.box(x, h - 0.13, z + d * 0.5, w, 0.264, 0.115, warning)
+    const count = Math.floor(w / 5.7)
+    for (let i = 0; i < count; i++) {
+      const u = x + ((i + 0.5) / count - 0.5) * w
+      s.box(u, 5.838, z, 0.239, 0.45, d - 0.04, steel)
+      s.box(u, 5.684, z, 0.425, 0.181, d - 0.04, navy)
+      for (const k of sides) {
+        const v = z + k * d * 0.294
+        s.box(u, 5.52, v, 3.28, 0.176, 0.439, navy)
+        s.box(u, 5.397, v, 3.07, 0.083, 0.34, 0xffd087, 'lamp')
+        s.flat(u, 5.33, v, 5.35, 3.21, 0xffb269, 'glow')
+        s.pool(u, 3.28, v, 0xffad52, 6.44, 3.92)
+      }
     }
-    s.box(0, 5.64, z, 5.12, 0.083, 6.1, dark)
-    for (const j of [-1, 0, 1]) {
-      s.box(0, 4.31, z + j * 1.9, 4.2, 0.174, 0.48, navy)
-      s.box(0, 4.209, z + j * 1.9, 3.85, 0.059, 0.363, ice, 'lamp')
-      s.flat(0, 4.16, z + j * 1.9, 6.41, 3.21, ice, 'glow')
-      s.pool(0, 2.61, z + j * 1.9, 0x99eeff, 4.294, 2.3)
+    if (w > 30) {
+      s.box(x, 5.81, z + d / 2, w, 0.56, 0.215, orange)
+      for (const k of sides) {
+        const u = k * 10.61
+        s.box(u, 5.19, z + d / 2, 14.05, 0.73, 0.32, navy)
+        s.box(u, 4.93, z + d / 2 + 0.171, 14.09, 0.17, 0.07, white, 'hazard')
+        s.rod([u - 6.4, 5.78, z + d / 2 + 0.21], [u + 6.4, 5.78, z + d / 2 + 0.21], 0.069, 0xffd591, 'lamp')
+        for (const v of [-4, 0, 4]) s.box(u + v, 5.61, z + d / 2, 0.219, 1.22, 0.396, steel)
+      }
+      s.box(0, 5.87, z + d * 0.5, 6.32, 1.46, 0.41, navy)
+      s.sign('RESCUE', 0, 5.88, z + d * 0.5 + 0.223, 5.12, 0.89, 0xffdb89)
+      s.box(0, 6.55, z + d * 0.5 + 0.078, 6.49, 0.138, 0.421, white)
     }
     return
   }
-  shell(s, b, 0xacb6c1, 'siding')
-  s.box(x, 5.582, z, w + 0.293, 0.216, d + 0.183, slate)
+  shell(s, b, 0xb1c2cc, 'siding')
+  s.box(x, h - 0.13, z, w + 0.23, 0.217, d + 0.19, slate)
   faces(s, b, (width, k, across) => {
-    s.box(0, 0.502, 0.03, width, 1.01, 0.072, slate, 'metal')
-    s.box(0, 3.132, 0.043, width, 0.307, 0.11, orange)
-    s.box(0, 5.183, 0.033, width, 0.191, 0.096, warning)
-    for (const a of sides) s.box((width / 2 - 0.132) * a, 2.766, 0.097, 0.236, 5.37, 0.187, navy, 'metal')
-    if (!across && x * k < 0) {
-      s.box(0, 2.29, 0.077, 4.26, 3.87, 0.187, navy)
-      s.tile(0, 2.395, 0.192, 3.881, 3.61, 0xb0c6d1, 'shutter', 1.27, 1.51)
-      for (const a of sides) s.rod([a * 2.47, 0, 0.094], [a * 2.47, 4.38, 0.094], 0.107, orange)
+    s.box(0, 0.49, 0.032, width, 0.98, 0.071, slate, 'metal')
+    s.box(0, 3.017, 0.048, width, 0.285, 0.12, orange)
+    for (const a of sides)
+      s.box((width * 0.5 - 0.129) * a, h * 0.5, 0.075, 0.19, h - 0.07, 0.155, navy, 'metal')
+    if (width < 2.1) {
+      s.panel(0, 1.72, 0.044, width - 0.53, 1.21, silver, 'breaker')
       return
     }
-    for (let j = -2; j <= 2; j++) {
-      s.box(j * 1.023, 4.197, 0.059, 0.999, 1.335, 0.154, navy)
-      s.panel(j * 1.023, 4.197, 0.148, 0.883, 1.157, j === 2 || j === -1 ? 0x66444a : 0xffd294, 'amber')
-      s.box(j * 1.023, 4.482, 0.176, 0.891, 0.056, 0.058, dark)
+    const count = Math.max(1, Math.floor((width - 0.61) / 1.01))
+    for (let j = 0; j < count; j++) {
+      const u = j - (count - 1) * 0.5,
+        y = 3.87
+      s.box(u, y, 0.066, 0.985, 1.13, 0.164, navy)
+      s.panel(u, y, 0.157, 0.867, 1.002, j % 5 === 2 ? 0x603e46 : 0xffd080, 'amber')
+      s.box(u, y + 0.23, 0.173, 0.893, 0.063, 0.054, dark)
     }
-    s.pool(0, 3.91, 0.81, 0xffaa52, 4.7, 3.3)
-    if (!across || k > 0) {
-      s.box(-1.46, 1.359, 0.042, 1.47, 2.718, 0.164, navy)
-      s.box(-1.46, 1.327, 0.139, 1.254, 2.514, 0.079, 0xdd4428)
-      s.ring(-1.46, 1.89, 0.206, 0.323, 0.052, silver)
-      s.rod([-1.46, 1.89, 0.2], [-1.46, 1.89, 0.225], 0.29, navy, 'windscreen', 20)
-      s.box(-0.971, 1.182, 0.223, 0.19, 0.062, 0.106, steel)
-      fixture(s, -1.46, 2.931, 0.135, 1.37, ice)
-      s.box(0.92, 1.68, 0.094, 1.36, 1.49, 0.204, steel)
-      s.panel(0.92, 1.68, 0.204, 1.19, 1.275, white, 'breaker')
-      for (const offset of [0, 0.162, 0.324])
+    s.pool(0, 3.61, 0.81, 0xffaa52, 4.65, 3.76)
+    if (width > 6) {
+      for (const side of sides)
+        s.at([side * width * 0.241, 0, 0.07], 0, () => {
+          s.box(0, 1.48, 0.001, width * 0.41, 2.93, 0.115, navy)
+          s.tile(0, 1.44, 0.073, width * 0.4 - 0.22, 2.8, 0xc0cfdb, 'shutter')
+          fixture(s, 0, 3.08, 0.129, 1.96, 0xffc788)
+        })
+    } else if (width >= 4.1 && (across || x * k < 0)) {
+      s.box(-1.02, 1.38, 0.055, 1.47, 2.76, 0.156, navy)
+      s.box(-1.02, 1.33, 0.136, 1.25, 2.54, 0.078, 0xdd4428)
+      s.ring(-1.02, 1.89, 0.211, 0.323, 0.052, silver)
+      s.rod([-1.02, 1.89, 0.179], [-1.02, 1.89, 0.225], 0.29, navy, 'windscreen', 20)
+      s.box(-0.54, 1.19, 0.22, 0.19, 0.061, 0.112, steel)
+      fixture(s, -1.02, 2.92, 0.133, 1.37, ice)
+      s.box(0.82, 1.68, 0.093, 1.36, 1.49, 0.201, steel)
+      s.panel(0.82, 1.68, 0.201, 1.19, 1.275, white, 'breaker')
+      for (const offset of [0, 0.157, 0.314])
         s.pipe(
           [
-            [1 + offset, 1.29, 0.09],
-            [1.26 + offset, 0.741, 0.192],
-            [2.35 + offset, 0.63, 0.121],
-            [2.38 + offset, 0.06, 0.073],
+            [0.77 + offset, 1.29, 0.09],
+            [0.94 + offset, 0.71, 0.18],
+            [1.63 + offset, 0.61, 0.12],
+            [1.63 + offset, 0.06, 0.071],
           ],
           0.041,
           dark,
         )
     } else {
-      s.box(0, 1.467, 0.065, 4.881, 2.299, 0.15, slate)
-      s.panel(0, 1.466, 0.147, 4.62, 2.031, 0xc5cdd1, 'vent')
-      for (const j of [-1.15, 1.15]) fixture(s, j, 2.859, 0.104, 1.6, 0xffbe69)
+      s.box(0, 1.44, 0.064, width - 0.58, 2.39, 0.143, slate)
+      s.panel(0, 1.45, 0.15, width - 0.73, 2.16, 0xc5cdd1, 'vent')
+      fixture(s, 0, 2.94, 0.144, 1.62, 0xffbe69)
     }
   })
-  if (x < 0) {
+  if (h > 6 && x < -16) {
     s.rod([x, h, z], [x, h + 7.48, z], 0.193, steel, 'metal', 10, 0.079)
     for (const j of [0, 1, 2]) s.box(x, h + 2.5 + j * 1.25, z, 3.68 - j * 0.41, 0.119, 0.124, white)
     s.rod([x, h + 7.49, z], [x, h + 7.92, z], 0.14, 0xff4016, 'beacon')
     s.panel(x, h + 7.61, z + 0.155, 2.83, 2.83, 0xff5227, 'glow')
     for (const k of sides) s.rod([x, h + 5.837, z], [x + k * 2.85, h, z + k * 2.847], 0.032, dark)
-  } else {
-    // Tracking radar and air conditioning on the dispatch roof.
+  } else if (x > 22) {
     s.rod([x, h, z], [x, h + 1, z], 0.317, dark)
     s.at([x, h + 1, z], 0, () => {
       s.rotor(new T.BoxGeometry(4.131, 0.513, 0.61), white, 1.062, [0, 1, 0])
       s.rotor(new T.BoxGeometry(0.261, 0.52, 0.616).translate(-1.75, 0, 0), orange, 1.062, [0, 1, 0])
     })
-    for (const k of sides) {
-      s.cut(x, h + 0.52, z + k * 2, 3.56, 1.038, 1.32, 0.096, silver, 'plate')
-      s.panel(x, h + 0.511, z + k * 2.67, 3.266, 0.821, white, 'vent', k > 0 ? 0 : Math.PI)
-    }
   }
 }
 const silver = 0xaabfc6
@@ -297,7 +417,7 @@ function crossing(s: Stage, b: Block) {
   const { x, z, top: h, w, d } = b
   if (b.up) {
     shell(s, b, 0x8195a3, 'plate')
-    s.at([x, 0, z], z > 0 ? Math.PI : 0, () => {
+    s.at([x, 0, z], b.up === 'N' ? Math.PI : 0, () => {
       for (let i = 1; i < 26; i++) {
         const t = i / 26
         s.box(0, h * t + 0.004, d * (t - 0.5), w - 0.179, 0.062, 0.099, i % 4 ? 0xa2b2bb : gold)
@@ -316,29 +436,33 @@ function crossing(s: Stage, b: Block) {
   } else if (b.kind === 'deck') {
     shell(s, b, 0xced8dd, 'seaPlate')
     for (const k of sides) {
-      s.box(x + k * w * 0.5, h - 0.207, 0, 0.147, 0.316, d, navy)
-      s.box(x + k * (w * 0.5 - 0.101), h + 0.011, 0, 0.177, 0.052, d, gold)
-      for (let j = -4; j <= 4; j++) {
-        s.box(x + k * w * 0.5, h - 0.218, j * 2, 0.18, 0.133, 0.56, green, 'lamp')
-        s.box(x, h - 0.381, j * 2, w + 0.033, 0.163, 0.17, dark)
+      if (b.bottom) {
+        const v = z + k * d * 0.5
+        s.box(x, h - 0.224, v, w, 0.261, 0.175, navy)
+        s.box(x, h - 0.116, v + k * 0.071, w, 0.091, 0.102, warning)
+        const n = 12
+        for (let j = 0; j < n; j++) {
+          const u = x + w * ((j + 0.5) / n - 0.5)
+          s.box(u, h - 0.381, z, 0.19, 0.211, d + 0.14, dark)
+          s.box(u, h - 0.23, v + k * 0.096, 0.55, 0.132, 0.091, green, 'lamp')
+          if (j % 4 === 1) s.pool(u, 4.07, v, 0x7ad6ff, 3.56, 1.94)
+        }
+        band(s, x, z + k * 2.49, w - 0.08, 0.127, gold, h + 0.016)
+        for (let j = -7; j <= 7; j++) band(s, x + j * 1.65, z + k * 1.86, 1.16, 0.093, white, h + 0.019)
+      } else {
+        const u = x + k * w * 0.5
+        s.box(u, h - 0.196, z, 0.147, 0.315, d, navy)
+        s.box(u - k * 0.11, h + 0.011, z, 0.167, 0.052, d, gold)
+        for (let j = -3; j <= 3; j++) s.box(u, h - 0.218, z + j * 2, 0.191, 0.129, 0.56, green, 'lamp')
       }
-      s.box(x, h - 0.496, k * 3, w - 0.53, 0.093, 0.32, 0xffd587, 'lamp')
-      s.pool(x, 2.08, k * 3, 0xffac52, 4.1, 2.46)
-    }
-  } else if (b.bottom) {
-    s.cut(x, h - 0.56, z, w, 1.031, d, 0.071, slate, 'plate')
-    s.box(x, h - 0.032, z, w + 0.024, 0.09, d, warning)
-    for (const k of sides) {
-      s.at([x + k * (w * 0.5 + 0.014), h - 0.21, z], k * half, () =>
-        s.tile(0, 0, 0, d, 0.238, white, 'hazard', d * 1.9, 1),
-      )
-      for (let i = -2; i <= 2; i++)
-        s.box(x + k * (w * 0.5 + 0.034), h - 0.67, z + i * (d * 0.19), 0.075, 0.743, 0.069, steel)
     }
   } else {
-    s.cut(x, h * 0.5, z, w, h, d, 0.129, steel, 'plate')
-    for (const y of [0.23, h - 0.191]) s.box(x, y, z, w + 0.071, 0.263, d + 0.071, orange)
-    for (const k of sides) s.beam([x, 2.23, z + k * d * 0.5], [x, 3.056, z + k * 1.865], 0.264, dark)
+    s.cut(x, (h + b.bottom) * 0.5, z, w, h - b.bottom, d, 0.071, slate, 'plate')
+    s.box(x, h - 0.037, z, w + 0.028, 0.091, d + 0.028, warning)
+    faces(s, b, length => {
+      s.tile(0, h - b.bottom - 0.23, 0.012, length, 0.217, white, 'hazard', length * 1.68)
+      for (let i = -1; i <= 1; i++) s.box(length * 0.4 * i, 0.443, 0.017, 0.072, 0.771, 0.038, steel)
+    })
   }
 }
 const green = 0x78ffe4
@@ -355,27 +479,174 @@ function winch(s: Stage, b: Block) {
     s.box(0, 0.555, 0.022, l - 0.193, 0.299, 0.079, white, 'hazard')
   })
   for (const k of sides) {
-    s.rod([x, 3.19, z + k * 1.04], [x, 3.267, z + k * 1.04], 0.903, dark, 'plate', 16)
-    s.flat(x, 3.271, z + 1.04 * k, 1.3, 1.3, silver, 'grate')
+    s.rod(
+      [x, 3.19, z + k * Math.min(d * 0.24, 1.04)],
+      [x, 3.267, z + k * Math.min(d * 0.24, 1.04)],
+      Math.min(0.9, d * 0.225),
+      dark,
+      'plate',
+      16,
+    )
+    s.flat(
+      x,
+      3.271,
+      z + k * Math.min(d * 0.24, 1.04),
+      Math.min(1.32, d * 0.4),
+      Math.min(1.32, d * 0.4),
+      silver,
+      'grate',
+    )
   }
+}
+
+// A smaller cutter rocks on the same swell as the supply ship. The
+// platform's boarding ladder and the wake lead the eye to its stern.
+function cutter(s: Stage) {
+  s.mechanism('supply', () =>
+    s.at([22, -5.7, 34.5], 0, () => {
+      s.cut(0, 0, 0, 15.6, 2.93, 3.93, 1.72, navy)
+      s.cut(-0.06, 1.379, 0, 16.24, 0.804, 4.11, 1.69, vermilion)
+      s.cut(0, 1.844, 0, 16.17, 0.253, 4.32, 1.86, dark)
+      s.cut(0, 2.036, 0, 16.06, 0.26, 4.21, 1.86, silver, 'plate')
+      s.cut(-1.35, 3.28, 0, 5.8, 2.36, 3.28, 0.304, 0xd7e0d6)
+      s.cut(-1.35, 3.87, 0, 5.87, 0.31, 3.31, 0.303, vermilion)
+      s.cut(-1.35, 4.18, 0, 5.98, 0.152, 3.62, 0.33, steel)
+      s.cut(-1.4, 4.84, 0, 5.54, 1.34, 3.42, 0.418, navy)
+      s.cut(-1.35, 5.62, 0, 5.99, 0.274, 3.76, 0.361, 0xe7e8da)
+      s.cut(-1.35, 5.78, 0, 5.81, 0.095, 3.54, 0.36, navy)
+      s.cut(-1.35, 5.854, 0, 5.58, 0.081, 3.32, 0.34, 0x71858a)
+      // The wheelhouse has a sloped brow, signal lights and a life raft
+      // lashed to each side. All fittings move with the same waterline.
+      for (const k of sides) {
+        for (let i = -2; i <= 2; i++) {
+          const x = i * 0.908 - 1.412
+          const warm = i !== 1 && i !== -2
+          s.box(x, 4.846, 1.737 * k, 0.849, 1.055, 0.069, steel)
+          s.box(x, 4.855, 1.783 * k, 0.767, 0.921, 0.047, warm ? 0xffb255 : 0x436479, 'lamp')
+          s.box(x, 5.159, 1.817 * k, 0.78, 0.047, 0.042, navy)
+          s.box(x, 5.278, 1.822 * k, 0.776, 0.132, 0.038, warm ? 0x975238 : 0x36475c)
+          if (i < 1)
+            s.rod([x - 0.321, 4.431, 1.834 * k], [x + 0.094, 5.066, 1.834 * k], 0.016, navy, 'paint', 5)
+        }
+        const end = -1.39 + k * 2.81
+        for (const q of sides) {
+          s.box(end, 4.846, q * 0.617, 0.112, 1.04, 1.123, steel)
+          s.box(end + k * 0.061, 4.862, q * 0.616, 0.045, 0.929, 1.045, q === k ? 0xf8b36e : 0xa95e3f, 'lamp')
+          s.box(end + k * 0.098, 5.135, q * 0.616, 0.038, 0.05, 1.067, navy)
+        }
+        s.cut(-2.82, 5.937, 1.19 * k, 1.947, 0.19, 0.567, 0.039, slate)
+        s.rod([-3.7, 6.221, 1.19 * k], [-1.936, 6.221, 1.19 * k], 0.261, white, 'paint', 12)
+        for (const x of [-3.383, -2.235]) {
+          s.rod([x - 0.042, 6.221, 1.19 * k], [x + 0.042, 6.221, 1.19 * k], 0.27, vermilion, 'paint', 12)
+          s.box(x, 6.044, 1.19 * k, 0.068, 0.312, 0.539, steel)
+        }
+        s.rod([-3.939, 5.8, k * 1.376], [-3.939, 6.046, k * 1.376], 0.112, dark)
+        s.rod([-3.939, 6.04, k * 1.376], [-3.939, 6.193, k * 1.376], 0.1, k > 0 ? 0x77ffbf : 0xff532e, 'lamp')
+        s.box(0.233, 6.062, k * 0.682, 1.313, 0.382, 0.891, silver)
+        s.box(0.233, 6.278, k * 0.682, 1.205, 0.056, 0.762, dark)
+        for (let i = -4; i <= 4; i++) s.box(0.233 + i * 0.129, 6.325, k * 0.682, 0.056, 0.047, 0.739, steel)
+        s.rod([1.114, 5.846, 1.245 * k], [1.282, 7.276, 1.36 * k], 0.026, navy, 'paint', 6)
+        s.rod([1.282, 7.276, 1.36 * k], [1.322, 7.707, 1.398 * k], 0.012, ice, 'paint', 5)
+        s.ring(0.45, 3.125, 1.765 * k, 0.368, 0.094, vermilion, false, 'paint', 16)
+        for (const side of sides) s.box(0.45, 3.125 + side * 0.366, 1.766 * k, 0.157, 0.195, 0.19, white)
+        for (const x of [-3.443, -2.24, -1.038]) {
+          s.rod([x, 3.186, 1.625 * k], [x, 3.186, 1.709 * k], 0.226, navy, 'paint', 12)
+          s.rod([x, 3.186, 1.698 * k], [x, 3.186, 1.73 * k], 0.168, 0x3d6885, 'paint', 12)
+        }
+        for (let j = -3; j <= 3; j++)
+          s.rod([j * 1.84, 1.07, 1.958 * k], [j * 1.84, 1.07, 2.24 * k], 0.42, dark, 'metal', 12)
+        s.rod([-6.33, 2.89, k * 1.663], [6.66, 2.89, k * 1.663], 0.054, silver)
+        for (let j = -4; j <= 4; j++) s.box(j * 1.56, 2.51, k * 1.663, 0.082, 0.73, 0.073, white)
+        s.box(4.69, 2.81, k * 0.82, 2.2, 1.27, 1.34, orange, 'cargo')
+        for (const q of sides) {
+          s.box(4.69 + q * 0.764, 2.82, k * 0.82, 0.095, 1.32, 1.381, navy)
+          s.box(4.69, 3.471, k * 0.82 + q * 0.536, 2.21, 0.041, 0.05, vermilion)
+        }
+        for (let i = -4; i <= 4; i++) s.box(4.69 + i * 0.219, 2.814, 1.505 * k, 0.08, 1.155, 0.033, vermilion)
+      }
+      s.cut(-0.84, 6.096, 0, 1.042, 0.419, 1.366, 0.117, white)
+      s.rod([-0.84, 5.72, 0], [-0.84, 9.57, 0], 0.116, silver, 'paint', 8, 0.069)
+      for (const k of sides) {
+        s.rod([-0.84, 6.229, 0.592 * k], [-0.84, 8.282, 0], 0.053, white, 'paint', 7)
+        s.rod([-0.84 + k * 1.5, 5.927, 0], [-0.84, 8.9, 0], 0.016, dark, 'paint', 5)
+        s.rod([-0.84, 7.46, 0], [-0.84, 8.222, k * 0.94], 0.042, steel)
+        s.rod(
+          [-0.84, 8.347, k * 0.907],
+          [-0.84, 8.498, k * 0.907],
+          0.077,
+          k < 0 ? 0xff4a2b : 0x79ffc8,
+          'lamp',
+        )
+      }
+      s.box(-0.84, 8.276, 0, 0.306, 0.139, 2.101, white)
+      s.rod([-0.84, 8.523, 0], [-0.84, 8.873, 0], 0.267, navy, 'paint', 12)
+      s.box(-0.84, 8.91, 0, 2.59, 0.138, 0.275, white)
+      s.box(-0.84, 8.923, 0.146, 2.32, 0.071, 0.026, vermilion)
+      s.rod([-0.84, 9.466, 0], [-0.84, 9.64, 0], 0.17, navy)
+      s.rod([-0.84, 9.638, 0], [-0.84, 9.925, 0], 0.115, 0xff5c26, 'lamp')
+      s.rod([-0.84, 9.916, 0], [-0.84, 9.974, 0], 0.142, steel)
+      s.rod([-6, 2.119, 0], [-6, 2.671, 0], 0.389, dark, 'metal', 12)
+      for (const h of [2.29, 2.41, 2.53]) s.ring(-6, h, 0, 0.411, 0.066, 0xc5a05f, true, 'paint', 16)
+    }),
+  )
+  for (const x of [18.6, 19.38]) s.rod([x, -3.91, 30.78], [x, 1.27, 30.78], 0.058, gold)
+  for (let i = 0; i < 11; i++) s.box(18.99, -3.8 + i * 0.392, 30.78, 0.782, 0.061, 0.09, steel)
+}
+
+function lift(s: Stage) {
+  s.at([-17.3, 0, 38.3], 0, () => {
+    s.box(0, 0.004, 0, 14, 0.016, 6.77, dark, 'plate')
+    for (const k of sides) {
+      s.flat(0, 0.029, k * 3.14, 13.8, 0.32, white, 'hazard')
+      s.box(6.81 * k, 0.022, 0, 0.192, 0.026, 5.91, orange)
+      s.box(k * 7.79, 4.88, 4.57, 0.72, 13.06, 0.81, orange, 'siding')
+      s.box(k * 7.79, 5.62, 4.09, 0.29, 11.23, 0.086, steel)
+      for (let j = 0; j < 10; j++) s.box(k * 7.79, j + 1, 3.982, 0.56, 0.096, 0.126, dark)
+      s.rod([k * 6.84, 11.1, 4.38], [k * 6.84, -0.81, 4.38], 0.073, steel)
+      s.box(k * 7.79, 11.78, 4.57, 0.26, 0.71, 0.283, 0xff5218, 'beacon')
+      s.box(0, 11.04 + k * 0.74, 4.57, 16.49, 0.434, 0.78, warning)
+    }
+    for (let j = 0; j < 10; j++)
+      s.beam([-7.71 + j * 1.55, 10.31, 4.57], [-6.18 + j * 1.55, 11.83, 4.57], 0.19, steel)
+    s.box(0, 11.07, 4.14, 4.64, 1.31, 0.52, navy)
+    s.at([0, 11.07, 3.86], Math.PI, () => s.sign('LIFT  03', 0, 0, 0.012, 3.72, 0.67, white))
+  })
 }
 
 export function storm(s: Stage) {
   offshore(s)
+  cutter(s)
   deck(s)
+  lift(s)
   const rand = sequence(747)
   for (const b of s.plan.blocks) {
     if (b.kind === 'edge') continue
+    if (b.model === 'rail') {
+      if (b.bottom) s.at([b.x, b.bottom, b.z], b.z > 1 ? Math.PI : 0, () => rail(s, b.w))
+      continue
+    }
     if (b.model === 'airframe') {
       if (b.x < 0) rescue(s, b)
     } else if (b.model === 'hangar') dispatch(s, b)
-    else if (b.model === 'freight') freight(s, b)
-    else if (b.model === 'cases') freightNet(s, b)
+    else if (b.model === 'freight') {
+      if (b.w > 10) {
+        const w = b.w / 2 - 0.044
+        for (const k of sides) freight(s, { ...b, x: b.x + (k * b.w) / 4, w })
+      } else freight(s, b)
+    } else if (b.model === 'cases') freightNet(s, b)
     else if (b.model === 'diesel') winch(s, b)
     else crossing(s, b)
-    if (!b.bottom && !b.up && b.model !== 'airframe')
-      s.flat(b.x, 0.028, b.z, b.w + 2, b.d + 2, 0x152230, 'shade')
-    if (b.model === 'freight')
-      s.flat(b.x, 0.034, b.z, b.w + 3.19, b.d + 3.51, 0x997655, 'scuff', rand() * 0.36)
+    if (!b.bottom && !b.up && b.model !== 'airframe' && b.kind !== 'deck') {
+      const width = b.w + 1.65,
+        depth = b.d + 1.65
+      if (
+        !s.plan.front!.water.some(
+          p => Math.abs(p.x - b.x) < (p.w + width) / 2 && Math.abs(p.z - b.z) < (p.d + depth) / 2,
+        )
+      )
+        s.flat(b.x, 0.029, b.z, width, depth, 0x152230, 'shade')
+      if (b.model === 'freight')
+        s.flat(b.x, 0.034, b.z, b.w + 0.28, b.d + 0.29, 0x997655, 'scuff', rand() * 0.059)
+    }
   }
 }

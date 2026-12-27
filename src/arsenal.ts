@@ -8,6 +8,7 @@ import {
   rayMap,
   traceMap,
   indoors,
+  inside,
   poses,
   proneSpan,
   visible,
@@ -156,7 +157,12 @@ export class Arsenal {
     q.hurtTime = this.s.time
     if (p.raider && !q.raider && this.s.wave)
       amount = raidDamage(this.s.difficulty, this.s.wave.number, amount)
-    q.hp = Math.max(0, q.hp - amount)
+    const absorbed = this.s.wave && q.overshield ? Math.min(q.overshield, amount) : 0
+    if (absorbed && q.overshield !== undefined) {
+      q.overshield -= absorbed
+      if (!q.overshield) q.breakTime = this.s.time
+    }
+    q.hp = Math.max(0, q.hp - (amount - absorbed))
     const blast = weapon === 'launcher'
     const push = blast ? 3.8 + amount * 0.037 : weapon === 'shotgun' ? 5.8 : weapon === 'scout' ? 3.9 : 2.3
     q.wound = blast ? 'blast' : head ? 'head' : 'body'
@@ -264,6 +270,7 @@ export class Arsenal {
       if (t > travel && grenade.life > 0) continue
       s.grenades.splice(i, 1)
       if (!indoors(this.plan) && at.y >= this.plan.height - 0.106) continue
+      if (at.y <= 0.106 && this.plan.front?.water.some(r => inside(at, r, 0.001))) continue
       s.blasts.push({ ...at, id: grenade.id, time: s.time })
       for (const q of s.players) {
         if (!q.hp || distance(q, at) > 5.7) continue

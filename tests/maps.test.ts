@@ -235,32 +235,70 @@ test('the hotel distinguishes pool, coping, gallery and service level below it',
   assert.ok(!visible(plan, eye(point(0, 12)), eye(gallery)))
 })
 
-test('staggered train gaps connect the two baggage lanes on opposite offsets', () => {
-  for (const side of [-1, 1]) {
-    const x = 4 * side
-    const inner = point(x, 10 * side),
-      outer = point(x, 16 * side)
-    assert.ok(canWalk(maps.metro, inner, outer) && canWalk(maps.metro, outer, inner))
-    assert.ok(!visible(maps.metro, eye(point(-x, 10 * side)), eye(point(-x, 16 * side))))
+test('all Holdout arrival points are screened from the other gate, pitch and perch', () => {
+  for (const id of holdoutIds) {
+    const plan = maps[id],
+      front = plan.front!
+    for (const a of [
+      ...front.guard,
+      front.forward,
+      ...front.gates.flatMap(g => [g.perch, g.siege, g.mouth, ...g.routes.flat()]),
+    ]) {
+      assert.ok(Math.abs(support(plan, a, a.y) - a.y) < 0.001, JSON.stringify({ id, a }))
+      assert.ok(canWalk(plan, a, navigation(plan).nearest(a)), JSON.stringify({ id, a }))
+    }
+    const red = plan.spawns.filter(p => p.side === 'red')
+    const blue = plan.spawns.filter(p => p.side === 'blue')
+    // A defender holding forward should come out of the pocket before
+    // meeting a wall, including at the two turns in the hangar.
+    for (const p of blue)
+      assert.ok(rayMap(plan, eye(p), direction(p.yaw, 0), 6, 0.31) > 5, JSON.stringify({ id, p }))
+    for (const group of [red, blue]) {
+      for (const lane of [0, 1]) assert.ok(group.filter(p => p.gate === lane).length >= 7, id)
+      const angles =
+        group === blue
+          ? [...red, ...front.gates.flatMap(g => [g.perch, g.siege])]
+          : [...front.guard, front.forward]
+      for (const q of angles)
+        for (const p of group) assert.ok(!exposedAt(plan, eye(q), p), JSON.stringify({ id, p, q }))
+    }
   }
 })
 
-test('all four sanctuary ramps reach the two sides of the altar', () => {
-  for (const s of [-1, 1]) {
-    const x = point(s * 5, 0, 2.25),
-      z = point(0, s * 5, 2.25)
-    assert.ok(canWalk(maps.court, point(13 * s, 0), x))
-    assert.ok(canWalk(maps.court, point(0, 13 * s), z))
-    assert.ok(canWalk(maps.court, z, point(0, 0, 2.25)))
-    assert.ok(!canWalk(maps.court, x, point(0, 0, 2.25)))
+test('Last Stop has real train gaps and two independent paths across the baggage crossing', () => {
+  const plan = maps.metro
+  for (const x of [-5.9, 10.15]) {
+    assert.ok(canWalk(plan, point(x, -26), point(x, -19)))
+    assert.ok(!visible(plan, eye(point(x - 4, -26)), eye(point(x - 4, -19))))
   }
+  const upper = point(-4, 3.5, 3.3),
+    lower = point(-4, 3.5)
+  assert.equal(support(plan, lower, 0), 0)
+  assert.equal(support(plan, upper, 3.3), 3.3)
+  assert.ok(!visible(plan, eye(upper), eye(lower)))
+  assert.ok(canWalk(plan, point(-4, -10), upper))
+  assert.ok(canWalk(plan, point(-4, 17), upper))
+  assert.ok(canWalk(plan, point(-11, 3.5), point(5, 3.5)))
+  assert.equal(zoneAt(plan, lower), '↓|Baggage')
+  assert.equal(zoneAt(plan, upper), '↑|Transfer')
+})
+
+test('Sun Court has two stairs to home, a pass below the aqueduct and two raised galleries', () => {
+  const plan = maps.court
+  for (const x of [-16.5, 7.5]) {
+    assert.ok(canWalk(plan, point(x, 11.5), point(x, 22, 2.25)))
+    assert.ok(canWalk(plan, point(x, 22, 2.25), point(x, 11.5)))
+  }
+  assert.ok(canWalk(plan, point(-18, -20), point(-18, -14)))
+  assert.equal(traceMap(plan, eye(point(-18, -17)), point(0, 0, 1)).at.y, 5.4)
+  for (const g of plan.front!.gates) assert.equal(support(plan, g.perch, g.perch.y), 2.25)
 })
 
 test('Stormwatch allows a crouched crossing under the tail and blocks fire through the cabin', () => {
   const plan = maps.storm
-  const p = body(3, -10)
+  const p = body(3, -19.5)
   move(plan, p, 0, -5, dt)
-  assert.ok(p.z > -12)
+  assert.ok(p.z > -21.6)
   p.stance = 'crouch'
   move(plan, p, 0, -1, dt)
   assert.equal(support(plan, p, 0, poses.crouch.height), 0)
@@ -270,9 +308,30 @@ test('Stormwatch allows a crouched crossing under the tail and blocks fire throu
   move(plan, p, 0, -3, dt)
   walk(plan, p, idle(), dt)
   assert.equal(p.stance, 'stand')
-  assert.ok(p.z < -15)
-  assert.ok(!visible(plan, eye(point(-3, -10)), eye(point(-3, -15))))
-  assert.ok(visible(plan, point(3, -10, 1.04), point(3, -15, 1.04)))
+  assert.ok(p.z < -24.5)
+  assert.ok(!visible(plan, eye(point(-3, -19.5)), eye(point(-3, -24.5))))
+  assert.ok(visible(plan, point(3, -19.5, 1.04), point(3, -24.5, 1.04)))
+})
+
+test('Stormwatch bridge supports both approaches above open water without an invisible lower level', () => {
+  const plan = maps.storm,
+    mid = point(0, 0.5, 3.45)
+  assert.equal(support(plan, mid, 0), Infinity)
+  assert.equal(support(plan, mid, mid.y), mid.y)
+  for (const x of [-16.5, 16.5]) {
+    const post = point(x, 0.5, 3.45)
+    assert.ok(canWalk(plan, post, mid) && canWalk(plan, mid, post))
+    for (const z of [-20.5, 14.5]) assert.ok(canWalk(plan, point(x, z), post))
+  }
+  for (const z of [-6, 10, 31]) {
+    const p = point(0, z)
+    assert.equal(support(plan, p, 0), Infinity)
+    assert.equal(traceMap(plan, eye(p), point(0, 0, -1)).surface, 'sky')
+  }
+  const p = body(0, -15)
+  move(plan, p, 0, 12, dt)
+  assert.ok(p.z < -11.5)
+  assert.equal(traceMap(plan, eye(mid), point(0, 0, -1)).surface, 'metal')
 })
 
 test('the strongroom has one walkable entrance, a blocked lintel and a clear view of the Pump', () => {

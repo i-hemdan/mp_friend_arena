@@ -4,7 +4,7 @@ import { clamp } from './physics.ts'
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 // Peers predict motion against the local floor plan. Keep rooms from
 // earlier builds with different collision geometry on a separate prefix.
-export const prefix = 'sublevel-v7-'
+export const prefix = 'sublevel-v8-'
 // Building the scene and compiling shaders can block the first heartbeat.
 // The very next regular packet restores the normal silence limit.
 export function heartbeatDeadline(now: number, packet?: unknown) {

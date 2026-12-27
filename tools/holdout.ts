@@ -31,7 +31,25 @@ for (const difficulty of difficultyIds)
           finished = 0,
           longest = 0
         while (!s.winner) {
+          const previous = wave.inbound
           g.tick(dt)
+          // Dead slots linger during the fall animation. Budget live
+          // enemies independently, with the Warden using two places.
+          let active = 0
+          for (const p of s.players) {
+            if (p.overshield !== undefined) throw Error('An AI-only seat acquired an overshield')
+            if (!p.hp || !p.raider) continue
+            active += p.raider.rank === 'warden' ? 2 : 1
+            if (
+              p.spawnTime === s.time &&
+              (!previous ||
+                previous.at > s.time ||
+                previous.x !== p.x ||
+                previous.z !== p.z ||
+                previous.gate !== p.raider.lane)
+            )
+              throw Error('Unannounced arrival on ' + map + ' wave ' + wave.number)
+          }
           if (wave.number !== finished) {
             waveStart = s.time
             finished = wave.number
@@ -41,6 +59,7 @@ for (const difficulty of difficultyIds)
           if (
             longest > 185 ||
             budget > count + 8 ||
+            active > count + (wave.number < 4 ? 1 : 2) ||
             wave.number > modes.holdout.limit ||
             s.players.some(
               p =>
@@ -57,6 +76,7 @@ for (const difficulty of difficultyIds)
                 wave,
                 longest,
                 budget,
+                active,
                 players: s.players.map(p => [p.id, p.name, p.x, p.z, p.y, p.stance, p.hp]),
               }),
             )

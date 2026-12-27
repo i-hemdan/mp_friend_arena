@@ -43,6 +43,7 @@ export type Finish =
   | keyof typeof cutout
   | 'glow'
   | 'wire'
+  | 'frond'
   | 'dirt'
   | 'shade'
   | 'leak'
@@ -311,9 +312,24 @@ export function material(
   }
   if (!['lamp', 'amber', 'glass', 'forms', 'windscreen', 'cabinGlass', 'fanlight'].includes(finish)) {
     mat.customProgramCacheKey = () =>
-      id + (daylight ? '-sun' : '-baked') + (finish === 'wing' ? '-cloth' : '')
+      id +
+      (daylight ? '-sun' : '-baked') +
+      (finish === 'wing' ? '-cloth' : finish === 'frond' ? '-frond' : '')
     mat.onBeforeCompile = shader => {
       weathering(shader, finish, id, clock, daylight)
+      if (finish === 'frond') {
+        shader.vertexShader =
+          'uniform float siteTime;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
+          #include <begin_vertex>
+          float gust=sin(1.72*siteTime-position.x*.71+position.z*.42);
+          float flutter=sin(4.1*siteTime+position.x*3.1+position.y*2.12);
+          transformed+=uv.x*vec3(.069*gust,.066*gust+.027*flutter,.038*gust);
+        `,
+          )
+      }
       if (finish === 'wing') {
         shader.vertexShader =
           'uniform float siteTime;\n' +
@@ -368,7 +384,7 @@ export function sky(id: string) {
   const tex = new T.TextureLoader().load(terrain[id as keyof typeof terrain])
   tex.colorSpace = T.SRGBColorSpace
   tex.wrapS = T.MirroredRepeatWrapping
-  const sphere = new T.SphereGeometry(90, 64, 36)
+  const sphere = new T.SphereGeometry(id === 'court' || id === 'storm' ? 143 : 90, 64, 36)
   const { uv } = sphere.attributes
   for (let i = 0; i < uv.count; i++) {
     const altitude = (uv.getY(i) - 0.5) * Math.PI
@@ -402,6 +418,7 @@ export function sky(id: string) {
         diffuseColor.rgb=mix(vec3(.175,.062,.063),diffuseColor.rgb,smoothstep(-.015,.084,vMapUv.y));
       #endif
       ${id === 'storm' ? 'diffuseColor.rgb=mix(vec3(.014,.035,.066),diffuseColor.rgb,smoothstep(-.012,.044,vMapUv.y));' : ''}
+      ${id === 'court' ? 'diffuseColor.rgb=mix(vec3(.48,.268,.154),diffuseColor.rgb,smoothstep(-.15,.045,vMapUv.y));' : ''}
       diffuseColor.rgb=mix(diffuseColor.rgb,zenith,smoothstep(.84,1.,vMapUv.y));`,
       )
   }

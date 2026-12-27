@@ -93,7 +93,11 @@ export function palm(s: Stage, x: number, z: number, h: number, seed: number, sc
   const rand = sequence(seed)
   const dx = (rand() - 0.5) * h * 0.28,
     dz = (rand() - 0.5) * h * 0.34
-  const n = Math.max(5, Math.ceil(h / 0.37))
+  const court = s.plan.id === 'court'
+  // Beyond the canyon only the crown breaks the skyline. Keep its curved
+  // outline without drawing hundreds of individual leaflets at that range.
+  const distant = court && base < 0
+  const n = distant ? 4 : Math.max(5, Math.ceil(h / 0.37))
   const trunk = (i: number): XYZ => [x + dx * (i / n) ** 1.5, base + (i / n) * h, z + (dz * i) / n]
   for (let i = 0; i < n; i++)
     s.rod(
@@ -118,6 +122,21 @@ export function palm(s: Stage, x: number, z: number, h: number, seed: number, sc
     s.at(center, 2.4 * i + seed, () => {
       const mid = (u: number) => rise * 4 * u * (1 - u) - fall * u * u + (i < 3 ? u * 2.5 * scale : 0)
       const p = (u: number): XYZ => [0, mid(u), len * u]
+      if (distant) {
+        sheet(
+          s,
+          1,
+          5,
+          (u, v) => {
+            const span = Math.sin(v * Math.PI) * 0.61 * scale
+            return [(2 * u - 1) * span, mid(v) - span * 0.17, v * len]
+          },
+          green,
+          'paint',
+          true,
+        )
+        return
+      }
       s.pipe([p(0), p(0.25), p(0.5), p(0.8), p(1)], 0.036 * scale, 0x90923e, 'paint', 4, 8)
       const verts: number[] = [],
         indices: number[] = []
@@ -148,7 +167,12 @@ export function palm(s: Stage, x: number, z: number, h: number, seed: number, sc
       const normals = new T.BufferAttribute(new Float32Array(verts.length), 3)
       for (let v = 0; v < normals.count; v++) normals.setXYZ(v, v % 2 ? 0.38 : -0.38, 0.91, 0)
       g.setAttribute('normal', normals)
-      s.mesh(g, green, 'paint')
+      if (court) {
+        // The two roots of each leaflet stay pinned to the stem.
+        const uv = g.attributes.uv
+        for (let v = 0; v < uv.count; v++) uv.setX(v, v % 4 === 2 ? 1 : v % 4 === 1 ? 0.36 : 0)
+      }
+      s.mesh(g, green, court ? 'frond' : 'paint')
     })
   }
 }

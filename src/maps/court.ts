@@ -1,82 +1,330 @@
-import { blueprint, point } from './plan.ts'
+import { stronghold } from './stronghold.ts'
 
-// A stepped island surrounded by a broken ambulatory. The four axial
-// approaches are open. The diagonal gates feed the ring behind the columns.
-const level = 2.25
-const b = blueprint({
-  id: 'court',
-  name: 'Sun Court',
-  number: 'H2',
-  holdout: true,
-  halfX: 24.5,
-  halfZ: 24.5,
-  height: 11,
-  light: 'oasis',
-  base: 'gravel',
-  accent: '#ffc259',
-  description: 'Sunlit ruins • Encircled sanctuary',
-  flanks: [point(11, -11), point(-11, 11)],
-  zones: { north: 'Sun Gate', south: 'Gardens', mid: 'Cloister', upper: 'Sanctuary' },
-  tactic:
-    'Keep moving around the altar. Four ramps lead up to the sanctuary and every fallen column can hide an approach.',
-})
-b.base('blue', 0, 0, level)
-b.base('red', 22, 0)
-for (const side of ['N', 'S', 'E', 'W'] as const) b.overlook(side, 1.35)
-b.deck(0, 0, 13, 13, level, 'concrete')
-b.floor(0, 0, 9, 49, 'concrete')
-b.floor(0, 0, 49, 9, 'concrete')
-for (const s of [-1, 1]) {
-  b.ramp(9.5 * s, 0, 6, 4.8, s < 0 ? 'E' : 'W', level, 'concrete')
-  b.ramp(0, 9.5 * s, 4.8, 6, s < 0 ? 'S' : 'N', level, 'concrete')
-  b.cover(2.7 * s, 0, 1.35, 3.4, 1.08, level, 'altar')
-  b.perch(0, 4 * s, level)
-  b.wall(18.5 * s, 0, 2, 5, 3.75, 'ruin')
-  b.wall(0, 18.5 * s, 5, 2, 3.75, 'ruin')
-  b.spawn('blue', 0, s * 4, 0, 20 * s, level)
-  b.spawn('blue', s * 5, 0, s * 20, 0, level)
-  b.spawn('red', s * 22, 0, s * 22, 7 * s)
-  b.spawn('red', 0, s * 22, 7 * s, s * 22)
-  for (const t of [-1, 1]) {
-    b.wall(5.4 * s, 5.4 * t, 1.5, 1.5, level + (s === t ? 6.5 : 4.7), 'obelisk')
-    b.cover(3.65 * s, 6.02 * t, 1.91, 0.89, 1.05, level, 'ruin')
-    b.wall(9 * s, 9 * t, 2.5, 2.5, s === t ? 3.7 : 6.8, 'obelisk')
-    b.cover(9.7 * s, 4.7 * t, 4.4, 1.28, 1.15, 0, 'ruin')
-    b.cover(4.7 * s, 10.6 * t, 1.4, 3.5, 1.21, 0, 'ruin')
-    b.wall(15.8 * s, 6 * t, 2, 3, 6.5, 'pier')
-    b.wall(6 * s, 15.8 * t, 3, 2, 6.5, 'pier')
-    b.wall(18.5 * s, 13 * t, 2.1, 7, s === t ? 4.5 : 2.6, 'ruin')
-    b.wall(13 * s, 18.5 * t, 7, 2.1, s === t ? 2.6 : 4.5, 'ruin')
-    b.wall(22.5 * s, 22.5 * t, 4, 4, 7.5, 'obelisk')
-    b.cover(13.6 * s, 13.6 * t, 2.25, 2.25, 1.19, 0, 'altar')
-    b.spawn('blue', 3 * s, 3.7 * t, 4 * s, 19 * t, level)
-    b.spawn('blue', 7 * s, 6.8 * t, 14 * s, 6 * t)
-    b.spawn('blue', 13.6 * s, 3.5 * t, 8 * s, 0)
-    b.spawn('blue', 3 * s, 13.8 * t, 0, 9 * t)
-    b.spawn('red', s * 22, t * 7, s * 22, 0)
-    b.spawn('red', s * 22, t * 16, s * 22, 0)
-    b.spawn('red', s * 7, t * 22, 0, t * 22)
-    b.spawn('red', s * 16, t * 22, 0, t * 22)
-  }
-  b.route(
-    'flank',
-    [-14, 0],
-    [-13, 4 * s],
-    [-12, 8 * s],
-    [-11.5, 11.5 * s],
-    [0, 14 * s],
-    [11.5, 11.5 * s],
-    [12, 8 * s],
-    [13, 4 * s],
-    [14, 0],
-  )
+// North is up. The imperial road split around the collapsed aqueduct.
+// Both side galleries are accessible from either end of the dry river.
+const H = 2.25
+const { wall, cover, deck, ramp, floor, pad, route, starts, gate, finish } = stronghold(
+  {
+    id: 'court',
+    name: 'Sun Court',
+    number: 'H2',
+    halfX: 41.5,
+    halfZ: 38.5,
+    height: 12,
+    light: 'oasis',
+    base: 'gravel',
+    accent: '#ffc259',
+    description: 'Split canyon • South sanctuary',
+    zones: { north: 'Aqueduct', south: 'Sanctuary', mid: 'Cistern', upper: 'Tombs' },
+    tactic:
+      'Hold the southern canopy. Watch the dry river on the left and tomb steps on the right. Reach the broken cistern for the launcher.',
+  },
+  [
+    [0, 32],
+    [5, 32],
+    [5, 19],
+    [12, 19],
+    [12, 9],
+    [19, 9],
+    [19, 0],
+    [40, 0],
+    [40, 12],
+    [37, 12],
+    [37, 20],
+    [42, 20],
+    [42, 29],
+    [50, 29],
+    [50, 17],
+    [55, 17],
+    [55, 10],
+    [64, 10],
+    [64, 5],
+    [77, 5],
+    [77, 14],
+    [83, 14],
+    [83, 41],
+    [77, 41],
+    [77, 50],
+    [69, 50],
+    [69, 58],
+    [62, 58],
+    [62, 69],
+    [56, 69],
+    [56, 77],
+    [19, 77],
+    [19, 71],
+    [12, 71],
+    [12, 57],
+    [6, 57],
+    [6, 49],
+    [0, 49],
+  ],
+  H,
+  [
+    [11, 39],
+    [63, 45],
+  ],
+)
+
+// Blue home. Blockers behind the canopy mask both rows of spawn positions.
+// The middle slots allow a defender to cross between exits while screened.
+deck([19, 58, 37, 19], false, 'concrete')
+ramp([22, 50, 6, 8], 'S', 'concrete')
+ramp([46, 50, 6, 8], 'S', 'concrete')
+wall([22, 66, 12.2, 1.8], 3.6, 'ruin', H)
+wall([39.8, 66, 12.2, 1.8], 3.6, 'ruin', H)
+wall([35, 68, 4, 9], 4.15, 'ruin', H)
+for (const x of [31.6, 42.4]) {
+  wall([x - 0.86, 57.24, 1.72, 1.72], 8.86, 'obelisk')
+  wall([x - 0.86, 67.9, 1.72, 1.72], 8.86, 'obelisk')
 }
-b.spawn('blue', 0, 0, 0, -14, level)
-b.pickup('launcher', 0, 0, level)
-b.pickup('shotgun', -13.5, -9)
-b.pickup('scout', 13.5, 9)
-b.route('lane', [0, -16], [0, -6, level], [0, 6, level], [0, 16])
-b.route('sight', [0, -16], [0, 0, level], [0, 16])
-b.route('sight', [-16, 0], [-5, 0, level])
-b.route('sight', [16, 0], [5, 0, level])
-export default b.plan
+for (const x of [19, 53]) wall([x, 58, 3, 3], 6.3, 'ruin')
+cover([34, 58, 6, 1], 1.02, 'altar', H)
+cover([50, 62, 3, 1.4], 1.11, 'altar', H)
+cover([21, 62, 3, 1.4], 1.11, 'altar', H)
+wall([15, 54, 4, 5], 4.4, 'ruin')
+wall([15, 62, 4, 5], 5, 'planter')
+wall([56, 52, 3, 5], 5.7, 'ruin')
+
+// Cistern and fallen lintels. Leave the south of the circle open.
+floor([29, 35, 15, 13.5], 'concrete')
+for (const [x, z, w, d] of [
+  [28, 41, 3, 1.3],
+  [32, 37, 2.5, 1.2],
+  [39, 37, 2.6, 1.2],
+  [41, 40, 2, 2],
+])
+  cover([x, z, w, d], 1.16, 'canal')
+cover([38, 49, 4, 1.6], 1.04, 'ruin')
+wall([24, 34, 3, 5], 4.6, 'ruin')
+wall([41, 32, 5, 3], 5.3, 'ruin')
+wall([45, 39, 4, 4], 3.3, 'planter')
+wall([51, 29, 2, 5], 4.5, 'ruin')
+
+// The aqueduct crosses the western channel. Raiders enter from behind a
+// tall collapsed section instead of materialising in sight of the stairs.
+wall([14, 14, 6, 3], 4.4, 'ruin')
+wall([23.6, 9, 13.5, 4], 7.2, 'ruin')
+wall([30, 17, 3, 7], 7.7, 'ruin')
+wall([15.8, 20, 3.2, 2.45], 7.7, 'ruin')
+wall([19, 20.45, 11, 2.1], 2.25, 'arcade', 5.4)
+wall([7, 41, 4, 4], 4.2, 'planter')
+cover([25, 14, 3, 1.5], 1.18, 'ruin')
+cover([11, 27, 3, 1.6], 1.13, 'ruin')
+cover([23, 29, 3, 1.5], 1.12, 'ruin')
+cover([9, 35, 2, 3], 1.07, 'ruin')
+cover([19, 47, 2, 1.4], 1.09, 'ruin')
+deck([14, 31, 7, 8], false, 'concrete')
+ramp([15, 23, 5, 8], 'S', 'concrete')
+ramp([15, 39, 5, 8], 'N', 'concrete')
+cover([19.94, 32, 1, 4], 1.07, 'altar', H)
+wall([13.6, 33, 1.7, 1.7], 7.8, 'obelisk')
+
+// East terrace. There is a shorter route through the colonnade and a
+// sheltered ground-level hook around the outer tombs.
+deck([54, 24, 9, 12], false, 'concrete')
+ramp([55, 16, 6, 8], 'S', 'concrete')
+ramp([55, 36, 6, 8], 'N', 'concrete')
+wall([63, 14, 3, 6], 6.9, 'ruin')
+wall([66, 14, 6, 3], 6.1, 'ruin')
+wall([73, 22, 6, 3], 4.2, 'ruin')
+wall([72, 32, 4, 5], 5.3, 'planter')
+wall([64, 43, 5, 3], 3.9, 'ruin')
+wall([61, 28, 1.85, 1.85], 8.8, 'obelisk')
+cover([57.3, 32, 3.5, 1.3], 1.06, 'altar', H)
+cover([65, 39, 3, 1.4], 1.1, 'ruin')
+cover([72, 26, 2, 3], 1.06, 'ruin')
+cover([62, 50, 3, 1.6], 1.1, 'altar')
+pad('launcher', 34, 47.6)
+pad('shotgun', 18, 52)
+pad('scout', 55.8, 34, H)
+
+starts(
+  'blue',
+  0,
+  [20.65, 68.1],
+  [
+    [21, 71.1],
+    [24.6, 71.1],
+    [28, 71.1],
+    [31.5, 71.1],
+  ],
+  H,
+)
+starts(
+  'blue',
+  0,
+  [20.65, 68.1],
+  [
+    [21, 74.6],
+    [24.8, 74.6],
+    [28.4, 74.6],
+    [32.1, 74.6],
+  ],
+  H,
+)
+starts(
+  'blue',
+  1,
+  [53.8, 68.1],
+  [
+    [42.5, 71.1],
+    [46, 71.1],
+    [49.4, 71.1],
+    [53, 71.1],
+  ],
+  H,
+)
+starts(
+  'blue',
+  1,
+  [53.8, 68.1],
+  [
+    [41, 74.6],
+    [45, 74.6],
+    [49, 74.6],
+    [53, 74.6],
+  ],
+  H,
+)
+starts(
+  'red',
+  0,
+  [21, 9],
+  [
+    [26, 2],
+    [30, 2],
+    [34, 2],
+    [38, 2],
+    [26, 6],
+    [30, 6],
+    [34, 6],
+    [38, 6],
+  ],
+)
+starts(
+  'red',
+  1,
+  [75, 15],
+  [
+    [65, 7],
+    [69, 7],
+    [73, 7],
+    [65, 11],
+    [69, 11],
+    [73, 11],
+    [56, 12],
+  ],
+)
+route(
+  'lane',
+  [24, 5],
+  [21, 7],
+  [21, 14],
+  [23, 19],
+  [25, 26],
+  [32, 30],
+  [35, 36],
+  [36, 43],
+  [30, 48],
+  [25, 51],
+  [25, 60, H],
+)
+route(
+  'lane',
+  [71, 10],
+  [74, 12],
+  [74, 18.5],
+  [68, 22],
+  [67, 34],
+  [63.5, 37],
+  [62.5, 45],
+  [57, 48],
+  [49, 48],
+  [49, 60, H],
+)
+route(
+  'flank',
+  [23, 19],
+  [13, 19.8],
+  [9, 26],
+  [8, 34],
+  [8, 39.5],
+  [13, 40],
+  [14, 44],
+  [14, 48],
+  [17, 50],
+  [21, 52],
+)
+route('flank', [58, 15], [58, 24, H], [56, 28, H], [56, 36, H], [56, 45], [49, 48])
+route('flank', [17, 23], [17, 31, H], [17, 39, H], [17, 47])
+route('sight', [25, 59, H], [33, 34])
+route('sight', [49, 59, H], [58, 35, H])
+
+export default finish(
+  [37, 62, H],
+  [36, 43],
+  [
+    [25, 59.5, H],
+    [49, 59.5, H],
+  ],
+  [
+    gate(
+      'Aqueduct',
+      'stone',
+      [21, 12],
+      [24.5, 21.5, 11.89],
+      [18, 34, H],
+      [31, 36],
+      [
+        [22, 17],
+        [25, 26],
+        [33, 32],
+        [36, 43],
+        [25, 49],
+        [25, 61, H],
+      ],
+      [
+        [13, 20],
+        [10, 30],
+        [8, 39],
+        [14, 44],
+        [18, 51],
+        [25, 61, H],
+      ],
+    ),
+    gate(
+      'Tomb gate',
+      'stone',
+      [74, 18],
+      [69, 15.5, 5.99],
+      [56, 30, H],
+      [54, 45],
+      [
+        [68, 23],
+        [67, 34],
+        [63, 45],
+        [50, 49],
+        [49, 61, H],
+      ],
+      [
+        [70, 12],
+        [58, 15],
+        [58, 25, H],
+        [56, 34, H],
+        [56, 45],
+        [49, 61, H],
+      ],
+    ),
+  ],
+  p =>
+    p.z > 18
+      ? 'S|Sanctuary'
+      : p.z < -19
+        ? 'N|Aqueduct'
+        : p.x < -19
+          ? 'W|Dry river'
+          : p.x > 10
+            ? 'E|Tombs'
+            : 'H2|Cistern',
+)

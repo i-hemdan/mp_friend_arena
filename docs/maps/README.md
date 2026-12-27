@@ -17,13 +17,13 @@ The first five plans use 1.5 times the original width and depth, giving each are
 
 ## Holdout only
 
-The three sites below have separate sets of defender starts and raider approaches. The selectors, host and match constructor use the same [mode-specific lists](../../src/maps/index.ts). Red triangles here mark possible enemy approaches. The active approach gets a short warning before a raider appears.
+Each site has one defender base with two sheltered spawn groups and two raider approaches. The selectors, host and match constructor use the same [mode-specific lists](../../src/maps/index.ts). Dimensions give the outer bounds. The [map outlines](../../src/maps/stronghold.ts) also define the real cliff faces, station walls and open sea. Red triangles mark possible enemy starts. A warning identifies the active approach before a raider appears.
 
-| Site | Footprint | Upper level | Defender starts | Raider entrances | Main decision |
+| Site | Bounds | Upper level | Defender starts | Raider starts | Main decision |
 | --- | --- | --- | --- | --- | --- |
-| [Last Stop](metro.svg) | 59 × 37 m | +3.3 m | 18 | 20 | Overwatch the platforms or sweep the service lanes |
-| [Sun Court](court.svg) | 49 × 49 m | +2.25 m | 21 | 20 | Hold four ramps or get behind the columns |
-| [Stormwatch](storm.svg) | 45 × 55 m | +3.45 m | 19 | 20 | Split the catwalks or stay together below |
+| [Last Stop](metro.svg) | 95 × 61 m | +3.3 m | 16 | 16 | Watch the platform or cut through the baggage hall |
+| [Sun Court](court.svg) | 83 × 77 m | +2.25 m | 16 | 15 | Cover the cistern or take a gallery above the canyon |
+| [Stormwatch](storm.svg) | 73 × 85 m | +3.45 m | 16 | 16 | Switch piers on the bridge or circle back via the apron |
 
 ## Reading the plans
 
@@ -87,19 +87,19 @@ The tiled floor of the drained pool is level with the back corridors. Climb the 
 
 ![Last Stop platforms and mezzanine](metro.svg)
 
-The Scout overlooks two long platforms from the west mezzanine. The trains leave a narrow lane against each wall, and the gaps between carriages are offset by eight metres. Watch the rear stairs when the squad pushes forward for the GL2. The Pump is beside the ticket office. [Edit Last Stop](../../src/maps/metro.ts)
+The west ticket hall has a Scout near its northern exit. Three carriages screen the east platform. A second line runs south past the baggage conveyor. The approaches meet below the clock. The Pump covers the underpass and the GL2 is on the open platform. A second route goes over the transfer bridge. [Edit Last Stop](../../src/maps/metro.ts)
 
 ## H2 · Sun Court
 
 ![Sun Court ramps, ruins and sanctuary](court.svg)
 
-Four ramps meet a 13 m square sanctuary. The GL2 sits in the middle, within easy reach but exposed from two directions. Two low altars protect the other approaches. The Pump and Scout are at opposite corners of the outer path. [Edit Sun Court](../../src/maps/court.ts)
+The south sanctuary has two ramps and a covered crossing behind the forward altar. Raiders emerge under the western aqueduct or turn through the eastern tombs. Each gallery has stairs at both ends. Take the Pump on the low western approach, the Scout on the eastern terrace or the GL2 at the broken cistern. [Edit Sun Court](../../src/maps/court.ts)
 
 ## H3 · Stormwatch
 
-![Stormwatch helipad, dispatch and parallel catwalks](storm.svg)
+![Stormwatch north hangar, helipad, split piers and crossbridge](storm.svg)
 
-Four ramps lead to two catwalks along the edges of the rescue deck. The Scout looks across the landing pad, the Pump sits in the dispatch passage and the GL2 is just beyond the helicopter. The cabin blocks fire. The tail boom leaves 1.28 m of clearance for a crouched crossing. [Edit Stormwatch](../../src/maps/storm.ts)
+The north hangar opens onto a helipad. Crouch under the 1.28 m tail boom to switch sides in cover. A 26 m bridge spans the cut between the long freight pier and the shorter boarding dock. Each end has two ramps. The Scout is on the west deck, the GL2 on the bridge and the Pump on the apron. The sea has no walkable floor. [Edit Stormwatch](../../src/maps/storm.ts)
 
 ## Spawn rules and verification
 
@@ -107,6 +107,7 @@ Four ramps lead to two catwalks along the edges of the rescue deck. The Scout lo
 2. The host checks the enemy view of each start at head, torso, helmet edge and shoulder height. It treats direct visibility or an enemy closer than 5.5 m as dangerous. Safe choices take precedence.
 3. The remaining scores account for distance, aim, recent fire, visible routes out to 2.8 and 5 m, fresh deaths, recently used starts and nearby allies. A random choice among similar scores makes repeat spawns harder to predict.
 4. Death starts a 2.6 s timer. If every remaining location is dangerous, the host checks again for up to 1.25 s. A normal respawn grants 1.9 s of protection. The fallback grants 3 s. Opening protection lasts 1.25 s. Firing, acquiring a pickup or stealing a flag ends protection.
-5. Holdout spends a shared life when a defender dies in combat. At zero reserves, a fallen defender sits out until the next resupply. Raiders have no spawn shield. If a player steps into the warned entrance the host selects another and warns the squad again.
+5. Holdout spends a shared life when a defender dies in combat. At zero reserves, a fallen defender sits out until the next resupply. Raiders have no spawn protection. The host checks for danger again before deploying an attacker. A replacement start gets a fresh warning.
+6. Human Holdout slots have a separate 100-point overshield. Damage resets its 2.25 s recharge delay. The shield recovers 40 points per second. Firing and leaving the start do not cancel it. Fill bots and raiders do not get one.
 
 Run `npm run plans` to refresh the diagrams. [Map tests](../../tests/maps.test.ts) traverse the drawn routes in both directions, check every marked sightline and verify reachability of objectives, spawn points, flanks and perches. [Spawn tests](../../tests/spawns.test.ts) add occupied starts, campers, exposed shoulders, aimed exits, recent deaths and an artificial siege. The [playtest notes](playtests.md) describe the simulated matches and their limits.

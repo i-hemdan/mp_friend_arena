@@ -92,45 +92,51 @@ The plow has cleared a route from the garage to the barracks. Wind carries loose
 
 ## H1 · Last Stop
 
-**Holdout only** · Two trains sit under the tile vault with the carriage lights on. A suitcase waits on the platform under a running clock. The mezzanine covers the long approaches, but a squad watching the stairs can miss a flanker coming between the carriages.
+**Holdout only** · The west ticket hall overlooks a long platform under a tiled vault. Three lit carriages lead to the junction clock. Two more sit at right angles in a warmer freight shed, where the transfer bridge crosses the baggage route.
 
-| Inbound platform | Overhead · 59 × 37 m |
+| The west mezzanine | Overhead · 95 × 61 m |
 | --- | --- |
 | ![Last Stop from the player camera](metro-game.jpg) | ![Last Stop from above](metro-above.jpg) |
 
-| Newsstand | Left luggage | Mezzanine |
+| Clock hall | Freight line | Ticket hall |
 | --- | --- | --- |
-| ![Newsstand](metro-detail.jpg) | ![Left luggage](metro-detail-2.jpg) | ![Mezzanine](metro-detail-3.jpg) |
+| ![Clock over the newsstand](metro-detail.jpg) | ![Suitcases and freight line](metro-detail-2.jpg) | ![Ticket windows](metro-detail-3.jpg) |
 
 [Floorplan](../../maps/metro.svg) · [Playable geometry](../../../src/maps/metro.ts) · [Environment](../../../src/arenas/metro.ts)
 
 ## H2 · Sun Court
 
-**Holdout only** · Swifts circle above the palm grove. A gold-trimmed canopy moves in the wind over the central sanctuary. Step away from the altar to cover a second ramp, or drop into the shade to work around a heavy.
+**Holdout only** · A gold-trimmed canopy over the south terrace marks home. Two ravines wind around a rock spur and meet at the shallow cistern. Swifts circle above the aqueduct. Cloth, palm leaves and sunlight on the water move with the match clock.
 
-| Sun Gate | Overhead · 49 × 49 m |
+| South sanctuary | Overhead · 83 × 77 m |
 | --- | --- |
 | ![Sun Court from the player camera](court-game.jpg) | ![Sun Court from above](court-above.jpg) |
 
-| Outer path | Garden ruins | Sanctuary |
+| Aqueduct | Cistern | Canopy |
 | --- | --- | --- |
-| ![Outer path](court-detail.jpg) | ![Garden ruins](court-detail-2.jpg) | ![Sanctuary](court-detail-3.jpg) |
+| ![Aqueduct](court-detail.jpg) | ![Cistern](court-detail-2.jpg) | ![Gold ring under the canopy](court-detail-3.jpg) |
 
 [Floorplan](../../maps/court.svg) · [Playable geometry](../../../src/maps/court.ts) · [Environment](../../../src/arenas/court.ts)
 
 ## H3 · Stormwatch
 
-**Holdout only** · The deck lights reflect in standing water as a supply boat pitches offshore. Take a catwalk to cover the rescue helicopter from above. Down on the pad, crouch under the tail boom to slip past the cabin.
+**Holdout only** · Two piers reach south from a rescue hangar. The upper bridge is the only crossing over the open water. A cutter rocks beside the short pier and a freight lift marks the long one. Follow the lit deck back to the helicopter, where you can crouch under its tail.
 
-| Helipad | Overhead · 45 × 55 m |
+| Helipad | Overhead · 73 × 85 m |
 | --- | --- |
 | ![Stormwatch from the player camera](storm-game.jpg) | ![Stormwatch from above](storm-above.jpg) |
 
-| Catwalk | Dispatch | Supply boat |
+| Crossbridge | Rescue apron | Boarding dock |
 | --- | --- | --- |
-| ![Catwalk](storm-detail.jpg) | ![Dispatch](storm-detail-2.jpg) | ![Supply boat](storm-detail-3.jpg) |
+| ![Crossbridge](storm-detail.jpg) | ![Rescue apron](storm-detail-2.jpg) | ![Boarding dock](storm-detail-3.jpg) |
 
 [Floorplan](../../maps/storm.svg) · [Playable geometry](../../../src/maps/storm.ts) · [Environment](../../../src/arenas/storm.ts)
+
+## Raiders
+
+![Recruit, regular, captain, breacher, marksman, heavy and Warden](raiders.jpg)
+
+From left, a recruit covers its head, a regular covers its partner and a captain signals the advance. The next three show a breacher, a marksman aiming and a heavy. The Warden on the right is winding up a volley. The same weapon can appear on several ranks. The [equipment](../../../src/models/raidGear.ts), [arm poses](../../../src/models/operative.ts) and [entrance lights](../../../src/models/arrival.ts) let players read an attack with audio off.
 
 ## Model construction
 
@@ -150,9 +156,9 @@ The [hotel fittings](../../../src/arenas/hotel.ts) and [train interiors](../../.
 | Turbine | 24 | 416,992 |
 | High Relay | 42 | 350,882 |
 | The Grand | 29 | 401,162 |
-| Last Stop | 30 | 154,058 |
-| Sun Court | 13 | 317,376 |
-| Stormwatch | 28 | 137,268 |
+| Last Stop | 33 | 347,164 |
+| Sun Court | 19 | 444,104 |
+| Stormwatch | 31 | 232,498 |
 
 These counts include the sky and animated scenery. They exclude the HUD, players, pickups, flags and combat effects. Run `npm run test:browser` to check the marked sightlines against the actual triangles, sample spawn floors and forward views, and verify map cleanup.
 

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { Stage, half, sides, type XYZ } from './stage.ts'
 import { paving, band, sheet } from './detail.ts'
 import { sequence } from './weathering.ts'
+import { perimeter } from './front.ts'
 import { dark, steel, faces, shell, fixture } from './structure.ts'
 import { carriage, luggage } from './rollingStock.ts'
 import type { Block } from '../maps/plan.ts'
@@ -64,102 +65,115 @@ function lamp(s: Stage, x: number, y: number, z: number, len: number, color: num
     s.panel(x, y - 0.109, z + 0.213 * side, len * 1.42, 1.03, color, 'glow', side > 0 ? 0 : Math.PI)
 }
 
-// A shallow barrel roof over the platforms; exposed steel ribs sit in
-// front of a second layer of acoustical baffles and hanging lights.
+// The barrel vault runs along the passenger line. At the south wall a
+// shallower, warmer industrial shed turns ninety degrees into the freight hall.
 function vault(s: Stage) {
-  const radius = 10.5
-  const roof = (t: number, x: number): XYZ => [
-    x,
-    6.7 + 3.3 * Math.sin(t * Math.PI),
-    radius * Math.cos(t * Math.PI),
-  ]
-  sheet(s, 36, 24, (u, v) => roof(v, 29.5 - 59 * u), 0x788f99, 'shutter', false, 16)
-  for (const side of sides) {
-    s.box(0, 6.79, 14.54 * side, 59, 0.22, 8.12, iron, 'plate')
-    s.box(0, 6.5, 10.52 * side, 59, 0.68, 0.34, jade)
-    for (const [i, y] of [6.08, 5.8, 5.5].entries())
-      s.rod(
-        [-29.45, y, side * 10.88],
-        [29.45, y, side * 10.88],
-        0.125,
-        i === 1 ? 0xb75d30 : steel,
-        'paint',
-        10,
-      )
-    for (const z of [2.1, 4.1, 8.4]) {
-      const h = 6.7 + Math.sqrt(1 - (z / radius) ** 2) * 3.3
-      s.box(0, h - 0.23, side * z, 59, 0.28, 0.2, navy, 'metal')
-    }
-    for (const n of [0, 1, 2]) {
-      const z = (7.7 + n * 0.169) * side,
-        y = 8.25 - n * 0.113
-      for (let j = 0; j < 12; j++) {
-        const x = j * 4.8 - 28.8
-        s.pipe(
-          [
-            [x, y, z],
-            [x + 1.44, y - 0.293, z],
-            [x + 3.1, y - 0.339, z],
-            [x + 4.8, y, z],
-          ],
-          0.03,
-          n === 1 ? 0x805232 : dark,
+  s.at([0, 0, -13.5], 0, () => {
+    const roof = (t: number, x: number): XYZ => [
+      x,
+      7.55 + 3.38 * Math.sin(t * Math.PI),
+      10.6 * Math.cos(t * Math.PI),
+    ]
+    sheet(s, 60, 24, (u, v) => roof(v, 47.5 - 95 * u), 0x859aa5, 'shutter', false, 26)
+    for (const k of sides) {
+      const span = k > 0 ? 13.4 : 6.4
+      s.box(0, 7.63, k * (10.6 + span * 0.5), 95, 0.19, span, iron, 'plate')
+      s.box(0, 7.32, k * 10.55, 95, 0.63, 0.31, jade)
+      for (const [i, y] of [6.97, 6.68, 6.4].entries())
+        s.rod(
+          [k > 0 ? -26.25 : -47.45, y, k * 10.91],
+          [47.45, y, k * 10.91],
+          0.118,
+          i === 1 ? 0xba5727 : steel,
           'paint',
-          5,
           8,
         )
-        if (!n) s.rod([x, y - 0.44, z], [x, y + 0.9, z], 0.04, iron)
+      for (const z of [2.1, 4.1, 8.4]) {
+        const h = 7.55 + Math.sqrt(1 - (z / 10.6) ** 2) * 3.38
+        s.box(0, h - 0.23, k * z, 95, 0.28, 0.2, navy, 'metal')
+      }
+      for (let j = -9; j <= 9; j++) {
+        const x = j * 5
+        if (k < 0 || x > -28) s.beam([x, 6.63, 10.48 * k], [x, 8.72, 9.18 * k], 0.175, jade)
+        s.box(x, 7.41, k * (10.58 + span * 0.5), 0.18, 0.31, span, navy)
+        for (let a = 0; a < 2; a++) {
+          const z = k * (7.9 + a * 0.21)
+          s.pipe(
+            [
+              [x - 2.5, 9.35, z],
+              [x - 0.93, 8.87, z],
+              [x + 0.82, 8.87, z],
+              [x + 2.5, 9.35, z],
+            ],
+            0.045,
+            a ? iron : dark,
+            'paint',
+            5,
+            9,
+          )
+        }
+      }
+      for (let i = -6; i <= 6; i++) {
+        const x = 7.1 * i
+        for (const d of sides) s.rod([x + d * 1.22, 7.06, 6 * k], [x + d * 1.22, 10.28, 6 * k], 0.032, steel)
+        lamp(s, x, 7.1, 6 * k, 4.21, i === 3 && k > 0 ? 0xff934e : green)
+        if (k > 0 && x < 24 && x > -29) {
+          lamp(s, x, 6.38, 16.6, 3.02, 0xffd797)
+          s.box(x, 6.99, 16.6, 0.079, 1.17, 0.09, navy)
+        }
       }
     }
-    s.box(0, 7.94, 4.1 * side, 59, 0.55, 0.64, jade)
-    s.box(0, 7.605, 4.1 * side, 59, 0.09, 0.805, 0x6eada2)
-    for (let i = -4; i <= 4; i++) {
-      const x = 7 * i
-      for (const k of sides)
-        s.rod([x + k * 1.25, 6.49, 6 * side], [x + k * 1.25, 9.46, 6 * side], 0.026, steel)
-      lamp(s, x, 6.6, 6 * side, 4.19, i * side === 2 ? 0x867758 : green)
-      lamp(s, x, 5.72, 16.54 * side, 2.46, 0xffcf86)
-      s.box(x, 6.172, 16.54 * side, 0.093, 0.914, 0.087, steel)
+    for (let j = -9; j <= 9; j++) {
+      const x = j * 5
+      for (const [u, t, c] of [
+        [0, 0.16, navy],
+        [0.173, 0.061, 0x518f87],
+        [-0.173, 0.061, 0x518f87],
+      ]) {
+        const path = Array.from({ length: 25 }, (_, i) => roof(i / 24, x + u))
+        s.pipe(path, t, c, 'paint', 6, 28)
+      }
     }
-  }
-  for (let j = 0; j < 13; j++) {
-    const x = j * 4.8 - 28.8
-    for (const [u, t, c] of [
-      [0, 0.167, navy],
-      [0.17, 0.058, 0x508888],
-      [-0.17, 0.058, 0x508888],
-    ]) {
-      const path = Array.from({ length: 25 }, (_, i) => roof(i / 24, x + u))
-      s.pipe(path, t, c, 'paint', 6, 28)
+    for (let i = -6; i <= 6; i++) {
+      const x = i * 7.1
+      lamp(s, x, 8.79, 0, 4.44, 0xffedc7)
+      for (const k of sides) s.rod([x + 1.45 * k, 8.83, 0], [x + 1.45 * k, 10.9, 0], 0.041, iron)
     }
+  })
+  // One clock suspended over the junction. The hands run in match time.
+  s.at([-8.5, 0, -10.5], half, () => {
+    clock(s, 0, 6.11, 0)
+    s.rod([0, 6.95, 0], [0, 10.72, 0], 0.092, navy)
     for (const k of sides) {
-      s.box(x, 6.548, k * 14.45, 0.185, 0.32, 8, navy)
-      s.beam([x, 5.9, k * 18.28], [x, 6.625, k * 17.136], 0.12, steel)
-      s.beam([x, 5.88, k * 10.4], [x, 7.805, k * 9.18], 0.135, jade)
+      s.beam([0, 7.36, 0], [4 * k, 8.04, 0], 0.147, navy)
+      s.box(k * 2.589, 6.31, 0, 2.82, 0.94, 0.199, navy)
+      s.box(k * 2.59, 5.868, 0, 2.84, 0.086, 0.208, k > 0 ? 0xec6530 : jade)
+      for (const a of sides)
+        s.at([k * 2.59, 6.37, 0.102 * a], a > 0 ? 0 : Math.PI, () => {
+          s.sign(k > 0 ? '02   CENTRAL' : '06   HARBOR', 0, 0, 0.026, 2.48, 0.398, enamel)
+        })
+      for (const d of [1.52, 3.74]) s.rod([k * d, 6.74, 0], [k * d, 9.89, 0], 0.036, iron)
+    }
+  })
+  s.box(10, 7.65, 20.5, 37, 0.23, 20, 0x494457, 'zinc')
+  for (let i = 0; i < 7; i++) {
+    const x = -7.5 + 5.75 * i
+    s.box(x, 7.02, 20.5, 0.27, 0.91, 20.04, navy, 'plate')
+    s.box(x, 6.54, 20.5, 0.52, 0.16, 20.04, 0x8f5137)
+    for (const k of sides) s.beam([x, 6.37, 20.5], [x, 5.12, 20.5 + k * 8.8], 0.105, iron)
+  }
+  for (const z of [11.1, 20.5, 29.8]) {
+    s.box(10, 5.88, z, 36.94, 0.26, 0.27, dark)
+    for (let j = 0; j < 12; j++) {
+      s.beam([-8 + j * 3, 5.96, z], [-5 + j * 3, 7.3, z], 0.116, steel)
+      s.box(-8 + j * 3, 6.71, z, 0.112, 1.52, 0.14, iron)
+    }
+    for (const x of [-2, 9, 21]) {
+      lamp(s, x, 5.6, z, 4.38, 0xffaf6a)
+      s.pool(x, 3.72, z, 0xff7936, 6.32, 2.6)
     }
   }
-  for (let i = -4; i <= 4; i++) {
-    lamp(s, i * 7, 8.13, 0, 4.4, 0xffedc7)
-    for (const side of sides) s.rod([i * 7 + side * 1.45, 8.16, 0], [i * 7 + side * 1.45, 10, 0], 0.031, iron)
-  }
-  // Departures clock facing both ends of the station.
-  for (const x of [-14, 12.5])
-    s.at([x, 0, 0], half, () => {
-      clock(s, 0, 6.27, 0)
-      s.rod([0, 7.09, 0], [0, 9.99, 0], 0.082, navy)
-      for (const k of sides) {
-        s.beam([0, 7.49, 0], [4.03 * k, 8.04, 0], 0.13, navy)
-        s.box(k * 2.589, 6.384, 0, 2.82, 0.94, 0.199, navy)
-        s.box(k * 2.59, 5.945, 0, 2.84, 0.086, 0.208, k > 0 ? 0xec6530 : jade)
-        for (const a of sides)
-          s.at([k * 2.59, 6.43, 0.102 * a], a > 0 ? 0 : Math.PI, () => {
-            s.sign(k > 0 ? '02   CENTRAL' : '06   HARBOR', 0, 0, 0.026, 2.48, 0.398, enamel)
-          })
-        for (const d of [1.52, 3.74]) s.rod([k * d, 6.8, 0], [k * d, 8, 0], 0.034, iron)
-      }
-    })
 }
-
 function poster(s: Stage, x: number, y: number, w: number, h: number, route: boolean) {
   s.box(x, y, 0.054, w + 0.168, h + 0.168, 0.108, navy)
   s.box(x, y, 0.119, w + 0.087, h + 0.084, 0.038, silver)
@@ -169,55 +183,43 @@ function poster(s: Stage, x: number, y: number, w: number, h: number, route: boo
   s.pool(x, y + 0.37, 0.72, 0xffe2bc, 2.55, 2.45)
 }
 
-function walls(s: Stage, b: Block) {
-  shell(s, b, 0xfaf2e6, 'ceramic')
-  faces(
-    s,
-    b,
-    (w, side, across) => {
-      const color = (across ? side : b.x) < 0 ? 0xc4462b : jade
-      s.box(0, 0.44, 0.036, w, 0.88, 0.07, navy, 'ceramic')
-      s.box(0, 0.114, 0.105, w, 0.219, 0.097, iron)
-      s.box(0, 1.02, 0.058, w, 0.281, 0.08, color)
-      s.box(0, 3.32, 0.041, w, 0.49, 0.099, navy)
-      s.box(0, 3.66, 0.052, w, 0.115, 0.103, color)
-      for (const y of [4.66, 4.935, 5.211])
-        s.rod([-w * 0.49, y, 0.15], [w * 0.49, y, 0.15], 0.116, y < 4.8 ? 0xa44d2d : steel, 'paint', 8)
-      if (across) {
-        for (let j = -3; j <= 3; j++) {
-          const x = j * 8
-          s.box(x - 3.36, 3.18, 0.097, 0.17, 6.39, 0.18, jade)
-          s.box(x - 3.36, 4.95, 0.31, 0.25, 0.99, 0.084, dark)
-          if (!j) {
-            s.box(x, 2.012, 0.102, 5.38, 1.103, 0.111, navy)
-            s.sign('LAST STOP', x, 2.045, 0.177, 4.84, 0.836, enamel)
-            fixture(s, x, 3.21, 0.12, 2.49, green)
-          } else if (Math.abs(j) === 2) {
-            s.box(x, 1.55, 0.136, 4.06, 3.1, 0.181, dark)
-            s.tile(x, 1.514, 0.233, 3.75, 2.952, silver, 'shutter', 1, 1.24)
-            fixture(s, x, 3.32, 0.17, 1.26, amber)
-          } else poster(s, x, 2.153, 2.26, 1.938, j * side > 0)
-        }
-      } else {
-        for (const k of sides) {
-          s.box(k * 12.7, 2.418, 0.134, 5.32, 4.84, 0.265, navy)
-          s.tile(k * 12.7, 2.275, 0.275, 4.9, 4.54, 0x516474, 'shutter', 2, 1.3)
-          s.box(k * 12.7, 4.62, 0.305, 5.39, 0.238, 0.15, amber, 'hazard')
-          fixture(s, k * 12.7, 4.96, 0.26, 1.41, 0xff6d46)
-          poster(s, k * 6.73, 2.143, 2.13, 1.914, k < 0)
-          s.box(2.14 * k, 1.57, 0.123, 4.07, 3.14, 0.232, dark)
-          s.tile(2.14 * k, 1.55, 0.244, 3.873, 3.06, 0x978e84, 'shutter')
-        }
-        s.box(0, 4.49, 0.184, 8.77, 1.28, 0.365, navy)
-        s.sign('LAST STOP', 0, 4.46, 0.385, 7.45, 1.04, 0xffecad)
-        s.box(0, 4.98, 0.344, 8.47, 0.074, 0.129, green, 'lamp')
-        s.pool(0, 4.58, 1.38, green, 6.38, 2.19)
+function stationWalls(s: Stage) {
+  perimeter(s, (w, index, _edge, mid) => {
+    const freight = mid.z > 6,
+      west = mid.x < -29.5
+    const y = west ? 3.3 : 0
+    s.box(0, 5.5, -0.28, w, 11, 0.557, freight ? 0xa78e7b : 0xfffaf4, freight ? 'floodwall' : 'ceramic', true)
+    s.at([0, y, 0], 0, () => {
+      const paint = freight ? 0xc16632 : west ? jade : 0xd4422a
+      s.box(0, 0.43, 0.034, w, 0.86, 0.071, navy, 'ceramic')
+      s.box(0, 0.108, 0.082, w, 0.198, 0.072, iron)
+      s.box(0, 1.01, 0.054, w, 0.263, 0.075, paint)
+      s.box(0, 3.27, 0.044, w, 0.49, 0.098, navy)
+      s.box(0, 3.604, 0.061, w, 0.116, 0.105, paint)
+      if (!west)
+        for (const h of [4.66, 4.935, 5.211])
+          s.rod([-w * 0.5, h, 0.124], [w * 0.5, h, 0.124], 0.106, h < 4.8 ? 0xaf522d : steel, 'paint', 8)
+      const n = Math.max(1, Math.floor(w / 6.51))
+      for (let i = 0; i < n; i++) {
+        const x = ((i + 0.5) / n - 0.5) * w,
+          d = w / n
+        s.box(x - d / 2 + 0.195, 2.54, 0.102, 0.19, 5.08, 0.18, jade)
+        if ((mid.x === -47.5 && i === 2) || (mid.z === -26.5 && i === 2)) {
+          s.box(x, 2.049, 0.101, 5.38, 1.19, 0.118, navy)
+          s.sign('LAST STOP', x, 2.08, 0.177, 4.82, 0.837, enamel)
+          fixture(s, x, 3.19, 0.12, 2.49, green)
+        } else if (freight || mid.x === 47.5 || (index + i) % 4 === 1) {
+          const width = Math.min(d - 1.08, 4.7)
+          if (width < 1.5) continue
+          s.box(x, 1.56, 0.125, width, 3.11, 0.215, dark)
+          s.tile(x, 1.5, 0.238, width - 0.22, 3.01, 0xab9f95, 'shutter')
+          s.box(x, 2.99, 0.239, width - 0.22, 0.184, 0.08, amber, 'hazard')
+          fixture(s, x, 3.34, 0.17, 1.24, freight ? 0xff6c3d : amber)
+        } else if (d > 3.1) poster(s, x, 2.125, 2.26, 1.812, index % 2 === 0)
       }
-    },
-    true,
-  )
+    })
+  })
 }
-
 function pier(s: Stage, b: Block) {
   const { x, z, top: h, w } = b
   s.cut(x, h / 2, z, w, h, w, 0.095, 0xceddcd, 'ceramic')
@@ -228,7 +230,7 @@ function pier(s: Stage, b: Block) {
   if (h < 5) return
   for (const k of sides) {
     s.beam([x, 6.34, z], [x + 1.63 * k, 7.85, z], 0.217, jade, 0.335)
-    if (b.x === -3 || b.x === 15)
+    if (x === -8.86 || x === 19.14)
       s.at([x, 0, z + k * w * 0.5], k > 0 ? 0 : Math.PI, () => {
         s.box(0, 2.944, 0.03, 0.975, 1.3, 0.09, navy)
         s.sign(z < 0 ? '02' : '06', 0, 3.004, 0.089, 0.746, 0.666, enamel)
@@ -238,30 +240,70 @@ function pier(s: Stage, b: Block) {
   }
 }
 
-function office(s: Stage, b: Block) {
+type Shop = 'ticket' | 'news' | 'coffee' | 'closed'
+function counter(s: Stage, width: number) {
+  const w = Math.min(width * 0.23, 1.09)
+  s.cut(-w * 0.63, 1.546, 0.047, w, 0.614, 0.319, 0.038, 0x9e3321, 'metal')
+  s.box(-w * 0.63, 1.55, 0.186, w * 0.91, 0.341, 0.061, dark)
+  s.box(-w * 0.63, 1.718, 0.229, w * 0.99, 0.083, 0.067, silver)
+  for (const side of sides) {
+    const x = w * (-0.63 + 0.212 * side)
+    s.rod([x, 1.601, 0.201], [x, 1.689, 0.201], 0.065, silver, 'metal', 8)
+    s.rod([x, 1.65, 0.208], [x, 1.678, 0.302], 0.027, iron, 'paint', 6)
+    for (let j = 0; j < 3; j++) {
+      const u = w * 0.87 + j * 0.153
+      s.rod([u, 1.241, 0.11 * side], [u, 1.597 - j * 0.064, 0.11 * side], 0.054, enamel, 'paint', 8, 0.069)
+    }
+  }
+  s.box(w * 0.627, 2.19, 0.028, w * 0.96, 0.822, 0.065, 0xa67039, 'wood')
+  s.panel(w * 0.627, 2.19, 0.068, w * 0.86, 0.736, 0x757872, 'forms')
+  s.box(0, 1.218, 0.13, width, 0.086, 0.37, 0xae7744, 'wood')
+}
+function office(s: Stage, b: Block, shop: Shop) {
   const { x, z, w, d, top: h } = b
-  const ticket = x < 0
+  const ticket = shop === 'ticket'
   s.cut(x, h * 0.5, z, w - 0.157, h, d - 0.157, 0.195, navy)
-  s.cut(x, 0.57, z, w, 1.14, d, 0.208, ticket ? jade : 0xa64e2b, 'ceramic')
+  s.cut(
+    x,
+    0.57,
+    z,
+    w,
+    1.14,
+    d,
+    0.208,
+    ticket ? jade : shop === 'coffee' ? 0x793320 : shop === 'closed' ? iron : 0xa64e2b,
+    'ceramic',
+  )
   s.cut(x, 1.176, z, w + 0.11, 0.124, d + 0.11, 0.215, enamel, 'zinc')
   s.cut(x, 3.114, z, w + 0.276, 0.599, d + 0.276, 0.24, navy)
   s.cut(x, 3.414, z, w + 0.302, 0.145, d + 0.302, 0.246, amber)
   s.cut(x, 2.8, z, w + 0.28, 0.066, d + 0.28, 0.184, 0xffdfa4, 'lamp')
-  for (const k of sides) {
-    s.cut(x + 0.61 * k, h + 0.045, z - 0.79, 0.988, 0.14, 1.68, 0.04, steel, 'metal')
-    s.flat(x + 0.61 * k, h + 0.119, z - 0.79, 0.895, 1.51, 0xbcbdba, 'vent')
-  }
-  s.pipe(
-    [
-      [x - 1.23, h + 0.04, z + 1.6],
-      [x + 0.36, h + 0.035, z + 1.61],
-      [x + 0.76, h + 0.05, z + 0.28],
-    ],
-    0.045,
-    iron,
-  )
+  if (d >= 3.14 && w >= 3.14)
+    for (const k of sides) {
+      s.cut(x + 0.61 * k, h + 0.045, z - 0.79, 0.988, 0.14, 1.68, 0.04, steel, 'metal')
+      s.flat(x + 0.61 * k, h + 0.119, z - 0.79, 0.895, 1.51, 0xbcbdba, 'vent')
+    }
+  if (w > 2.6 && d > 3.42)
+    s.pipe(
+      [
+        [x - 1.23, h + 0.04, z + 1.6],
+        [x + 0.36, h + 0.035, z + 1.61],
+        [x + 0.76, h + 0.05, z + 0.28],
+      ],
+      0.045,
+      iron,
+    )
   faces(s, b, (length, side, along) => {
     const width = length - 0.585
+    const wide = along === b.w > b.d
+    if (shop === 'closed' && wide) {
+      s.tile(0, 2.012, 0.008, width, 1.49, 0x95a3a9, 'shutter', Math.max(1, Math.round(width / 2)))
+      s.box(0, 1.331, 0.032, width, 0.107, 0.058, silver)
+      s.box(0, 1.443, 0.089, 0.371, 0.098, 0.072, navy)
+      s.box(0, 1.43, 0.129, 0.117, 0.159, 0.035, amber)
+      s.panel(0, 3.071, 0.156, width, 0.28, 0x8a9aa7, 'vent')
+      return
+    }
     if (along && side < 0 && !ticket) {
       poster(s, 0, 1.98, width * 0.64, 1.395, true)
       return
@@ -274,16 +316,26 @@ function office(s: Stage, b: Block) {
       s.box(u - l / 2, 1.992, 0, 0.07, 1.58, 0.113, silver)
       s.box(u, 2.384, 0.008, l, 0.055, 0.103, navy)
       s.box(u, 1.459, 0.025, l - 0.114, 0.397, 0.063, steel, 'grille')
-      if (!ticket) {
+      if (shop === 'news') {
         for (const j of [-1, 0, 1])
           s.panel(u + 0.291 * j, 1.526, 0.064, 0.266, 0.395, 0xfff4e9, (j + i) % 2 ? 'travel' : 'lines')
-      } else {
+      } else if (ticket) {
         s.box(u, 1.356, 0.104, 0.253, 0.234, 0.157, dark)
         s.box(u, 1.402, 0.186, 0.15, 0.045, 0.017, green, 'lamp')
       }
     }
     s.box(width * 0.5, 1.992, 0, 0.063, 1.58, 0.113, silver)
-    if (!along) s.sign(ticket ? 'TICKETS' : 'NEWS', 0, 3.078, 0.159, width * 0.76, 0.36, 0xffdd89)
+    if (shop === 'coffee' && wide && width > 2.98) counter(s, width)
+    if (width >= 2.6 && wide && shop !== 'closed')
+      s.sign(
+        ticket ? 'TICKETS' : shop === 'coffee' ? 'COFFEE' : 'NEWS',
+        0,
+        3.078,
+        0.159,
+        Math.min(width * 0.76, 3.21),
+        0.36,
+        0xffdd89,
+      )
     else {
       s.panel(0, 3.07, 0.151, width, 0.32, 0xbebcb4, 'vent')
       s.box(0, 2.793, 0.182, width - 0.33, 0.052, 0.038, 0xffd27e, 'lamp')
@@ -324,58 +376,92 @@ function seat(s: Stage, b: Block) {
 }
 
 function vending(s: Stage, b: Block) {
-  s.at([b.x, 0, b.z], b.x > 0 ? -half : half, () => {
-    for (const k of sides) {
-      const h = b.top
-      s.cut(k * 0.69, h * 0.5, 0, 1.36, h, b.w, 0.093, navy, 'zinc')
-      s.panel(k * 0.69, 0.75, -b.w / 2 - 0.006, 0.984, 0.672, silver, 'vent', Math.PI)
-      s.panel(k * 0.69, 2.12, -b.w / 2 - 0.006, 0.784, 0.448, steel, 'radio', Math.PI)
-      s.box(k * 0.69, 1.42, 0.712, 1.25, 2.38, 0.081, k < 0 ? 0xc23e25 : jade)
-      s.panel(k * 0.69, 2.257, 0.759, 1.109, 0.461, 0xffe3c5, 'travel')
-      s.box(k * 0.69, 1.441, 0.759, 1.118, 1.035, 0.075, dark)
-      for (let i = 0; i < 4; i++)
-        for (let j = 0; j < 5; j++)
-          s.box(
-            k * 0.69 + (j - 2) * 0.212,
-            1.082 + i * 0.24,
-            0.821,
-            0.146,
-            0.175,
-            0.067,
-            [0x66d9c8, 0xf37845, 0xe6b540, 0xd2d8e6][(i * 3 + j) % 4],
-          )
-      s.box(k * 0.69, 0.669, 0.758, 0.88, 0.336, 0.039, dark)
-      s.box(k * 0.69, 0.766, 0.789, 0.714, 0.052, 0.035, silver)
-      s.box(k * 0.69, 2.534, 0.788, 1.14, 0.072, 0.056, 0xffe9c7, 'lamp')
-      s.pool(k * 0.69, 1.88, 1.12, 0xffdcb7, 2.38, 2)
-    }
+  const w = Math.max(b.w, b.d),
+    d = Math.min(b.w, b.d)
+  s.at([b.x, 0, b.z], b.w > b.d ? 0 : b.x > 0 ? -half : half, () => {
+    s.cut(0, b.top / 2, 0, w, b.top, d, 0.103, steel, 'metal')
+    for (const k of sides)
+      s.at([(k * w) / 2, 0, 0], k * half, () => {
+        s.box(0, 0.244, 0.022, d - 0.2, 0.428, 0.052, navy)
+        s.box(0, 2.765, 0.024, d - 0.17, 0.177, 0.063, jade)
+        s.box(0, 2.944, 0.033, d - 0.16, 0.043, 0.06, amber)
+        s.panel(0, 0.882, 0.043, d - 0.44, 0.585, 0x9cafb8, 'vent')
+        const width = Math.min(1.78, d - 0.51)
+        s.panel(0, 1.926, 0.046, width, 1.254, 0xd2dad3, k > 0 ? 'lines' : 'travel')
+        for (const side of sides) s.box(0, 1.926 + side * 0.639, 0.049, width + 0.072, 0.047, 0.061, silver)
+      })
+    s.at([0, 0, d / 2 - 0.699], 0, () => {
+      for (const k of sides) {
+        const h = b.top
+        s.cut(k * 0.69, h * 0.5, 0, 1.36, h - 0.025, 1.4, 0.093, navy, 'zinc')
+        s.panel(k * 0.69, 0.75, -d + 0.682, 0.984, 0.672, silver, 'vent', Math.PI)
+        s.panel(k * 0.69, 2.12, -d + 0.682, 0.784, 0.448, steel, 'radio', Math.PI)
+        s.box(k * 0.69, 1.42, 0.712, 1.25, 2.38, 0.081, k < 0 ? 0xc23e25 : jade)
+        s.panel(k * 0.69, 2.257, 0.759, 1.109, 0.461, 0xffe3c5, 'travel')
+        s.box(k * 0.69, 1.441, 0.759, 1.118, 1.035, 0.075, dark)
+        for (let i = 0; i < 4; i++)
+          for (let j = 0; j < 5; j++)
+            s.box(
+              k * 0.69 + (j - 2) * 0.212,
+              1.082 + i * 0.24,
+              0.821,
+              0.146,
+              0.175,
+              0.067,
+              [0x66d9c8, 0xf37845, 0xe6b540, 0xd2d8e6][(i * 3 + j) % 4],
+            )
+        s.box(k * 0.69, 0.669, 0.758, 0.88, 0.336, 0.039, dark)
+        s.box(k * 0.69, 0.766, 0.789, 0.714, 0.052, 0.035, silver)
+        s.box(k * 0.69, 2.534, 0.788, 1.14, 0.072, 0.056, 0xffe9c7, 'lamp')
+        s.pool(k * 0.69, 1.88, 1.12, 0xffdcb7, 2.38, 2)
+      }
+    })
   })
 }
-
 function concourse(s: Stage, b: Block) {
   const { x, z, w, d, top: h } = b
   if (b.up) {
     shell(s, b, silver, 'plate')
-    for (let i = 1; i <= 30; i++) {
-      const u = i / 30
-      s.box(x + w * (0.5 - u), h * u - 0.026, z, 0.292, 0.094, d - 0.117, iron, 'metal')
-      s.box(x + w * (0.5 - u) + 0.107, h * u + 0.017, z, 0.038, 0.059, d - 0.13, i % 5 ? 0xb6b4a9 : amber)
-    }
-    for (const k of sides) {
-      const v = z + k * 1.879
-      s.beam([x + 4.91, 0.028, v], [x - 4.91, h + 0.028, v], 0.186, amber)
-      for (let j = 0; j < 5; j++) {
-        const u = j / 5 + 0.1
-        s.box(x + w * (0.5 - u), h * u - 0.146, z + k * 2.016, 0.31, 0.122, 0.036, green, 'lamp')
+    const span = b.up === 'W' ? d : w
+    s.at([x, 0, z], { W: 0, N: -half, S: half, E: Math.PI }[b.up], () => {
+      for (let i = 0; i < 28; i++) {
+        const u = (i + 0.5) / 28,
+          run = 10 * (0.5 - u)
+        s.box(run, h * u - 0.035, 0, 0.354, 0.175, span - 0.09, iron, 'metal')
+        s.box(run + 0.153, h * u + 0.031, 0, 0.051, 0.058, span - 0.12, i % 4 ? 0xb7b7b4 : amber)
       }
-    }
+      for (const k of sides) {
+        const v = k * (span / 2 - 0.108)
+        s.beam([4.91, 0.044, v], [-4.91, h + 0.044, v], 0.184, amber)
+        for (let j = 0; j < 5; j++) {
+          const u = j / 5 + 0.1
+          s.box(10 * (0.5 - u), h * u - 0.149, k * (span / 2 + 0.009), 0.31, 0.122, 0.04, green, 'lamp')
+        }
+      }
+    })
   } else if (b.kind === 'deck') {
-    shell(s, b, 0xc5d0c9, 'ceramic')
+    shell(s, b, 0xdaebe1, b.bottom ? 'plate' : 'ceramic')
     for (const k of sides) {
-      s.box(x + k * (w / 2 + 0.01), h - 0.14, 0, 0.08, 0.235, d, navy)
-      s.box(x + k * (w / 2 + 0.045), h - 0.099, 0, 0.066, 0.058, d, amber)
-      lamp(s, x, h - 0.49, k * 3.56, 4.784, 0xffffff)
-      s.pool(x, 2.03, k * 3.6, 0x7ffbe6, 4.51, 1.43)
+      const u = x + (k * w) / 2
+      s.box(u, h - 0.147, z, 0.082, 0.235, d - 0.04, navy)
+      s.box(u + k * 0.045, h - 0.099, z, 0.066, 0.058, d - 0.04, amber)
+    }
+    if (!b.bottom) {
+      for (const k of sides) band(s, x + 3.54 + k * 0.18, z, 0.129, d, jade, h + 0.023)
+      return
+    }
+    for (const k of sides) {
+      lamp(s, x, h - 0.54, z + k * 1.86, 5.71, 0xffd780)
+      s.pool(x, 1.91, z + k * 1.4, 0xffa34e, 4.12, 2.11)
+      for (let i = -1; i <= 1; i++)
+        s.rod(
+          [x - w / 2, h - 0.514, z + k * 2.52 + i * 0.179],
+          [x + w / 2, h - 0.514, z + k * 2.52 + i * 0.179],
+          0.069,
+          i === 1 ? amber : iron,
+        )
+      s.box(x, h - 0.142, z + (k * d) / 2, w, 0.241, 0.114, navy)
+      s.box(x, h - 0.21, z + k * (d / 2 + 0.065), w, 0.12, 0.05, amber, 'hazard')
     }
   } else {
     s.cut(x, h - 0.54, z, w, 1.077, d, 0.058, jade, 'ceramic')
@@ -385,91 +471,170 @@ function concourse(s: Stage, b: Block) {
 }
 
 function baggage(s: Stage, b: Block) {
-  s.at([b.x, 0, b.z], half, () => {
-    s.cut(0, 0.276, 0, b.d, 0.18, b.w, 0.102, steel, 'plate')
+  const width = Math.max(b.w, b.d),
+    depth = Math.min(b.w, b.d)
+  const n = Math.max(2, Math.floor(width / 0.59))
+  const rand = sequence(121 + Math.abs(Math.round(9 * b.x)))
+  s.at([b.x, 0, b.z], b.d > b.w ? half : 0, () => {
+    s.cut(0, 0.276, 0, width, 0.18, depth, 0.102, steel, 'plate')
     for (const k of sides) {
+      const x = k * (width / 2 - 0.081),
+        z = depth / 2 - 0.091
       s.pipe(
         [
-          [k * 1.41, 0.345, -0.592],
-          [k * 1.421, 1.122, -0.596],
-          [k * 1.421, 1.182, 0],
-          [k * 1.421, 1.122, 0.596],
-          [k * 1.41, 0.345, 0.592],
+          [x, 0.345, -z],
+          [x, 1.092, -z],
+          [x, 1.144, 0],
+          [x, 1.092, z],
+          [x, 0.345, z],
         ],
-        0.045,
+        0.042,
         silver,
       )
       for (const a of sides) {
-        s.rod([k * 1.24, 0.163, a * 0.483], [k * 1.24, 0.163, a * 0.592], 0.158, dark, 'metal', 10)
-        s.rod([k * 1.24, 0.163, a * 0.595], [k * 1.24, 0.163, a * 0.615], 0.066, steel)
+        s.rod([x * 0.9, 0.163, a * (z - 0.118)], [x * 0.9, 0.163, a * z], 0.158, dark, 'metal', 10)
+        s.rod([x * 0.9, 0.163, a * (z + 0.003)], [x * 0.9, 0.163, a * (z + 0.023)], 0.066, steel)
       }
     }
-    for (let i = -2; i <= 2; i++) {
-      luggage(
-        s,
-        i * 0.507,
-        0.37,
-        -0.4,
-        0.078 * i,
-        [0xaa6333, 0xa73b26, 0x424650, 0x9a7957, 0x2e7675][i + 2],
-        0.789,
-      )
-      luggage(
-        s,
-        i * 0.507,
-        0.37,
-        0.315,
-        -0.151 * i,
-        [0x434563, 0x438e7a, 0x84542c, 0xbd492c, 0xa77851][i + 2],
-        0.783,
-      )
-    }
-    s.flat(0, 0.018, 0, b.d + 0.3, b.w + 0.97, 0x182131, 'shade')
+    for (let i = 0; i < n; i++)
+      for (const k of sides) {
+        const u = ((i + 0.5 - n * 0.5) * (width - 0.25)) / n
+        luggage(
+          s,
+          u,
+          0.37,
+          k * depth * 0.233,
+          (rand() - 0.5) * 0.33,
+          [0xc4633d, 0x983d27, 0x3b4659, 0x9a7957, 0x227475][Math.floor(rand() * 5)],
+          0.67 + rand() * 0.13,
+        )
+      }
+    s.flat(0, 0.017, 0, width + 0.31, depth + 0.98, 0x182131, 'shade')
   })
 }
 
-export function metro(s: Stage) {
-  for (let i = -4; i <= 4; i++) {
-    if (i % 2 === 0) s.lamp(i * 7, 8, 0)
-    for (const k of sides) {
-      if (i * k !== 2) s.lamp(i * 7, 6.45, k * 6)
-      if (i % 2 !== 0) s.lamp(i * 7, 5.51, k * 16.49)
-      s.pool(i * 7, 3.21, k * 7.16, i * k === 2 ? 0xff7543 : 0x41fada, 4.45, 1.52)
+// Closed parcel offices and the last conveyor in the service hall.
+function parcel(s: Stage, b: Block) {
+  const { x, z, top: h, w, d } = b
+  s.cut(x, h * 0.5, z, w - 0.14, h, d - 0.14, 0.19, iron, 'brick')
+  s.cut(x, h - 0.22, z, w + 0.11, 0.38, d + 0.11, 0.164, navy)
+  s.box(x, h - 0.33, z, w + 0.144, 0.112, d + 0.144, amber)
+  s.cut(x, 0.32, z, w, 0.64, d, 0.1, navy, 'plate')
+  faces(s, b, l => {
+    if (l < 4.75) {
+      s.panel(0, 2.08, 0.009, l * 0.62, 1.78, silver, 'vent')
+      return
     }
-  }
-  vault(s)
-  paving(s, 0, 0, 59, 21.1, 'tile', 0xadbdb5)
+    const span = Math.min(l - 0.6, 9.78)
+    s.box(0, 1.76, 0.003, span, 2.36, 0.113, 0x191c2a)
+    for (let j = 0, n = Math.floor(span / 0.423); j < n; j++)
+      s.box(
+        ((j + 0.5) / n - 0.5) * span,
+        1.921,
+        0.078,
+        span / n - 0.023,
+        1.88,
+        0.092,
+        j % 2 ? 0x424350 : 0x464853,
+        'metal',
+      )
+    s.box(0, 2.923, 0.064, span, 0.134, 0.126, amber, 'hazard')
+    s.box(0, 0.872, 0.061, span, 0.196, 0.38, navy, 'metal')
+    for (let i = 0, n = Math.floor(span / 0.176); i < n; i++) {
+      const u = ((i + 0.5) / n - 0.5) * span
+      s.rod([u, 0.982, -0.014], [u, 0.982, 0.24], 0.076, silver, 'zinc', 8)
+    }
+    for (const a of sides) fixture(s, span * 0.33 * a, 3.16, 0.034, 1.56, 0xffc578)
+    luggage(s, span * 0.17, 1.042, 0.111, 0.09, 0x84542c, 0.78)
+    luggage(s, span * 0.17 - 0.58, 1.04, 0.125, 0.03, 0x47727a, 0.75)
+  })
+}
+function track(s: Stage, length: number) {
+  paving(s, 0, 0, length, 4.5, 'metal', 0x68707b, 0.012)
   for (const k of sides) {
-    paving(s, 0, k * 12.7, 59, 4.3, 'metal', 0x6c737c)
-    paving(s, 0, k * 16.675, 59, 3.65, 'concrete', 0xbba693)
-    band(s, 0, 10.084 * k, 59, 0.36, amber)
-    band(s, 0, 9.709 * k, 59, 0.112, navy)
-    band(s, 0, 15.046 * k, 59, 0.186, amber)
-    for (const v of [-0.95, 0.95]) band(s, 0, 12.7 * k + v, 59, 0.131, silver, 0.027)
-    for (let j = -28; j <= 28; j++) {
-      band(s, j, 12.7 * k, 0.23, 3.11, 0x453d36, 0.012)
-      for (const side of sides) s.box(j + side * 0.163, 0.014, 10.09 * k, 0.117, 0.026, 0.153, 0xfed686)
+    band(s, 0, 2.44 * k, length, 0.32, amber, 0.014)
+    band(s, 0, 2.73 * k, length, 0.107, navy, 0.013)
+    band(s, 0, 0.95 * k, length, 0.131, silver, 0.049)
+    for (let j = 0; j < length; j++) {
+      const x = j - length / 2 + 0.5
+      if (k === 1) band(s, x, 0, 0.235, 3.1, 0x453d36, 0.025)
+      for (const side of sides) s.box(x + side * 0.163, 0.025, k * 2.45, 0.12, 0.017, 0.158, 0xffdb92)
     }
-    for (const u of [1.17, 1.35, 4.81])
-      band(s, 0, k * u, 59, u === 1.35 ? 0.06 : 0.125, u > 4 ? 0xded5b7 : k > 0 ? jade : 0xe57437)
   }
-  for (const b of s.plan.blocks) {
-    if (b.kind === 'edge') walls(s, b)
-    else if (b.model === 'carriage') carriage(s, b)
-    else if (b.model === 'kiosk') office(s, b)
-    else if (b.model === 'pier') pier(s, b)
-    else if (b.model === 'seat') seat(s, b)
-    else if (b.model === 'cabinet') vending(s, b)
-    else if (b.model === 'cases') baggage(s, b)
-    else concourse(s, b)
+}
+
+export function metro(s: Stage) {
+  // Place light sources before baking the walls and trains.
+  for (let i = -6; i <= 6; i++) {
+    const x = i * 7.1
+    const y = x < -29 ? 8.71 : 5.66
+    for (const z of [-23.6, -17, -9, -2.25, 4.8]) {
+      s.lamp(x, y, z)
+      if (i % 2 === 0) s.pool(x, y - 2.31, z, z < -10 ? 0x41fada : 0xffb869, 4.82, 1.28)
+    }
+  }
+  for (const x of [-5, 2, 9, 16, 23]) for (const z of [11.1, 19.5, 27.2]) s.lamp(x, 5.52, z)
+  s.lamp(-3, 2.52, 3.5)
+  vault(s)
+  stationWalls(s)
+  paving(s, 0, 0, 95, 61, 'tile', 0xb4c8bd)
+  paving(s, 10, 20.5, 37, 20, 'concrete', 0xc99865, 0.009)
+  s.at([7, 0, -23.3], 0, () => track(s, 57))
+  s.at([18.3, 0, 17], half, () => track(s, 27))
+  for (const k of sides) {
+    band(s, 3, -16.8 + k * 0.18, 67, 0.12, k > 0 ? jade : 0xe57437, 0.016)
+    band(s, 10 + k * 0.18, 11.75, 0.12, 37.5, k > 0 ? jade : 0xe57437, 0.018)
+    band(s, -18, 0.94 + k * 0.153, 23, 0.102, k > 0 ? jade : 0xe57437, 0.016)
   }
   const rand = sequence(361)
-  for (const p of s.plan.blocks)
-    if (p.model === 'seat' || p.model === 'kiosk' || p.model === 'cabinet') {
+  for (const b of s.plan.blocks) {
+    const { x, z, w, d, bottom: y, model } = b
+    if (b.kind === 'edge' || model === 'terminal') continue
+    if (model === 'carriage') {
+      if (d > w) s.at([x, 0, z], half, () => carriage(s, { ...b, x: 0, z: 0, w: d, d: w }))
+      else carriage(s, b)
+    } else if (model === 'kiosk') {
+      if (!y && Math.max(w, d) > 7) parcel(s, b)
+      else {
+        const shop: Shop = y
+          ? w < 3
+            ? 'ticket'
+            : w > d
+              ? 'closed'
+              : 'news'
+          : x < -19
+            ? 'coffee'
+            : z > 0
+              ? 'closed'
+              : x < 0
+                ? 'news'
+                : 'closed'
+        s.at([0, y, 0], 0, () => office(s, { ...b, bottom: 0, top: b.top - y }, shop))
+      }
+    } else if (model === 'pier') {
+      if (d > 4) s.box(x, b.top / 2, z, w, b.top, d, navy, 'ceramic')
+      else pier(s, b)
+    } else if (model === 'seat') {
+      if (w > d) seat(s, b)
+      else s.at([x, 0, z], half, () => seat(s, { ...b, x: 0, z: 0, w: d, d: w }))
+    } else if (model === 'cabinet') vending(s, b)
+    else if (model === 'cases') baggage(s, b)
+    else concourse(s, b)
+    if (model === 'seat' || model === 'kiosk' || model === 'cabinet') {
       for (let i = 0; i < 6; i++) {
-        const u = p.x + (rand() - 0.5) * 4.7,
-          v = p.z + (rand() < 0.5 ? 1 : -1) * (p.d / 2 + 0.12 + rand())
-        s.flat(u, 0.028 + i * 0.002, v, 0.257, 0.378, 0xdfe1d1, rand() < 0.4 ? 'lines' : 'forms', rand() * 6)
+        const u = x + (rand() - 0.5) * 4.7,
+          v = z + (rand() < 0.5 ? 1 : -1) * (d / 2 + 0.14 + rand())
+        s.flat(
+          u,
+          y + 0.032 + i * 0.002,
+          v,
+          0.257,
+          0.378,
+          0xdfe1d1,
+          rand() < 0.4 ? 'lines' : 'forms',
+          rand() * 6,
+        )
       }
     }
+  }
 }

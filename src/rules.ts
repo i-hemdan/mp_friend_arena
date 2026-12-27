@@ -119,6 +119,10 @@ export type Player = Member &
     yaw: number
     pitch: number
     hp: number
+    // A human Holdout seat keeps its rechargeable layer during a bot handoff.
+    // "shield" below is the unrelated, temporary spawn protection timer.
+    overshield?: number
+    breakTime?: number
     slots: [Slot, Slot]
     active: 0 | 1
     reload: number

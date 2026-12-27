@@ -1,22 +1,50 @@
 # Playtest log
 
-## Holdout and The Grand
+## Holdout base defense
 
-`npm run playtest:holdout -- 12` ran 12 seeds per combination of three maps, three difficulty levels and three squad sizes. All 324 matches reached either an elimination or a clear. The longest wave, including its countdown, lasted 62 seconds. No run exceeded the eight raider slots or placed a living character inside a solid at their current stance. A crouched player fits beneath the helicopter’s tail.
+`npm run playtest:holdout -- 12` runs twelve seeds for each combination of map, difficulty and squad size at 60 ticks per second. All 324 matches ended in a clear or squad elimination. The longest wave took 129 seconds including its countdown. Every living character had a valid position at their current stance. The largest match used six defender slots and eight raider slots. Every raider arrived at the gate and position in the last warning and waited for the warning timer. No wave exceeded its limit on active attackers, with the Warden counting as two.
+
+### AI defenders
+
+This run measures wave pacing and catches broken spawns or routes. All defenders here are bots. They have 100 health, leave special weapons for humans and get no overshield. Each row covers twelve starts on each of Last Stop, Sun Court and Stormwatch.
 
 | Difficulty | Defenders | Clears out of 36 | Mean waves cleared | Median duration in seconds |
 | --- | ---: | ---: | ---: | ---: |
-| Easy | 1 | 29 | 8.78 | 288.5 |
-| Easy | 3 | 35 | 8.97 | 281 |
-| Easy | 6 | 36 | 9.00 | 336 |
-| Medium | 1 | 0 | 5.33 | 166 |
-| Medium | 3 | 0 | 6.58 | 231.5 |
-| Medium | 6 | 31 | 8.86 | 332 |
-| Hard | 1 | 0 | 4.86 | 152 |
-| Hard | 3 | 0 | 5.86 | 194 |
-| Hard | 6 | 15 | 8.36 | 319 |
+| Easy | 1 | 36 | 9.00 | 632 |
+| Easy | 3 | 36 | 9.00 | 542.5 |
+| Easy | 6 | 36 | 9.00 | 523 |
+| Medium | 1 | 0 | 6.86 | 506 |
+| Medium | 3 | 0 | 7.19 | 449 |
+| Medium | 6 | 19 | 8.50 | 511 |
+| Hard | 1 | 0 | 6.14 | 442 |
+| Hard | 3 | 0 | 6.28 | 372 |
+| Hard | 6 | 10 | 8.06 | 457 |
 
-These are all-bot tests. Allies leave special weapons on the pads for humans and follow different priorities when a human is present. Use the measurements for comparison and to detect stuck waves. Human completion rates remain unmeasured.
+### Overshield comparison
+
+`node tools/holdout-pilot.ts 3` replays Medium with an external controller sending movement and combat commands to a human seat. Both runs of each pair use the same map, roster, controller seed and starting match seed. The control removes the overshield from that one seat on every tick. In the other run it has the normal 100-point overshield. All other defenders are regular allies. The log includes first shots, deaths by wave, gate use, time spent in the base and the longest gap between shots.
+
+| Defenders | Clears with shield | Clears without | Mean player deaths with shield | Mean player deaths without |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 9/9 | 0/9 | 4.7 | 10.7 |
+| 3 | 7/9 | 1/9 | 1.4 | 4.1 |
+| 6 | 5/9 | 4/9 | 0.7 | 1.0 |
+
+The shield made the biggest difference in solo play. These small samples measure a scripted controller. Human completion rates remain unmeasured. Paired games can diverge after the first exchange as the player survives hits, moves and changes enemy decisions.
+
+### Approaches and movement
+
+Across the 27 shielded runs, both entrances stayed active on every map. Times start when the countdown ends and measure the first shot by any combatant in each wave. Base time averages the percentage of live play the controller spent in its starting zone, sampled ten times per second. A gate warning can change if a defender moves into the spawn.
+
+| Map | Clears | First shot, mean seconds | Time in base | Gate warnings |
+| --- | ---: | ---: | ---: | --- |
+| Sun Court | 8/9 | 4.49 | 52% | Aqueduct 598, Tomb gate 628 |
+| Last Stop | 7/9 | 6.12 | 66% | East platform 591, Freight 630 |
+| Stormwatch | 6/9 | 6.65 | 83% | Freight lift 601, Boarding dock 624 |
+
+The pilot left the sanctuary most often and held the hangar longest. In a human session, watch whether the bridge launcher on Stormwatch is worth leaving cover for. Check whether a player can spot the captain’s raised arm and recognize a broken order with sound off.
+
+### Competitive regression check
 
 Two competitive runs, `npm run playtest -- 3 900 2` and `npm run playtest -- 3 900 6`, covered all six maps and all three competitive modes on Medium. All 108 matches finished. Of 3,530 respawns, none were exposed, offside or within 5.5 m of an opponent. There were 52 deaths within three seconds of spawning. The Grand accounted for 18 matches, 635 respawns and 13 of those deaths. Its longest match lasted 530 seconds.
 

@@ -1,3 +1,5 @@
+import type { Front } from './stronghold.ts'
+
 // All dimensions and sight lines use metres. North is -Z. The game and the
 // printable diagrams read the same plans, including underpasses and ramps.
 export type Point = { x: number; z: number }
@@ -64,6 +66,12 @@ export type Model =
   | 'airframe'
   | 'freight'
   | 'bulkhead'
+  | 'cliff'
+  | 'terminal'
+  | 'rail'
+  | 'arcade'
+  | 'planter'
+  | 'canal'
 
 // A hit or footstep on a wagon, stacked timber or a sandbag should use the
 // same material the player sees. Small attached details inherit their support.
@@ -78,11 +86,13 @@ const finish: Partial<Record<Model, Surface>> = {
   balustrade: 'concrete',
   ruin: 'concrete',
   altar: 'concrete',
+  canal: 'concrete',
   obelisk: 'concrete',
   hangar: 'metal',
   airframe: 'metal',
   freight: 'metal',
   bulkhead: 'metal',
+  rail: 'metal',
   tank: 'metal',
   boxcar: 'metal',
   throughCar: 'metal',
@@ -117,11 +127,12 @@ export type Block = Rect & {
   // a low wall don't leave impact marks in open air.
   opening?: { sill: number; width: number }
 }
-export type Start = Position & { side: Team | 'free'; yaw: number }
+export type Start = Position & { side: Team | 'free'; yaw: number; gate?: 0 | 1 }
 export type Route = { kind: 'lane' | 'flank' | 'sight'; points: number[][] }
 export type Plan = {
   id: string
   holdout?: true
+  front?: Front
   name: string
   number: string
   halfX: number
@@ -147,6 +158,7 @@ export const point = (x: number, z: number, y = 0): Position => ({ x, z, y })
 
 export function zoneAt(plan: Plan, p: Position) {
   const { halfX, halfZ, zones } = plan
+  if (plan.front) return plan.front.zone(p)
   if (!plan.holdout && Math.abs(p.x) > halfX * 0.56) return p.x < 0 ? 'A|Blue base' : 'B|Red base'
   if (p.y > (zones.upperAbove ?? 1.4) && zones.upper) return '↑|' + zones.upper
   if (p.z < -halfZ * 0.41) return 'N|' + zones.north

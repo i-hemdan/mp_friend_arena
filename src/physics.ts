@@ -103,7 +103,13 @@ export function traceMap(plan: Plan, p: Position, d: Position, pad = 0) {
   const at = along(p, d, t)
   if (!block) {
     const surface: Surface | 'sky' =
-      d.y < 0 ? materialAt(plan, { ...at, y: 0 }) : indoors(plan) ? 'concrete' : 'sky'
+      d.y < 0
+        ? plan.front?.water.some(r => inside(at, r, 0.0001))
+          ? 'sky'
+          : materialAt(plan, { ...at, y: 0 })
+        : indoors(plan)
+          ? 'concrete'
+          : 'sky'
     return { t, at, surface, normal: { x: 0, y: d.y < 0 ? 1 : -1, z: 0 } }
   }
   const b = block
@@ -142,6 +148,9 @@ export function support(plan: Plan, p: Point, y: number, height = poses.stand.he
     if (top > y + reach + eps) return Infinity
     floor = Math.max(floor, top)
   }
+  // Only the bridge supports travel over open sea. Test after the solids
+  // so a deck above the water can still be crossed from either side.
+  if (!floor && plan.front?.water.some(r => inside(p, r, radius))) return Infinity
   return Math.max(floor, y) + height > roof + eps ? Infinity : floor
 }
 export type Body = Position & {

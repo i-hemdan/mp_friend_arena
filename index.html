@@ -90,8 +90,12 @@
         </svg>
       </div>
       <div id="info"></div>
+      <div id="overshield" hidden>
+        <i data-i="shield"></i><b>100</b>
+        <div><small>Overshield</small><meter aria-label="Overshield" min="0" max="100" value="100"></meter></div>
+      </div>
       <div id="stance"></div>
-      <div id="health"><i data-i="plus"></i><b>100</b><meter min="0" max="100" value="100"></meter></div>
+      <div id="health"><i data-i="plus"></i><b>100</b><meter aria-label="Health" min="0" max="100" value="100"></meter></div>
       <div id="ammo">
         <div><span></span><small></small></div>
         <b></b><small id="reserve"></small>

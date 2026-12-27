@@ -1,12 +1,13 @@
 import { maps, mapsFor } from './maps/index.ts'
 import { Announcer, call, matchPoint } from './announcer.ts'
-import { Assault, armRaider, initialWave, lostDefender } from './holdout.ts'
+import { Assault, armRaider, initialWave, lostDefender, overshieldMax, recover } from './holdout.ts'
 import type { Plan, Start } from './maps/plan.ts'
 import { movePlayer } from './movement.ts'
 import { Arsenal, inventory } from './arsenal.ts'
 import { flags, dropFlag } from './objectives.ts'
 import { Spawns } from './spawns.ts'
 import { Bots } from './bots.ts'
+import { leaderLost } from './raids.ts'
 import {
   assign,
   botDifficulty,
@@ -140,6 +141,7 @@ export class Match {
     this.ready(id)
     p.bot = bot
     p.name = name
+    if (this.state.wave && !bot) p.overshield ??= 0
   }
   addPlayer(member: Member) {
     const { players, mode, winner } = this.state
@@ -196,6 +198,7 @@ export class Match {
     q.reload = 0
     this.announcer.kill(s, this.plan, p, q)
     if (s.wave) {
+      if (q.raider) leaderLost(s, q)
       if (!q.raider) {
         s.score.red++
         lostDefender(s, q)
@@ -219,6 +222,10 @@ export class Match {
   }
   private place(p: Player, start: Start, shield: number) {
     const { x, y, z, yaw } = start
+    if (this.state.wave && (!p.bot || p.overshield !== undefined)) {
+      p.overshield = overshieldMax
+      delete p.breakTime
+    }
     Object.assign(p, {
       x,
       y,
@@ -273,7 +280,7 @@ export class Match {
         ? this.bots.command(s, p, dt)
         : (this.controls.get(p.id) ?? { ...idle(), yaw: p.yaw, pitch: p.pitch, stance: p.stance })
       p.shield = Math.max(0, p.shield - dt)
-      if (!p.raider && p.hp < 100 && s.time - p.hurtTime > 4.5) p.hp = Math.min(100, p.hp + dt * 20)
+      if (!p.raider) recover(p, s.time, dt)
       p.yaw = c.yaw
       p.pitch = c.pitch
       movePlayer(this.plan, p, c, dt, carrying(s, p), s.time)
@@ -288,17 +295,20 @@ export class Match {
     this.assault?.update(
       s,
       dt,
-      () =>
+      this.rng,
+      (lane, warned) =>
         this.spawns.choose(
           createPlayer({ id: 'entry', name: '', bot: true }, 'red'),
           s.players,
           s.time,
           this.rng,
+          lane,
+          warned,
         ).start,
-      ({ id, role, start }) => {
+      ({ id, unit, start }) => {
         const p = createPlayer({ id, name: '', bot: true }, 'red')
         this.place(p, start, 0)
-        armRaider(p, role, s.players.filter(q => !q.raider).length)
+        armRaider(p, unit.role, s.players.filter(q => !q.raider).length, unit)
         s.players.push(p)
       },
     )

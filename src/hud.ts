@@ -1,5 +1,6 @@
 import { createElement, Flag, ChevronDown, House, Shield, ChevronsDown, Crosshair } from 'lucide'
 import { nearbyPad } from './arsenal.ts'
+import { chargeDelay, overshieldMax } from './holdout.ts'
 import { maps } from './maps/index.ts'
 import { zoneAt, type Team, type Position } from './maps/plan.ts'
 import { clamp, eyeOf, poses, visible } from './physics.ts'
@@ -90,9 +91,9 @@ function objective(s: State, me: Player) {
   if (s.wave) {
     const w = s.wave
     if (w.startsAt) {
-      if (!s.score.blue) return 'Holdout   /   Share lives • +20 HP per kill'
+      if (!s.score.blue) return 'Holdout   /   Shared lives • +20 HP per kill'
       return s.score.blue % 3
-        ? 'Wave clear   /   Health and ammo restored'
+        ? 'Wave clear   /   Health, shield and ammo restored'
         : 'Sector secured   /   Extra lives awarded'
     }
     if (w.number === modes.holdout.limit)
@@ -204,6 +205,10 @@ export class Hud {
   private compass = get('location').querySelector('b')!
   private area = get('location').querySelector('span')!
   private health = get('health').querySelector('b')!
+  private layer = get('overshield')
+  private charge = this.layer.querySelector('meter')!
+  private chargeText = this.layer.querySelector('b')!
+  private chargeLabel = this.layer.querySelector('small')!
   private meter = get('health').querySelector('meter')!
   private ammo = get('ammo').querySelector('b')!
   private primary = get('ammo').querySelector('span')!
@@ -270,7 +275,10 @@ export class Hud {
     }
     if (me.team !== 'free' && me.hp) {
       if (s.wave) {
-        if (s.wave.inbound) marker(s.wave.inbound, 1.8, 'red', ingressIcon, 'Inbound')
+        if (s.wave.inbound) {
+          const gate = maps[s.map].front?.gates[s.wave.inbound.gate]
+          marker(s.wave.inbound, 1.8, 'red', ingressIcon, gate?.name ?? 'Inbound')
+        }
         for (const p of s.players)
           if (p.hp && p.raider && (s.wave.remaining <= 2 || p.raider.role === 'warden'))
             marker(p, poses[p.stance].height + 0.25, 'red', targetIcon, p.name)
@@ -320,6 +328,18 @@ export class Hud {
     label(this.compass, compass[((Math.round((-yaw * 4) / Math.PI) % 8) + 8) % 8])
     label(this.area, zoneAt(maps[s.map], me).split('|')[1])
     const shotAgo = t - me.hurtTime
+    const shield = s.wave && me.overshield
+    this.layer.hidden = shield === undefined
+    if (shield !== undefined) {
+      this.charge.value = shield
+      label(this.chargeText, String(shield > 0 ? Math.max(1, Math.ceil(shield - 1e-7)) : 0))
+      const charging = !!me.hp && shield < overshieldMax && shotAgo > chargeDelay
+      this.layer.classList.toggle('charging', charging)
+      this.layer.classList.toggle('broken', !shield)
+      label(this.chargeLabel, charging ? 'Charging' : shield ? 'Overshield' : 'Depleted')
+    }
+    get('damage').classList.toggle('absorbed', !!shield)
+    get('damage').classList.toggle('shattered', !shield && me.breakTime === me.hurtTime)
     get('damage').style.opacity = String(clamp(1 - shotAgo * 4, 0, 0.9))
     get('direction').style.opacity = String(clamp(1 - shotAgo, 0, 1))
     get('direction').style.transform = 'translate(-50%,-50%) rotate(' + (yaw - me.damageYaw) + 'rad)'

@@ -264,7 +264,7 @@ export function setup(options: Setup) {
     })
     .join('')
   const hint = holdout
-    ? 'Share lives with your squad. Kills restore 20 health. Clear three waves to earn reinforcements.'
+    ? '100 overshield recharges after 2.25s without damage. Kills restore 20 HP. Drop captains to break a push.'
     : mode === 'ctf'
       ? 'Touch their flag and bring it home. Your flag must be at base to score.'
       : mode === 'tdm'
