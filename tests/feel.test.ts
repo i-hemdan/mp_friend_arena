@@ -281,6 +281,18 @@ test('gun reports crossfade with range, reflections change between buildings, de
   assert.notEqual(reflections(maps.vault, ear).delay, reflections(maps.turbine, ear).delay)
 })
 
+test('Holdout keeps the tiled station lively, the open deck dry and the dispatch passage enclosed', () => {
+  const deck = reflections(maps.storm, point(0, 0, 1.62))
+  const passage = reflections(maps.storm, point(0, 10, 1.62))
+  const station = reflections(maps.metro, point(0, 0, 1.62))
+  const court = reflections(maps.court, point(0, 0, 3.87))
+  const baths = reflections(maps.grand, point(0, 0, 1.62))
+  assert.ok(station.cutoff > baths.cutoff && station.feedback > baths.feedback)
+  assert.ok(station.wet > court.wet && court.wet > deck.wet)
+  assert.ok(passage.wet > deck.wet && passage.delay < deck.delay)
+  assert.deepEqual(reflections(maps.storm, point(3, -12.5, 1.04)), deck)
+})
+
 test('debris rests on either bridge level, cannot launch through low cover and slides to rest on a ramp', () => {
   for (const [y, floor] of [
     [5, 3.35],

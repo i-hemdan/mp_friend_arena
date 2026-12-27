@@ -4,6 +4,9 @@ import { diagram } from '../src/maps/diagram.ts'
 
 for (const plan of Object.values(maps)) {
   const drawing = diagram(plan).replace('role="img"', 'x="46" y="123" width="1108" height="612"')
+  const starts = plan.holdout
+    ? '<text fill="#56dafa">▲ DEFENDERS</text><text x="174" fill="#ff7763">▲ RAIDER APPROACHES</text>'
+    : '<text fill="#56dafa">▲ BLUE STARTS</text><text x="174" fill="#ff7763">▲ RED STARTS</text><text x="336">▲ FFA EXTRAS</text>'
   const body = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 990" width="1200" height="990">
   <rect width="1200" height="990" fill="#0a1214"/>
   <g font-family="monospace" font-size="16" fill="#d4e7ea">
@@ -13,7 +16,7 @@ for (const plan of Object.values(maps)) {
     <text x="1152" y="92" text-anchor="end" fill="${plan.accent}">${plan.description.toUpperCase()}</text>
     ${drawing}
     <g transform="translate(48,775)">
-     <text fill="#56dafa">▲ BLUE STARTS</text><text x="174" fill="#ff7763">▲ RED STARTS</text><text x="336">▲ FFA EXTRAS</text>
+     ${starts}
      <text x="510" fill="#ffb545">G  GL2    S  SCOUT    P  PUMP</text><text x="920" fill="#86e0da">+ HEIGHT IN METRES</text>
      <text y="36" fill="#ffaf59">━ DIRECT</text><text x="130" y="36" fill="#a8efa4">┅ FLANK</text><text x="260" y="36" fill="#ff94ad">┈ SIGHT LINE   ⊕ VANTAGE</text>
      <text x="550" y="36" fill="#9badae">■ FULL</text><text x="658" y="36" fill="#879599">■ LOW COVER</text><text x="816" y="36" fill="#86e0da">▣ DECK    ⌃ ASCENT</text>

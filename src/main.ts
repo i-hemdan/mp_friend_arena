@@ -32,6 +32,7 @@ import { reservationSeconds, type Offer } from './seats.ts'
 import { get, escapeText, scores, botSummary } from './hud.ts'
 import {
   selected,
+  soloBots,
   setup,
   preview,
   inviteMarkup,
@@ -81,7 +82,6 @@ const modal = get('dialog') as HTMLDialogElement
 let room: Room | undefined
 let connectionId = 0
 let play: Play | undefined
-let botCount = 3
 let onBack: () => void
 const hide = () => modal.close()
 function show(title: string, content: string, back?: () => void) {
@@ -207,6 +207,7 @@ function settings(back: () => void) {
     slider('Mouse sensitivity', 'sensitivity', 1, 10) +
       slider('Field of view', 'fov', 60, 100) +
       slider('Volume', 'volume', 0, 100) +
+      slider('Announcer', 'announcer', 0, 100) +
       slider('Camera shake', 'shake', 0, 100) +
       slider('Head bob', 'bob', 0, 100) +
       slider('Weapon sway', 'sway', 0, 100) +
@@ -252,15 +253,16 @@ get('controls').onclick = () => controls(hide)
 get('settings').onclick = () => settings(hide)
 
 function solo() {
-  const data: Lobby = { ...selected, members: [{ id: 'host', name: name(), bot: false }], bots: botCount }
+  const data: Lobby = {
+    ...selected,
+    members: [{ id: 'host', name: name(), bot: false }],
+    bots: soloBots(selected.mode),
+  }
   setup({
     id: 'host',
     host: true,
     data,
-    refresh: () => {
-      botCount = data.bots
-      solo()
-    },
+    refresh: solo,
     leave: hide,
     start: (members, rules) => begin(new Match(members, rules)),
     show,
@@ -300,12 +302,20 @@ function offer({ map, mode, kind, difficulty }: Offer, enter: () => void) {
   warmSounds()
   const text = {
     rejoin: 'Take back control with your current gear and score.',
-    replace: difficulty
-      ? 'Take over a bot with its current gear and score. Bot difficulty is ' +
-        difficulties[botDifficulty(difficulty)] +
-        '.'
-      : 'Take over a bot with its current gear and score.',
-    spawn: mode === 'ffa' ? 'Spawn into the current round.' : 'Join the smaller team at a team spawn.',
+    replace:
+      mode === 'holdout'
+        ? 'Take over an allied defender with their current gear and score.'
+        : difficulty
+          ? 'Take over a bot with its current gear and score. Bot difficulty is ' +
+            difficulties[botDifficulty(difficulty)] +
+            '.'
+          : 'Take over a bot with its current gear and score.',
+    spawn:
+      mode === 'holdout'
+        ? 'Join the defenders in the current wave.'
+        : mode === 'ffa'
+          ? 'Spawn into the current round.'
+          : 'Join the smaller team at a team spawn.',
   }
   show(
     kind === 'rejoin' ? 'Rejoin match' : 'Match in progress',
@@ -420,7 +430,7 @@ function pause() {
     room ? (waiting ? 'Waiting for players' : 'Match live') : 'Paused',
     (room
       ? inviteMarkup(room.code) + '<p>' + note + '</p>'
-      : difficultyControl(state.difficulty, true, state.players.length - 1)) +
+      : difficultyControl(state.difficulty, true, state.players.length - 1, !!state.wave)) +
       action('Resume') +
       '<button class="text" id="bindings">Controls</button><button class="text" id="options">Settings</button>' +
       (room?.host
@@ -444,11 +454,15 @@ function pause() {
 function finish(state: State) {
   const winner = state.players.find(p => p.id === state.winner)
   const side = state.winner === 'blue' || state.winner === 'red' ? state.winner : undefined
-  const title = side
-    ? teamName[side] + ' wins'
-    : state.winner === play?.id
-      ? 'Victory'
-      : (winner?.name ?? 'Agent') + ' wins'
+  const title = state.wave
+    ? side === 'blue'
+      ? 'All waves cleared'
+      : 'Squad eliminated'
+    : side
+      ? teamName[side] + ' wins'
+      : state.winner === play?.id
+        ? 'Victory'
+        : (winner?.name ?? 'Agent') + ' wins'
   show(
     title,
     '<div class="caption">' +

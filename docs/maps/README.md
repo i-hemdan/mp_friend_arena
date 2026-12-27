@@ -2,7 +2,9 @@
 
 Each map starts as a measured [plan](../../src/maps/plan.ts). Start positions include a facing direction. Cover has a height, bridges have an underside, and ramps have a direction. The menu, collision system, pathfinding and [environment renderer](../art/arenas/in-game.md) use the same definitions. Select **Routes** on the map preview to see the tactical view in a lobby or solo setup.
 
-The expanded plans use 1.5 times the original width and depth, giving each arena 2.25 times its original footprint. Deck heights, player speed and jump height are unchanged. The extra distance makes the ramps gentler. Doors, stairs, equipment and vehicles use human-scale dimensions. Longer walls and platforms have more window bays, trusses and supports.
+## Competitive arenas
+
+The first five plans use 1.5 times the original width and depth, giving each arena 2.25 times its original footprint. Deck heights, player speed and jump height are unchanged. The extra distance makes the ramps gentler. Doors, stairs, equipment and vehicles use human-scale dimensions. Longer walls and platforms have more window bays, trusses and supports. The Grand adds an intermediate pool rim below two upper galleries.
 
 | Arena | Footprint | Upper level | Starts per team | Additional FFA starts | Main decision |
 | --- | --- | --- | --- | --- | --- |
@@ -11,6 +13,19 @@ The expanded plans use 1.5 times the original width and depth, giving each arena
 | [Switchyard](switchyard.svg) | 75 × 60 m | +2.4 m | 9 | 4 | Hold the long dock or cut between cars |
 | [Turbine](turbine.svg) | 63 × 63 m | +3.1 m | 11 | 4 | Follow the inner loop or flank the galleries |
 | [High Relay](relay.svg) | 87 × 63 m | +3.8 m | 10 | 2 | Take the fort or circle the perimeter |
+| [The Grand](grand.svg) | 69 × 49 m | +1.44 m and +3.6 m | 8 | 6 | Cross the drained baths or flank through the kitchen |
+
+## Holdout only
+
+The three sites below have separate sets of defender starts and raider approaches. The selectors, host and match constructor use the same [mode-specific lists](../../src/maps/index.ts). Red triangles here mark possible enemy approaches. The active approach gets a short warning before a raider appears.
+
+| Site | Footprint | Upper level | Defender starts | Raider entrances | Main decision |
+| --- | --- | --- | --- | --- | --- |
+| [Last Stop](metro.svg) | 59 × 37 m | +3.3 m | 18 | 20 | Overwatch the platforms or sweep the service lanes |
+| [Sun Court](court.svg) | 49 × 49 m | +2.25 m | 21 | 20 | Hold four ramps or get behind the columns |
+| [Stormwatch](storm.svg) | 45 × 55 m | +3.45 m | 19 | 20 | Split the catwalks or stay together below |
+
+## Reading the plans
 
 North is up. The grid spacing is 2 m. Pale grey blocks break sightlines, darker blocks provide low cover, and blue decks with dashed edges have an underpass. A short dashed outline across a gap marks a roof or lintel above an open passage. Chevrons point uphill. Triangles mark starts and their facing direction. Team modes use the matching colour. Free for all uses every colour. Flags mark the bases, and the gold letters mark the Pump (P), Scout (S) and GL2 (G).
 
@@ -62,11 +77,36 @@ Plowed lanes follow the existing tire tracks past the barracks and the garage. S
 
 The low perimeter bends have a Pump each. The additional pad rewards a carrier for taking the longer route in either direction. A pair of screens at each end separates the flag approach from the backfield starts. [Edit High Relay](../../src/maps/relay.ts)
 
+## 06 · The Grand
+
+![The Grand baths, staff corridors and balconies](grand.svg)
+
+The tiled floor of the drained pool is level with the back corridors. Climb the rim to drop in for the GL2. Both upper galleries overlook the pool and both have a ground-level passage beneath. The Scout sits on the reception balcony. The Pump waits between the kitchen counters. [Edit The Grand](../../src/maps/grand.ts)
+
+## H1 · Last Stop
+
+![Last Stop platforms and mezzanine](metro.svg)
+
+The Scout overlooks two long platforms from the west mezzanine. The trains leave a narrow lane against each wall, and the gaps between carriages are offset by eight metres. Watch the rear stairs when the squad pushes forward for the GL2. The Pump is beside the ticket office. [Edit Last Stop](../../src/maps/metro.ts)
+
+## H2 · Sun Court
+
+![Sun Court ramps, ruins and sanctuary](court.svg)
+
+Four ramps meet a 13 m square sanctuary. The GL2 sits in the middle, within easy reach but exposed from two directions. Two low altars protect the other approaches. The Pump and Scout are at opposite corners of the outer path. [Edit Sun Court](../../src/maps/court.ts)
+
+## H3 · Stormwatch
+
+![Stormwatch helipad, dispatch and parallel catwalks](storm.svg)
+
+Four ramps lead to two catwalks along the edges of the rescue deck. The Scout looks across the landing pad, the Pump sits in the dispatch passage and the GL2 is just beyond the helicopter. The cabin blocks fire. The tail boom leaves 1.28 m of clearance for a crouched crossing. [Edit Stormwatch](../../src/maps/storm.ts)
+
 ## Spawn rules and verification
 
-1. Team starts stay in their own half even under pressure. Occupied starts within 1.55 m of a living player are excluded.
+1. Competitive team starts stay in their own half even under pressure. Holdout uses blue starts for defenders and red ones for raiders. Occupied starts within 1.55 m of a living player are excluded.
 2. The host checks the enemy view of each start at head, torso, helmet edge and shoulder height. It treats direct visibility or an enemy closer than 5.5 m as dangerous. Safe choices take precedence.
 3. The remaining scores account for distance, aim, recent fire, visible routes out to 2.8 and 5 m, fresh deaths, recently used starts and nearby allies. A random choice among similar scores makes repeat spawns harder to predict.
 4. Death starts a 2.6 s timer. If every remaining location is dangerous, the host checks again for up to 1.25 s. A normal respawn grants 1.9 s of protection. The fallback grants 3 s. Opening protection lasts 1.25 s. Firing, acquiring a pickup or stealing a flag ends protection.
+5. Holdout spends a shared life when a defender dies in combat. At zero reserves, a fallen defender sits out until the next resupply. Raiders have no spawn shield. If a player steps into the warned entrance the host selects another and warns the squad again.
 
-Run `npm run plans` to refresh the diagrams. [Map tests](../../tests/maps.test.ts) traverse the drawn routes in both directions, check every sightline and verify reachability of the objectives, spawn points, flanks and perches from both bases. [Spawn tests](../../tests/spawns.test.ts) add occupied starts, campers, exposed shoulders, aimed exits, recent deaths and an artificial siege. The [playtest notes](playtests.md) describe the simulated matches and their limits.
+Run `npm run plans` to refresh the diagrams. [Map tests](../../tests/maps.test.ts) traverse the drawn routes in both directions, check every marked sightline and verify reachability of objectives, spawn points, flanks and perches. [Spawn tests](../../tests/spawns.test.ts) add occupied starts, campers, exposed shoulders, aimed exits, recent deaths and an artificial siege. The [playtest notes](playtests.md) describe the simulated matches and their limits.

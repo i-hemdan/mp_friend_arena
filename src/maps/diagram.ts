@@ -18,12 +18,19 @@ export function diagram(plan: Plan, detail = true, routes = true) {
   const margin = 1.4
   let elevations = ''
   let art = rect({ x: 0, z: 0, w: x * 2, d: z * 2 }, '#142022')
-  for (const s of [-1, 1]) {
-    art += rect(
-      { x: 0.72 * x * s, z: 0, w: 0.56 * x, d: z * 2 },
-      s < 0 ? team.blue : team.red,
-      'opacity=".11"',
-    )
+  if (plan.holdout) {
+    // Raiders approach from several directions. Group the actual starts
+    // visually instead of colouring opposing ends of the map.
+    for (const p of plan.spawns)
+      art += `<circle cx="${p.x}" cy="${p.z}" r="1.85" fill="${team[p.side]}" opacity=".15"/>`
+  } else {
+    for (const s of [-1, 1]) {
+      art += rect(
+        { x: 0.72 * x * s, z: 0, w: 0.56 * x, d: z * 2 },
+        s < 0 ? team.blue : team.red,
+        'opacity=".11"',
+      )
+    }
   }
   if (detail) {
     for (let i = 2 - 2 * Math.ceil(x / 2); i < x; i += 2)
@@ -84,10 +91,11 @@ export function diagram(plan: Plan, detail = true, routes = true) {
   if (detail)
     for (const s of plan.spawns)
       art += `<g transform="translate(${s.x} ${s.z}) rotate(${(-s.yaw * 180) / Math.PI}) scale(${size})"><path d="M0 -.69L.42 .45L0 .28L-.42 .45Z" fill="${team[s.side]}" stroke="#122425" stroke-width=".08"/></g>`
-  for (const side of ['blue', 'red'] as const) {
-    const q = plan.flags[side]
-    art += `<g transform="translate(${q.x},${q.z}) scale(${size * (detail ? 1 : 2)})"><circle r="1.27" fill="#121d22" stroke="${team[side]}" stroke-width=".13"/><path d="M-.48 .74v-1.57H.77L.39-.4.77.04H-.3V.74Z" fill="${team[side]}"/></g>`
-  }
+  if (!plan.holdout)
+    for (const side of ['blue', 'red'] as const) {
+      const q = plan.flags[side]
+      art += `<g transform="translate(${q.x},${q.z}) scale(${size * (detail ? 1 : 2)})"><circle r="1.27" fill="#121d22" stroke="${team[side]}" stroke-width=".13"/><path d="M-.48 .74v-1.57H.77L.39-.4.77.04H-.3V.74Z" fill="${team[side]}"/></g>`
+    }
   for (const p of plan.pickups) {
     art += `<circle cx="${p.x}" cy="${p.z}" r="${(detail ? 0.95 : 1.4) * size}" stroke="#181912" stroke-width=".12" fill="#ffb545"/>`
     if (detail) art += label(p.x, p.z, letter[p.weapon], size * 1.23, '#121616')

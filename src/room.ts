@@ -63,7 +63,11 @@ export class Room {
     this.host = !code
     this.code = code ?? inviteCode()
     this.hooks = hooks
-    this.lobby = { ...rules, members: [{ id: 'host', name, bot: false }], bots: 3 }
+    this.lobby = {
+      ...rules,
+      members: [{ id: 'host', name, bot: false }],
+      bots: rules.mode === 'holdout' ? 0 : 3,
+    }
     if (this.host) this.seats = new HostSeats(this.lobby)
     this.peer = this.host ? new Peer(prefix + this.code) : new Peer()
     this.timer = window.setTimeout(

@@ -7,7 +7,7 @@ import { constants, setPriority } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { feedback } from './feedback.ts'
 import { soundFiles } from '../src/audio.ts'
-import { mapIds, maps } from '../src/maps/index.ts'
+import { holdoutIds, mapIds, maps } from '../src/maps/index.ts'
 
 try {
   setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL)
@@ -104,7 +104,8 @@ async function enter(page: Page) {
   // A slow join can outlast the browser's user activation. In that case
   // the game prompts for a fresh click before it can acquire pointer lock.
   await page.waitForFunction(
-    () => document.pointerLockElement || document.querySelector('dialog[open] h2')?.textContent === 'Match ready',
+    () =>
+      document.pointerLockElement || document.querySelector('dialog[open] h2')?.textContent === 'Match ready',
   )
   const confirm = page.getByRole('button', { name: 'Enter arena', exact: true })
   if (await confirm.isVisible()) await confirm.click()
@@ -187,7 +188,7 @@ async function solo() {
   assert.equal(await page.inputValue('#guest-name'), 'Solo')
   await page.keyboard.press('Escape')
   await page.click('#settings')
-  for (const id of ['bob', 'shake', 'sway']) {
+  for (const id of ['bob', 'shake', 'sway', 'announcer']) {
     const slider = page.locator('#' + id)
     await slider.press('Home')
     assert.equal(await slider.inputValue(), '0')
@@ -234,7 +235,7 @@ async function solo() {
   assert.ok(await page.isChecked('#difficulty-easy'))
   await enter(page)
   await exercise(page)
-  await checkFrame(page, 'relay')
+  await checkFrame(page, 'grand')
   await page.keyboard.press('Escape')
   await page.waitForSelector('#exit')
   assert.equal(await page.innerText('dialog h2'), 'PAUSED')
@@ -251,6 +252,7 @@ async function solo() {
     ['switchyard', 'tdm', 'easy'],
     ['turbine', 'ffa', 'medium'],
     ['spillway', 'ctf', 'hard'],
+    ['relay', 'tdm', 'easy'],
   ]) {
     await page.click('#solo')
     if (map === 'vault') assert.ok(await page.isChecked('#difficulty-hard'))
@@ -272,9 +274,55 @@ async function solo() {
     await page.keyboard.up('Tab')
     await leave(page)
   }
+  await page.click('#solo')
+  await page.click('#mode-holdout')
+  assert.equal(await page.locator('.map-tabs button').count(), holdoutIds.length)
+  assert.equal(await page.locator('.step b').innerText(), '0')
+  assert.ok(await page.isDisabled('#less'))
+  assert.equal(await page.locator('#map-grand').count(), 0)
+  await page.click('#map-storm')
+  await page.click('#more')
+  await page.click('#more')
+  await page.click('#mode-ffa')
+  assert.equal(await page.locator('.map-tabs button').count(), mapIds.length)
+  assert.equal(await page.locator('.step b').innerText(), '1')
+  assert.equal(await page.getAttribute('#map-relay', 'aria-pressed'), 'true')
+  await page.click('#mode-holdout')
+  await page.reload()
+  await page.click('#solo')
+  assert.equal(await page.getAttribute('#map-storm', 'aria-pressed'), 'true')
+  assert.equal(await page.locator('.step b').innerText(), '2')
+  for (const map of holdoutIds) {
+    if (map !== holdoutIds[0]) await page.click('#solo')
+    if (map === 'court') {
+      await page.click('#less')
+      await page.click('#less')
+    }
+    await page.click('#map-' + map)
+    await page.click('#tactics')
+    assert.equal(await page.locator('.full-plan polyline').count(), maps[map].routes.length)
+    assert.match(await page.innerText('.marker-key'), /Raiders/i)
+    await page.keyboard.press('Escape')
+    await enter(page)
+    await page.waitForFunction(() => document.querySelector('#goal')?.textContent?.includes('Wave 1 / 9'))
+    await page.waitForFunction(
+      () => document.querySelector('#goal')?.textContent?.includes('left'),
+      undefined,
+      { timeout: 55000 },
+    )
+    await checkFrame(page, map)
+    await page.keyboard.down('Tab')
+    await page.waitForSelector('#board .you')
+    assert.equal(await page.locator('#board .score:not(.heading)').count(), map === 'metro' ? 3 : 1)
+    assert.match(await page.innerText('#board .caption'), /Easy.*cleared/i)
+    await page.keyboard.up('Tab')
+    await leave(page)
+  }
   assert.deepEqual(outside, [])
   await page.close()
-  console.log('Solo passed on all five maps, including saved bot levels, pause changes, audio and input.')
+  console.log(
+    'Solo passed on every PvP and Holdout map, including saved settings, wave starts, audio and input.',
+  )
 }
 
 async function peers() {
@@ -428,6 +476,38 @@ async function peers() {
   await late.waitForSelector('#copy')
   await guest.waitForSelector('#copy')
   assert.equal(await host.locator('.step b').innerText(), '0')
+
+  // Launch with just two humans. A late defender must spawn on their side,
+  // even though several AI enemies are now occupying other player slots.
+  await late.click('#leave')
+  await host.waitForFunction(() => document.querySelectorAll('.member').length === 2)
+  await host.click('#mode-holdout')
+  await host.click('#map-storm')
+  await guest.waitForFunction(() => document.querySelector('h3')?.textContent === 'Stormwatch')
+  assert.equal(await host.locator('.member select').count(), 0)
+  assert.equal(await host.locator('.step b').innerText(), '0')
+  await enter(host)
+  await enter(guest)
+  await guest.waitForFunction(
+    () => document.querySelector('#goal')?.textContent?.includes('left'),
+    undefined,
+    { timeout: 60000 },
+  )
+  await late.click('#rejoin')
+  await late.waitForSelector('dialog #start')
+  assert.match(await late.innerText('dialog'), /Join the defenders/i)
+  await enter(late)
+  await late.keyboard.down('Tab')
+  await late.waitForSelector('#board .you')
+  assert.equal(await late.locator('#board .score:not(.heading)').count(), 3)
+  assert.match(await late.innerText('#board'), /defenders/i)
+  await late.keyboard.up('Tab')
+  await host.keyboard.press('Escape')
+  await host.click('#return')
+  await late.waitForSelector('#copy')
+  await guest.waitForSelector('#copy')
+  assert.equal(await host.locator('.step b').innerText(), '0')
+  assert.equal(await host.locator('.member').count(), 3)
   await host.click('#leave')
   await host.click('#close-lobby')
   await guest.waitForFunction(() => document.querySelector('dialog h2')?.textContent === 'Unable to play')

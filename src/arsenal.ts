@@ -27,6 +27,7 @@ import {
   type Weapon,
 } from './rules.ts'
 import type { Plan, Position } from './maps/plan.ts'
+import { raidDamage } from './holdout.ts'
 
 export function nearbyPad(s: State, p: Player) {
   return s.pads.find(pad => gap(pad, p) < 1.72 && Math.abs(pad.y - p.y) < 1.3)
@@ -55,7 +56,7 @@ export function inventory(s: State, p: Player, c: Command, dt: number) {
     p.reload = 0
     p.swap = 0.205
   }
-  if (c.pickup && !p.swap) {
+  if (c.pickup && !p.swap && !p.raider) {
     const pad = nearbyPad(s, p)
     if (pad && !pad.remaining) pickup(p, pad)
   }
@@ -153,6 +154,8 @@ export class Arsenal {
     }
     q.damageYaw = Math.atan2(q.x - src.x, q.z - src.z)
     q.hurtTime = this.s.time
+    if (p.raider && !q.raider && this.s.wave)
+      amount = raidDamage(this.s.difficulty, this.s.wave.number, amount)
     q.hp = Math.max(0, q.hp - amount)
     const blast = weapon === 'launcher'
     const push = blast ? 3.8 + amount * 0.037 : weapon === 'shotgun' ? 5.8 : weapon === 'scout' ? 3.9 : 2.3

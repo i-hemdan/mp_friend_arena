@@ -85,7 +85,8 @@ export function rayMap(plan: Plan, p: Position, d: Position, max = Infinity, pad
   for (const b of plan.blocks) max = Math.min(max, rayBlock(p, d, b, pad))
   return max
 }
-export const indoors = (plan: Plan) => plan.light === 'interior' || plan.light === 'night'
+export const indoors = (plan: Plan) =>
+  plan.light === 'interior' || plan.light === 'night' || plan.light === 'station' || plan.light === 'atrium'
 
 // Use the same convex sweep as AI and weapon collision. Resolve the winning
 // face only once, including the angled face and the underside of a bridge.

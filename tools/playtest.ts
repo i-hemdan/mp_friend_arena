@@ -61,7 +61,7 @@ type Summary = Record<Stats, number> & {
   score: { red: number; blue: number }
 }
 const results: Summary[] = []
-for (const mode of Object.keys(modes) as Mode[])
+for (const mode of ['ffa', 'tdm', 'ctf'] as const)
   for (const map of mapIds) {
     for (let i = 0; i < reps; i++) {
       const initial =

@@ -2,7 +2,8 @@ import * as T from 'three'
 import { Effects } from '../src/effects.ts'
 import { Match } from '../src/game.ts'
 import { environment } from '../src/environment.ts'
-import { maps } from '../src/maps/index.ts'
+import { maps, type MapId } from '../src/maps/index.ts'
+import { warmSurfaces } from '../src/arenas/materials.ts'
 import { foundationHalf, shaftHalf } from '../src/maps/turbine.ts'
 import { direction, inside, poses, radius, rayMap, topAt } from '../src/physics.ts'
 
@@ -154,4 +155,43 @@ export function checkArt() {
   fx.reset()
   if (draw()) failures.push('Particles survived reset')
   return failures
+}
+
+// Capture the level itself, without pickups, weapons or HUD. Wait for
+// atlases too, since their texture canvases exist before the WebPs load.
+export async function captureMap(id: MapId, [x, y, z, tx, ty, tz, fov, time]: number[]) {
+  const loader = T.DefaultLoadingManager
+  const ready = new Promise<void>((resolve, reject) => {
+    loader.onLoad = resolve
+    loader.onError = url => reject(new Error('Unable to load ' + url))
+  })
+  loader.itemStart('capture')
+  const scene = new T.Scene()
+  const camera = new T.PerspectiveCamera(fov, 5 / 4, 0.038, 148)
+  camera.position.set(x, y, z)
+  camera.lookAt(tx, ty, tz)
+  const renderer = new T.WebGLRenderer({ antialias: true })
+  renderer.setSize(1100, 880)
+  warmSurfaces(id)
+  const dispose = environment(
+    scene,
+    maps[id],
+    Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 0)),
+    renderer,
+    new T.Uniform(time),
+  )
+  loader.itemEnd('capture')
+  await ready
+  renderer.render(scene, camera)
+  const small = document.createElement('canvas')
+  small.width = 550
+  small.height = 440
+  const brush = small.getContext('2d')!
+  brush.imageSmoothingQuality = 'high'
+  brush.drawImage(renderer.domElement, 0, 0, small.width, small.height)
+  const data = small.toDataURL('image/webp', 0.89)
+  dispose()
+  renderer.dispose()
+  renderer.forceContextLoss()
+  return data
 }

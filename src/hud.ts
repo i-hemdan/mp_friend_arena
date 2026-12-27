@@ -1,4 +1,4 @@
-import { createElement, Flag, ChevronDown, House, Shield } from 'lucide'
+import { createElement, Flag, ChevronDown, House, Shield, ChevronsDown, Crosshair } from 'lucide'
 import { nearbyPad } from './arsenal.ts'
 import { maps } from './maps/index.ts'
 import { zoneAt, type Team, type Position } from './maps/plan.ts'
@@ -28,11 +28,17 @@ const flagIcon = createElement(Flag).outerHTML
 const baseIcon = createElement(House).outerHTML
 const allyIcon = createElement(ChevronDown).outerHTML
 const shieldIcon = createElement(Shield).outerHTML
+const ingressIcon = createElement(ChevronsDown).outerHTML
+const targetIcon = createElement(Crosshair).outerHTML
 function label(el: Element, value: string) {
   if (el.textContent !== value) el.textContent = value
 }
 
 export function botSummary(s: State) {
+  if (s.wave)
+    return (
+      ' · ' + difficulties[s.difficulty] + ' · ' + s.score.blue + ' / ' + modes.holdout.limit + ' cleared'
+    )
   return s.difficulty && s.players.some(p => p.bot)
     ? ' · ' + difficulties[botDifficulty(s.difficulty)] + ' bots'
     : ''
@@ -40,10 +46,14 @@ export function botSummary(s: State) {
 
 export function scores(state: State, id: string) {
   const ctf = state.mode === 'ctf'
-  const sides: Side[] = state.mode === 'ffa' ? ['free'] : teams
+  const sides: Side[] = state.wave ? ['blue'] : state.mode === 'ffa' ? ['free'] : teams
   return sides
     .map(side => {
-      const title = side === 'free' ? 'Callsign' : teamName[side] + '  ·  ' + state.score[side]
+      const title = state.wave
+        ? 'Defenders  ·  ' + state.players.reduce((a, p) => a + (p.raider ? 0 : p.kills), 0) + ' kills'
+        : side === 'free'
+          ? 'Callsign'
+          : teamName[side] + '  ·  ' + state.score[side]
       return (
         '<div class="score heading ' +
         side +
@@ -77,6 +87,21 @@ export function scores(state: State, id: string) {
 }
 
 function objective(s: State, me: Player) {
+  if (s.wave) {
+    const w = s.wave
+    if (w.startsAt) {
+      if (!s.score.blue) return 'Holdout   /   Share lives • +20 HP per kill'
+      return s.score.blue % 3
+        ? 'Wave clear   /   Health and ammo restored'
+        : 'Sector secured   /   Extra lives awarded'
+    }
+    if (w.number === modes.holdout.limit)
+      return w.wardenDown
+        ? 'Warden down   /   Clear the remaining raiders'
+        : 'Final wave   /   Destroy the Warden and his escort'
+    if (!w.lives) return 'No reinforcements   /   Survive to regroup'
+    return ''
+  }
   if (me.team === 'free') return ''
   if (s.mode === 'tdm') return 'Team ' + teamName[me.team]
   const own = s.flags[me.team],
@@ -89,6 +114,10 @@ function objective(s: State, me: Player) {
   return 'Steal the ' + other.team + ' flag'
 }
 
+function regroup(s: State) {
+  return s.wave?.number === modes.holdout.limit ? 'Final wave' : 'Regroup next wave'
+}
+
 function hint(s: State, p: Player) {
   if (s.waiting.length) {
     const who =
@@ -97,6 +126,7 @@ function hint(s: State, p: Player) {
         : s.waiting.length + ' players'
     return 'Waiting for ' + who
   }
+  if (p.eliminated) return 'Out of lives   /   ' + regroup(s)
   if (!p.hp)
     return (
       'Eliminated by ' +
@@ -127,6 +157,26 @@ function hint(s: State, p: Player) {
 
 function goal(s: State, me: Player) {
   const mode = modes[s.mode]
+  if (s.wave) {
+    const { number, lives, startsAt, remaining } = s.wave
+    const stage = startsAt
+      ? 'Starts in ' + Math.max(1, Math.ceil(startsAt - s.time)) + 's'
+      : remaining + ' left'
+    return (
+      '<b>Wave ' +
+      number +
+      ' / ' +
+      mode.limit +
+      '</b><i></i>' +
+      stage +
+      '<i></i><b class="' +
+      (lives ? 'blue' : 'red') +
+      '">' +
+      lives +
+      (lives === 1 ? ' life' : ' lives') +
+      '</b>'
+    )
+  }
   if (me.team === 'free') return '<b>' + me.kills + '</b> / ' + mode.limit + ' Kills <i></i> FFA'
   return (
     '<b class="blue ' +
@@ -201,7 +251,12 @@ export class Hud {
       }
       index++
       el.hidden = false
-      el.className = 'marker ' + team + (ally ? ' ally' : '') + (pt.outside ? ' outside' : '')
+      el.className =
+        'marker ' +
+        team +
+        (ally ? ' ally' : '') +
+        (pt.outside ? ' outside' : '') +
+        (icon === targetIcon || icon === ingressIcon ? ' raider' : '')
       el.style.left = pt.x + '%'
       el.style.top = pt.y + '%'
       const markup =
@@ -214,6 +269,12 @@ export class Hud {
       }
     }
     if (me.team !== 'free' && me.hp) {
+      if (s.wave) {
+        if (s.wave.inbound) marker(s.wave.inbound, 1.8, 'red', ingressIcon, 'Inbound')
+        for (const p of s.players)
+          if (p.hp && p.raider && (s.wave.remaining <= 2 || p.raider.role === 'warden'))
+            marker(p, poses[p.stance].height + 0.25, 'red', targetIcon, p.name)
+      }
       if (s.mode === 'ctf') {
         for (const team of teams) {
           const f = s.flags[team],
@@ -246,7 +307,7 @@ export class Hud {
     for (; index < this.marks.length; index++) this.marks[index].hidden = true
   }
 
-  draw(view: View, s: State, me: Player, yaw: number, tab: boolean) {
+  draw(view: View, s: State, me: Player, yaw: number, tab: boolean, viewer = me) {
     const t = s.time
     for (const p of s.players) {
       if (p.deaths > (this.deaths.get(p.id) ?? p.deaths)) {
@@ -288,8 +349,21 @@ export class Hud {
     if (this.goalText !== heading) get('goal').innerHTML = this.goalText = heading
     label(get('brief'), objective(s, me))
     get('brief').className = me.team
+    const warden = s.wave && s.players.find(p => p.hp && p.raider?.role === 'warden')
+    const boss = get('boss')
+    boss.hidden = !warden || tab
+    if (warden) boss.style.setProperty('--remaining', String(warden.hp / warden.raider!.health))
     label(get('events'), t - s.noticeTime < 2.7 ? s.notice : '')
-    label(get('info'), hint(s, me))
+    label(
+      get('info'),
+      viewer === me
+        ? hint(s, me)
+        : 'Watching ' +
+            me.name +
+            (s.players.some(p => p !== me && p.hp && !p.raider) ? '   /   Space   Next teammate' : '') +
+            '   /   ' +
+            regroup(s),
+    )
     get('board').hidden = !tab
     if (tab) {
       const board =
@@ -301,7 +375,7 @@ export class Hud {
         modes[s.mode].goal +
         botSummary(s) +
         '</div>' +
-        scores(s, me.id)
+        scores(s, viewer.id)
       if (this.scoreText !== board) get('board').innerHTML = this.scoreText = board
     }
   }

@@ -47,10 +47,42 @@ export type Model =
   | 'pump'
   | 'motor'
   | 'sump'
+  | 'pier'
+  | 'lounger'
+  | 'bar'
+  | 'island'
+  | 'coldstore'
+  | 'balustrade'
+  | 'portal'
+  | 'carriage'
+  | 'kiosk'
+  | 'seat'
+  | 'altar'
+  | 'ruin'
+  | 'obelisk'
+  | 'hangar'
+  | 'airframe'
+  | 'freight'
+  | 'bulkhead'
 
 // A hit or footstep on a wagon, stacked timber or a sandbag should use the
 // same material the player sees. Small attached details inherit their support.
 const finish: Partial<Record<Model, Surface>> = {
+  bar: 'wood',
+  lounger: 'wood',
+  island: 'metal',
+  coldstore: 'metal',
+  carriage: 'metal',
+  kiosk: 'metal',
+  seat: 'metal',
+  balustrade: 'concrete',
+  ruin: 'concrete',
+  altar: 'concrete',
+  obelisk: 'concrete',
+  hangar: 'metal',
+  airframe: 'metal',
+  freight: 'metal',
+  bulkhead: 'metal',
   tank: 'metal',
   boxcar: 'metal',
   throughCar: 'metal',
@@ -89,17 +121,18 @@ export type Start = Position & { side: Team | 'free'; yaw: number }
 export type Route = { kind: 'lane' | 'flank' | 'sight'; points: number[][] }
 export type Plan = {
   id: string
+  holdout?: true
   name: string
   number: string
   halfX: number
   halfZ: number
   height: number
-  light: 'interior' | 'overcast' | 'sunset' | 'night' | 'day'
+  light: 'interior' | 'overcast' | 'sunset' | 'night' | 'day' | 'station' | 'atrium' | 'oasis' | 'squall'
   description: string
   tactic: string
   base: Surface
   accent: string
-  zones: { north: string; south: string; mid: string; upper?: string }
+  zones: { north: string; south: string; mid: string; upper?: string; upperAbove?: number }
   blocks: Block[]
   floors: (Rect & { surface: Surface })[]
   spawns: Start[]
@@ -114,8 +147,8 @@ export const point = (x: number, z: number, y = 0): Position => ({ x, z, y })
 
 export function zoneAt(plan: Plan, p: Position) {
   const { halfX, halfZ, zones } = plan
-  if (Math.abs(p.x) > halfX * 0.56) return p.x < 0 ? 'A|Blue base' : 'B|Red base'
-  if (p.y > 1.4 && zones.upper) return '↑|' + zones.upper
+  if (!plan.holdout && Math.abs(p.x) > halfX * 0.56) return p.x < 0 ? 'A|Blue base' : 'B|Red base'
+  if (p.y > (zones.upperAbove ?? 1.4) && zones.upper) return '↑|' + zones.upper
   if (p.z < -halfZ * 0.41) return 'N|' + zones.north
   if (p.z > halfZ * 0.41) return 'S|' + zones.south
   return plan.number + '|' + zones.mid

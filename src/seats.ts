@@ -51,7 +51,7 @@ export class HostSeats {
     const p = state.players.find(p => p.id === id)!
     owner.until = now + reservationSeconds * 1000
     this.match.handoff(id, true, p.name)
-    this.lobby.bots = state.players.length - this.lobby.members.length
+    this.lobby.bots = state.players.filter(p => !p.raider).length - this.lobby.members.length
     announce(state, 'Bot covering for ' + p.name)
   }
   // Previewing a running match changes nothing. Recheck availability on
@@ -62,7 +62,8 @@ export class HostSeats {
     const match = this.match
     let id = existing
     if (match) {
-      const { players, map, mode, difficulty, winner } = match.state
+      const { map, mode, difficulty, winner } = match.state
+      const players = match.state.players.filter(p => !p.raider)
       if (winner)
         return { type: 'error', message: 'Round over. Try again when the host returns to the lobby.' }
       if (!id) {
@@ -104,7 +105,7 @@ export class HostSeats {
       announce(match.state, name + (existing ? ' rejoined' : ' joined'))
     }
     if (!members.some(p => p.id === id)) members.push(member)
-    if (match) this.lobby.bots = match.state.players.length - members.length
+    if (match) this.lobby.bots = match.state.players.filter(p => !p.raider).length - members.length
     const owner = { key: existing ? key! : newKey() }
     this.owners.set(id, owner)
     return { type: 'welcome', id, key: owner.key }

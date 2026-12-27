@@ -10,9 +10,15 @@ export const light = {
   sunset: [0xebbbbf, 0xffbb76, 0xe48e71],
   night: [0x9da9e5, 0xffede6, 0x535781],
   day: [0xb1cbfc, 0xffedc9, 0xc2d5f1],
+  station: [0x6886ae, 0xb0e7ee, 0x336276],
+  atrium: [0xa998b6, 0xffdda3, 0xba8361],
+  oasis: [0xffeee0, 0xffefc7, 0xffdac0],
+  squall: [0x8daecc, 0x93c4f1, 0x335681],
 }
 
 export function direction(id: string) {
+  if (id === 'court') return new T.Vector3(-0.93, 1.1, -0.46).normalize()
+  if (id === 'storm') return new T.Vector3(0.62, 0.86, -0.69).normalize()
   return (id === 'switchyard' ? new T.Vector3(-0.48, 0.43, -1) : new T.Vector3(0.63, 1, -0.52)).normalize()
 }
 

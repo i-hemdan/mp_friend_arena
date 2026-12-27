@@ -1,4 +1,5 @@
 import type { Plan, Team } from './maps/plan.ts'
+import { matchPoint } from './announcer.ts'
 import { clamp, gap, inside, radius, topAt, visible } from './physics.ts'
 import { home, modes, opposite, teams, type Player, type State } from './rules.ts'
 
@@ -80,6 +81,7 @@ export function flags(s: State, plan: Plan, dt: number) {
     reset(s, plan, enemy)
     p.captures++
     s.score[side]++
+    matchPoint(s, s.score[side])
     announce(s, p.name + ' scored for ' + side)
     if (s.score[side] >= modes.ctf.limit) s.winner = side
   }

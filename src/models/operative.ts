@@ -2,6 +2,8 @@ import * as T from 'three'
 import { Kit, XAXIS, dark, iron, rubber, teamColor, uniform, group } from './kit.ts'
 import { animateFlash, flashModel } from './flash.ts'
 import { cycleWeapon, model, mounts } from './weapons.ts'
+import { armor, greave, helmet } from './raidGear.ts'
+import type { Role } from '../holdout.ts'
 import type { Player, Side, Weapon } from '../rules.ts'
 import { weaponOf } from '../rules.ts'
 import { compression } from '../motion.ts'
@@ -311,6 +313,31 @@ export function operative(team: Side) {
     body = copy(team + 'body', () => torso(team)),
     mask = copy('head', head)
   root.add(body, mask)
+  // A raider slot is reused across waves. Swap the armor and keep the
+  // articulated limbs, weapon cache and death animation intact.
+  const plates: T.Group[] = []
+  let role: Role | undefined, shell: T.Group | undefined, vest: T.Group | undefined
+  function dress(next: Role | undefined) {
+    if (role === next) return
+    if (shell) mask.remove(shell)
+    if (vest) body.remove(vest)
+    for (const plate of plates) plate.removeFromParent()
+    plates.length = 0
+    role = next
+    if (next) {
+      shell = copy(next + 'helm', () => helmet(next))
+      vest = copy(next + 'vest', () => armor(next))
+      mask.add(shell)
+      body.add(vest)
+      if (next === 'heavy' || next === 'warden') {
+        for (const { shin } of limbs) {
+          const plate = copy(next + 'greave', () => greave(next))
+          shin.add(plate)
+          plates.push(plate)
+        }
+      }
+    }
+  }
   const limbs = signs.map(s => {
     const thigh = copy(team + 'leg', () => limb(team, 'thigh'))
     const shin = copy(team + 'shin', () => limb(team, 'shin'))
@@ -350,6 +377,7 @@ export function operative(team: Side) {
     backwards = false,
     flail = 0,
   ) {
+    dress(p.raider?.role)
     const fall = down * down * (3 - 2 * down)
     const sign = backwards ? -1 : 1
     const landing = p.hp ? compression(t - p.landTime, p.landSpeed) : 0

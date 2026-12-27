@@ -1,4 +1,6 @@
-import { maps } from './maps/index.ts'
+import { maps, mapsFor } from './maps/index.ts'
+import { Announcer, call, matchPoint } from './announcer.ts'
+import { Assault, armRaider, initialWave, lostDefender } from './holdout.ts'
 import type { Plan, Start } from './maps/plan.ts'
 import { movePlayer } from './movement.ts'
 import { Arsenal, inventory } from './arsenal.ts'
@@ -85,8 +87,11 @@ export class Match {
   private tapped = new Set<string>()
   private rng: () => number
   private bots: Bots
+  private announcer = new Announcer()
+  private assault?: Assault
   constructor(members: Member[], rules: Rules = defaults, rng: () => number = Math.random) {
     this.rng = rng
+    if (!mapsFor(rules.mode).includes(rules.map)) throw new Error('Map unavailable for this mode')
     this.plan = maps[rules.map]
     const teams = assign(members, rules.mode)
     this.state = {
@@ -94,6 +99,7 @@ export class Match {
       mode: rules.mode,
       difficulty: botDifficulty(rules.difficulty),
       time: 0,
+      calls: [],
       waiting: [],
       winner: '',
       players: members.map((m, i) => createPlayer(m, teams[i])),
@@ -109,6 +115,12 @@ export class Match {
         red: { ...this.plan.flags.red, team: 'red', carrier: '', dropped: 0 },
       },
     }
+    if (rules.mode === 'holdout') {
+      this.assault = new Assault()
+      this.state.wave = initialWave(members.length)
+    }
+    if (rules.map === 'grand') call(this.state, 'welcome', 1, undefined, 'quiet')
+    else call(this.state, rules.mode, 1)
     this.spawns = new Spawns(this.plan)
     this.bots = new Bots(this.plan, rng)
     this.arsenal = new Arsenal(this.plan, this.state, rng, (p, q) => this.kill(p, q))
@@ -123,7 +135,7 @@ export class Match {
   // respawn timer and every other reference keep the same player ID.
   handoff(id: string, bot: boolean, name: string) {
     const p = this.state.players.find(q => q.id === id)
-    if (!p || this.state.winner) return
+    if (!p || p.raider || this.state.winner) return
     this.clearInput(id)
     this.ready(id)
     p.bot = bot
@@ -131,9 +143,13 @@ export class Match {
   }
   addPlayer(member: Member) {
     const { players, mode, winner } = this.state
-    if (winner || players.length >= capacity || players.some(p => p.id === member.id)) return
+    if (winner || players.filter(p => !p.raider).length >= capacity || players.some(p => p.id === member.id))
+      return
     const blue = players.filter(p => p.team === 'blue').length
-    const p = createPlayer(member, mode === 'ffa' ? 'free' : blue * 2 <= players.length ? 'blue' : 'red')
+    const p = createPlayer(
+      member,
+      mode === 'ffa' ? 'free' : mode === 'holdout' || blue * 2 <= players.length ? 'blue' : 'red',
+    )
     this.respawn(p)
     players.push(p)
     return p
@@ -178,13 +194,26 @@ export class Match {
     q.respawn = 2.6
     q.moving = q.sprinting = false
     q.reload = 0
+    this.announcer.kill(s, this.plan, p, q)
+    if (s.wave) {
+      if (!q.raider) {
+        s.score.red++
+        lostDefender(s, q)
+      } else if (q.raider.role === 'warden') {
+        s.wave.wardenDown = true
+        call(s, 'down', 5)
+      }
+    }
     dropFlag(s, this.plan, q)
     this.spawns.death(q, s.time)
     if (p === q) return
     p.kills++
+    if (s.wave && !p.raider && p.hp > 0) p.hp = Math.min(100, p.hp + 20)
+    if (s.mode === 'ffa') matchPoint(s, p.kills)
     if (s.mode === 'ffa' && p.kills >= modes.ffa.limit) s.winner = p.id
     if (s.mode === 'tdm' && p.team !== 'free') {
       s.score[p.team]++
+      matchPoint(s, s.score[p.team])
       if (s.score[p.team] >= modes.tdm.limit) s.winner = p.team
     }
   }
@@ -244,7 +273,7 @@ export class Match {
         ? this.bots.command(s, p, dt)
         : (this.controls.get(p.id) ?? { ...idle(), yaw: p.yaw, pitch: p.pitch, stance: p.stance })
       p.shield = Math.max(0, p.shield - dt)
-      if (p.hp < 100 && s.time - p.hurtTime > 4.5) p.hp = Math.min(100, p.hp + dt * 20)
+      if (!p.raider && p.hp < 100 && s.time - p.hurtTime > 4.5) p.hp = Math.min(100, p.hp + dt * 20)
       p.yaw = c.yaw
       p.pitch = c.pitch
       movePlayer(this.plan, p, c, dt, carrying(s, p), s.time)
@@ -256,11 +285,28 @@ export class Match {
     }
     if (s.winner) return
     if (s.mode === 'ctf') flags(s, this.plan, dt)
+    this.assault?.update(
+      s,
+      dt,
+      () =>
+        this.spawns.choose(
+          createPlayer({ id: 'entry', name: '', bot: true }, 'red'),
+          s.players,
+          s.time,
+          this.rng,
+        ).start,
+      ({ id, role, start }) => {
+        const p = createPlayer({ id, name: '', bot: true }, 'red')
+        this.place(p, start, 0)
+        armRaider(p, role, s.players.filter(q => !q.raider).length)
+        s.players.push(p)
+      },
+    )
     if (s.winner) return
     // Rank spawns after everyone has moved. A later player rounding a corner
     // this frame must be visible to the spawn evaluator, regardless of join order.
     for (const p of s.players)
-      if (!p.hp) {
+      if (!p.hp && !p.raider && !p.eliminated) {
         const previous = p.respawn
         p.respawn -= dt
         if (p.respawn <= 0 && (previous > 0 || Math.floor(previous * 4) !== Math.floor(p.respawn * 4)))

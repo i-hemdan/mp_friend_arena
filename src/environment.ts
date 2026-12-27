@@ -17,6 +17,10 @@ import { spillway, basinCover, basinPlatform, basinWall } from './arenas/spillwa
 import { verge } from './arenas/outdoors.ts'
 import { weather } from './arenas/hardware.ts'
 import { bankCover, bankWall } from './arenas/vault.ts'
+import { court } from './arenas/court.ts'
+import { metro } from './arenas/metro.ts'
+import { storm } from './arenas/storm.ts'
+import { grand } from './arenas/grand.ts'
 
 // A plan supplies the occupied volumes to movement, tracing and the art pass.
 // The extra scenery beyond the perimeter is unreachable.
@@ -109,30 +113,36 @@ export function environment(
   const indoor = indoors(plan)
   scene.fog = s.haze()
   scene.background = scene.fog.color
-  if (indoor) {
-    interior(s)
-    if (id === 'turbine') turbine(s)
-  } else {
-    s.root.add(sky(id))
-    if (id === 'switchyard') yard(s)
-    if (id === 'spillway') spillway(s)
-    if (id === 'relay') relay(s)
+  if (!indoor) s.root.add(sky(id))
+  if (id === 'grand') grand(s)
+  else if (id === 'court') court(s)
+  else if (id === 'metro') metro(s)
+  else if (id === 'storm') storm(s)
+  else {
+    if (indoor) {
+      interior(s)
+      if (id === 'turbine') turbine(s)
+    } else {
+      if (id === 'switchyard') yard(s)
+      if (id === 'spillway') spillway(s)
+      if (id === 'relay') relay(s)
+    }
+    floors(s)
+    const build = builders[id]
+    for (const b of plan.blocks) {
+      if (
+        !indoor &&
+        !b.bottom &&
+        (b.kind === 'wall' || b.kind === 'cover') &&
+        b.model !== 'station' &&
+        b.model !== 'outcrop'
+      )
+        verge(s, b)
+      build(s, b)
+    }
+    weather(s)
   }
-  floors(s)
-  const build = builders[id]
-  for (const b of plan.blocks) {
-    if (
-      !indoor &&
-      !b.bottom &&
-      (b.kind === 'wall' || b.kind === 'cover') &&
-      b.model !== 'station' &&
-      b.model !== 'outcrop'
-    )
-      verge(s, b)
-    build(s, b)
-  }
-  weather(s)
-  bases(s, plan)
+  if (!plan.holdout) bases(s, plan)
   s.finish()
   scene.add(s.root)
   return () => s.dispose()

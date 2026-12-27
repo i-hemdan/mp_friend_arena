@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mapIds, maps } from '../src/maps/index.ts'
-import { point, type Position } from '../src/maps/plan.ts'
+import { holdoutIds, mapIds, maps, mapsFor } from '../src/maps/index.ts'
+import { point, zoneAt, type Position } from '../src/maps/plan.ts'
 import { exposedAt } from '../src/spawns.ts'
 import { navigation } from '../src/navigation.ts'
 import {
@@ -37,8 +37,8 @@ const body = (x: number, z: number): Body => ({
   grounded: true,
 })
 
-test('five original arenas with all three contested pickups', () => {
-  assert.equal(mapIds.length, 5)
+test('six competitive arenas with all three contested pickups', () => {
+  assert.equal(mapIds.length, 6)
   for (const id of mapIds) {
     const plan = maps[id]
     assert.equal(plan.id, id)
@@ -177,6 +177,7 @@ for (const plan of Object.values(maps)) {
       }
     }
   })
+  if (plan.holdout) continue
   test(plan.name + ' hides home spawns from opposing starts, power pads and marked vantages', () => {
     for (const side of teams) {
       const starts = plan.spawns.filter(s => s.side === side)
@@ -202,6 +203,77 @@ for (const plan of Object.values(maps)) {
     }
   })
 }
+
+test('three dedicated Holdout maps have independent deployment and approach positions', () => {
+  assert.equal(holdoutIds.length, 3)
+  assert.deepEqual(mapsFor('holdout'), holdoutIds)
+  for (const mode of ['ctf', 'tdm', 'ffa'] as const) assert.deepEqual(mapsFor(mode), mapIds)
+  for (const id of holdoutIds) {
+    const plan = maps[id]
+    assert.ok(plan.holdout && !mapIds.includes(id) && plan.id === id)
+    assert.deepEqual(plan.pickups.map(p => p.weapon).sort(), ['launcher', 'scout', 'shotgun'])
+    for (const side of teams) {
+      const separated: Position[] = []
+      for (const p of plan.spawns.filter(p => p.side === side)) {
+        assert.ok(rayMap(plan, eye(p), direction(p.yaw, 0)) > 3, JSON.stringify(p))
+        if (separated.every(q => distance(p, q) > 3.1)) separated.push(p)
+      }
+      assert.ok(separated.length >= 14, id + side + separated.length)
+    }
+  }
+})
+
+test('the hotel distinguishes pool, coping, gallery and service level below it', () => {
+  const plan = maps.grand
+  const coping = point(11, 0, 1.44),
+    gallery = point(0, 12, 3.6)
+  assert.ok(canWalk(plan, point(0, 0), coping) && canWalk(plan, coping, point(17, 0)))
+  assert.equal(zoneAt(plan, coping), '06|Baths')
+  assert.equal(zoneAt(plan, gallery), '↑|Balcony')
+  assert.equal(support(plan, gallery, 0), 0)
+  assert.equal(support(plan, gallery, gallery.y), gallery.y)
+  assert.ok(!visible(plan, eye(point(0, 12)), eye(gallery)))
+})
+
+test('staggered train gaps connect the two baggage lanes on opposite offsets', () => {
+  for (const side of [-1, 1]) {
+    const x = 4 * side
+    const inner = point(x, 10 * side),
+      outer = point(x, 16 * side)
+    assert.ok(canWalk(maps.metro, inner, outer) && canWalk(maps.metro, outer, inner))
+    assert.ok(!visible(maps.metro, eye(point(-x, 10 * side)), eye(point(-x, 16 * side))))
+  }
+})
+
+test('all four sanctuary ramps reach the two sides of the altar', () => {
+  for (const s of [-1, 1]) {
+    const x = point(s * 5, 0, 2.25),
+      z = point(0, s * 5, 2.25)
+    assert.ok(canWalk(maps.court, point(13 * s, 0), x))
+    assert.ok(canWalk(maps.court, point(0, 13 * s), z))
+    assert.ok(canWalk(maps.court, z, point(0, 0, 2.25)))
+    assert.ok(!canWalk(maps.court, x, point(0, 0, 2.25)))
+  }
+})
+
+test('Stormwatch allows a crouched crossing under the tail and blocks fire through the cabin', () => {
+  const plan = maps.storm
+  const p = body(3, -10)
+  move(plan, p, 0, -5, dt)
+  assert.ok(p.z > -12)
+  p.stance = 'crouch'
+  move(plan, p, 0, -1, dt)
+  assert.equal(support(plan, p, 0, poses.crouch.height), 0)
+  assert.equal(support(plan, p, 0), Infinity)
+  walk(plan, p, idle(), dt)
+  assert.equal(p.stance, 'crouch')
+  move(plan, p, 0, -3, dt)
+  walk(plan, p, idle(), dt)
+  assert.equal(p.stance, 'stand')
+  assert.ok(p.z < -15)
+  assert.ok(!visible(plan, eye(point(-3, -10)), eye(point(-3, -15))))
+  assert.ok(visible(plan, point(3, -10, 1.04), point(3, -15, 1.04)))
+})
 
 test('the strongroom has one walkable entrance, a blocked lintel and a clear view of the Pump', () => {
   const plan = maps.vault

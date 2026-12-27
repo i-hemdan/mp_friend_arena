@@ -56,12 +56,20 @@ export function reportMix(metres: number) {
 }
 
 export function reflections(plan: Plan, at: Position) {
+  // Glazed tile carries a bright, long return along the platform. The
+  // hotel's soft furnishings absorb more of the tail above the baths.
+  if (plan.light === 'station') return { delay: 0.069, feedback: 0.4, wet: 0.256, cutoff: 4970 }
+  if (plan.light === 'atrium') return { delay: 0.058, feedback: 0.33, wet: 0.212, cutoff: 3570 }
   if (indoors(plan))
     return plan.light === 'night'
       ? { delay: 0.074, feedback: 0.43, wet: 0.27, cutoff: 3840 }
       : { delay: 0.039, feedback: 0.32, wet: 0.235, cutoff: 4650 }
-  if (plan.blocks.some(b => b.bottom > at.y && inside(at, b)))
+  if (plan.blocks.some(b => b.bottom > at.y && b.model !== 'airframe' && inside(at, b)))
     return { delay: 0.032, feedback: 0.27, wet: 0.218, cutoff: 3300 }
+  // Sandstone returns a distant reflection across the open court. Little
+  // comes back from the water beyond the rescue platform.
+  if (plan.light === 'oasis') return { delay: 0.124, feedback: 0.19, wet: 0.136, cutoff: 3390 }
+  if (plan.light === 'squall') return { delay: 0.049, feedback: 0.14, wet: 0.084, cutoff: 3810 }
   return {
     delay: plan.light === 'sunset' ? 0.146 : plan.light === 'day' ? 0.106 : 0.121,
     feedback: 0.18,

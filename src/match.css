@@ -136,24 +136,32 @@ h3 {
 .plan-art {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   position: relative;
   margin: 18px -3px 8px;
   flex: 1;
+  overflow: hidden;
   background-image: radial-gradient(#b1dfd631 0.8px, transparent 1px);
   background-size: 10px 10px;
+}
+.plan-art > img {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 51%;
+  height: 100%;
+  object-fit: cover;
+  border: 1px solid #ffffff35;
 }
 .plan-art > svg {
   display: block;
   letter-spacing: normal;
   height: clamp(170px, 29vh, 275px);
-  width: 100%;
-  max-width: 100%;
+  width: 47%;
 }
 .plan-art span {
   position: absolute;
-  bottom: 2px;
-  right: 0;
+  bottom: 6px;
+  left: 6px;
   background: #091213ef;
   padding: 6px 7px;
   display: flex;
@@ -290,6 +298,21 @@ dialog.tactics h2 {
 .modes {
   display: grid;
   gap: 6px;
+}
+.modes:has(button + button) {
+  grid-template-columns: 1fr 1fr;
+}
+.modes:has(button + button) button {
+  padding: 0 7px;
+  gap: 6px;
+  font-size: clamp(15px, 1.9vw, 18px);
+  line-height: 1;
+}
+.modes:has(button + button) svg {
+  flex: 0 0 16px;
+}
+.modes:has(button + button) span + svg {
+  display: none;
 }
 .modes button {
   padding: 0 14px;
@@ -574,7 +597,7 @@ dialog.tactics h2 {
 }
 @media (max-height: 580px) and (min-width: 721px) {
   .match-options:has(#leave) .modes:has(button + button) {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
   }
   .match-options:has(#leave) .modes:has(button + button) button {
     padding: 0 4px;
@@ -640,6 +663,7 @@ dialog.tactics h2 {
   }
 }
 #goal {
+  white-space: nowrap;
   gap: 12px;
   padding: 8px 18px;
   top: 5.6%;
@@ -678,6 +702,31 @@ dialog.tactics h2 {
 }
 #brief {
   top: calc(5.6% + 23px);
+}
+#boss {
+  position: absolute;
+  top: calc(5.6% + 50px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(360px, 43vw);
+  font: var(--mono);
+  font-size: 12px;
+  letter-spacing: .16em;
+  text-align: center;
+  background: #140f15bd;
+  color: #ffbe95;
+  padding-top: 4px;
+}
+#boss i {
+  display: block;
+  height: 5px;
+  margin-top: 4px;
+  transform-origin: left center;
+  transform: scaleX(var(--remaining));
+  background: #ff603c;
+}
+#boss:not([hidden]) + #events {
+  top: calc(5.6% + 84px);
 }
 #events {
   top: 17%;
@@ -816,6 +865,11 @@ dialog.tactics h2 {
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+.marker.raider svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
 }
 .marker svg {
   fill: currentColor;

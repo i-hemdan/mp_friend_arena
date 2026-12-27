@@ -13,6 +13,11 @@ import bank from './art/bank.webp'
 import works from './art/works.webp'
 import field from './art/field.webp'
 import service from './art/service.webp'
+import ornament from './art/ornament.webp'
+import transit from './art/transit.webp'
+import hotel from './art/hotel.webp'
+import court from './art/canyon.webp'
+import storm from './art/squall.webp'
 import type { Sunlight } from './sunlight.ts'
 import { spindrift } from './snow.ts'
 import { waterProgram } from './flow.ts'
@@ -25,6 +30,9 @@ const sheets = [
   [works, ['floodwall', 'patina', 'glass', 'brick', 'shutter', 'plate']],
   [field, ['bags', 'granite', 'canvas', 'duff', 'clapboard', 'zinc']],
   [service, ['breaker', 'dial', 'radio', 'ends', 'forms', 'amber']],
+  [ornament, ['sandstone', 'solar', 'wing', 'carpet', 'inlay', 'mosaic']],
+  [transit, ['ceramic', 'cabinGlass', 'lines', 'travel', 'seaPlate', 'cargo']],
+  [hotel, ['resort', 'peacock', 'lake', 'fanlight', 'keys', 'plaster']],
 ] as const
 type Tile = (typeof sheets)[number][1][number]
 const cutout = { pine, rush, brush, rubble }
@@ -41,6 +49,7 @@ export type Finish =
   | 'tread'
   | 'scuff'
   | 'windscreen'
+  | 'trainWindow'
   | 'plates'
   | 'rotor'
   | 'fall'
@@ -51,6 +60,7 @@ export type Finish =
   | 'exhaust'
   | 'trace'
   | 'train'
+  | 'supply'
   | 'crossing'
   | 'gate'
   | 'warning'
@@ -58,7 +68,7 @@ export type Finish =
   | 'spray'
   | 'snow'
   | 'drift'
-const terrain = { relay, spillway, switchyard }
+const terrain = { relay, spillway, switchyard, court, storm }
 
 function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
   const sheet = document.createElement('canvas')
@@ -96,6 +106,10 @@ function loadSheet([url, keys]: (typeof sheets)[number]) {
         'grille',
         'ledgers',
         'granite',
+        'ceramic',
+        'inlay',
+        'mosaic',
+        'seaPlate',
       ].includes(key)
     )
       t.wrapS = t.wrapT = T.MirroredRepeatWrapping
@@ -104,7 +118,8 @@ function loadSheet([url, keys]: (typeof sheets)[number]) {
   })
   new T.ImageLoader().load(url, img => {
     cells.forEach((t, i) => {
-      const inset = url === surfaces ? 1 : 2
+      const inset = url === surfaces ? 1 : url === ornament ? 5 : 2
+      const split = url === ornament ? 488 : 512
       // The brass drawers occupy four whole columns on the bank sheet.
       const start = keys[i] === 'marble' ? 606 : (i % 3) * 512
       const end = keys[i] === 'lockers' ? 604 : ((i % 3) + 1) * 512
@@ -113,9 +128,9 @@ function loadSheet([url, keys]: (typeof sheets)[number]) {
         .drawImage(
           img,
           start + inset,
-          Math.floor(i / 3) * 512 + inset,
+          Math.floor(i / 3) * split + inset,
           end - start - 2 * inset,
-          512 - 2 * inset,
+          (i < 3 ? split : img.height - split) - 2 * inset,
           0,
           0,
           512,
@@ -129,7 +144,10 @@ function loadSheet([url, keys]: (typeof sheets)[number]) {
 export function warmSurfaces(id: string) {
   for (const sheet of sheets) {
     const url = sheet[0]
-    if (url === bank && id !== 'vault') continue
+    if (url === ornament && id !== 'grand' && id !== 'court') continue
+    if (url === hotel && id !== 'grand') continue
+    if (url === transit && id !== 'metro' && id !== 'storm' && id !== 'grand') continue
+    if (url === bank && id !== 'vault' && id !== 'grand') continue
     if (url === field && id !== 'relay' && id !== 'switchyard') continue
     if (url === works && id === 'vault') continue
     loadSheet(sheet)
@@ -236,8 +254,17 @@ export function material(
       movement(mat, finish, clock, id === 'relay' && finish === 'pine')
     return mat
   }
-  const mat = new T.MeshBasicMaterial({ map: maps.get(finish) ?? null, vertexColors: true })
+  const mat = new T.MeshBasicMaterial({
+    map: maps.get(finish === 'trainWindow' ? 'windscreen' : finish) ?? null,
+    vertexColors: true,
+  })
   mat.name = finish
+  if (finish === 'trainWindow') {
+    mat.transparent = true
+    mat.depthWrite = false
+    mat.opacity = 0.23
+    return mat
+  }
   if (finish === 'drift') {
     spindrift(mat, clock, noise)
     return mat
@@ -247,9 +274,19 @@ export function material(
     return mat
   }
   if (
-    ['fall', 'ripples', 'rotor', 'sock', 'beacon', 'plume', 'exhaust', 'trace', 'train', 'crossing'].includes(
-      finish,
-    )
+    [
+      'fall',
+      'ripples',
+      'rotor',
+      'sock',
+      'beacon',
+      'plume',
+      'exhaust',
+      'trace',
+      'train',
+      'crossing',
+      'supply',
+    ].includes(finish)
   ) {
     movement(mat, finish, clock)
     return mat
@@ -272,10 +309,26 @@ export function material(
     mat.alphaTest = 0.25
     mat.side = T.DoubleSide
   }
-  if (!['lamp', 'amber', 'glass', 'forms', 'windscreen'].includes(finish)) {
-    mat.customProgramCacheKey = () => id + (daylight ? '-sun' : '-baked')
+  if (!['lamp', 'amber', 'glass', 'forms', 'windscreen', 'cabinGlass', 'fanlight'].includes(finish)) {
+    mat.customProgramCacheKey = () =>
+      id + (daylight ? '-sun' : '-baked') + (finish === 'wing' ? '-cloth' : '')
     mat.onBeforeCompile = shader => {
       weathering(shader, finish, id, clock, daylight)
+      if (finish === 'wing') {
+        shader.vertexShader =
+          'uniform float siteTime;\n' +
+          shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            `
+          #include <begin_vertex>
+          float wave = sin(2.35*siteTime + position.x*1.7 + position.z*.54) + .42*sin(3.72*siteTime+position.z*2.94);
+          float pinned = sin(uv.y*3.14159) * sin(uv.x*3.14159);
+          float pennant = step(13., max(abs(position.x),abs(position.z)));
+          transformed.y += wave * .064 * pinned;
+          transformed.xz += (1.-uv.y)*pennant*wave*vec2(.055,.071);
+        `,
+          )
+      }
       shader.uniforms.bursts = { value: flashes }
       shader.vertexShader =
         'uniform vec4 bursts[4];\n' +
@@ -320,11 +373,20 @@ export function sky(id: string) {
   for (let i = 0; i < uv.count; i++) {
     const altitude = (uv.getY(i) - 0.5) * Math.PI
     const u = uv.getX(i)
-    uv.setXY(i, yard ? u * 2 - 0.173 : u * 2 + 0.16, altitude / (yard ? 1.12 : 1.01) + (yard ? 0.031 : 0.105))
+    if (id === 'storm') uv.setXY(i, u * 2 - 0.07, altitude / 1.04 + 0.048)
+    else if (id === 'court') uv.setXY(i, u * 2 + 0.12, altitude / 1.37 + 0.069)
+    else
+      uv.setXY(
+        i,
+        yard ? u * 2 - 0.173 : u * 2 + 0.16,
+        altitude / (yard ? 1.12 : 1.01) + (yard ? 0.031 : 0.105),
+      )
   }
   const mat = new T.MeshBasicMaterial({ map: tex, side: T.BackSide, fog: false, depthWrite: false })
   if (yard) mat.defines = { HARBOUR: 1 }
-  const zenith = new T.Color(yard ? 0x513650 : id === 'relay' ? 0x1142aa : 0x75889e)
+  const zenith = new T.Color(
+    id === 'storm' ? 0x11243d : yard ? 0x513650 : id === 'relay' || id === 'court' ? 0x1142aa : 0x75889e,
+  )
   mat.onBeforeCompile = shader => {
     shader.uniforms.zenith = { value: zenith }
     shader.fragmentShader =
@@ -339,6 +401,7 @@ export function sky(id: string) {
         diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vMapUv+vec2(.068,0.)).rgb,1.-smoothstep(.066,.116,sun));
         diffuseColor.rgb=mix(vec3(.175,.062,.063),diffuseColor.rgb,smoothstep(-.015,.084,vMapUv.y));
       #endif
+      ${id === 'storm' ? 'diffuseColor.rgb=mix(vec3(.014,.035,.066),diffuseColor.rgb,smoothstep(-.012,.044,vMapUv.y));' : ''}
       diffuseColor.rgb=mix(diffuseColor.rgb,zenith,smoothstep(.84,1.,vMapUv.y));`,
       )
   }

@@ -31,6 +31,14 @@ const scale: Partial<Record<Finish, number>> = {
   clapboard: 2.5,
   duff: 2.2,
   shutter: 2.6,
+  sandstone: 3.95,
+  mosaic: 1.54,
+  inlay: 1.5,
+  carpet: 2.56,
+  ceramic: 2.15,
+  seaPlate: 2.6,
+  cargo: 2.42,
+  plaster: 5.4,
 }
 
 // Straight stock accounts for thousands of individual bolts, handrails
@@ -103,7 +111,9 @@ export class Stage {
     if (renderer && !this.indoor) this.daylight = new Sunlight(renderer, plan)
   }
   haze() {
-    return new T.FogExp2(light[this.plan.light][2], this.indoor ? 0.01 : 0.0072)
+    const density =
+      this.plan.id === 'storm' ? 0.014 : this.plan.id === 'court' ? 0.0105 : this.indoor ? 0.01 : 0.0072
+    return new T.FogExp2(light[this.plan.light][2], density)
   }
   // Model a fixture once in local coordinates, then mount on any wall.
   at([x, y, z]: XYZ, yaw: number, draw: () => void, roll = 0) {
@@ -189,6 +199,8 @@ export class Stage {
       key === 'pine' ||
       key === 'glass' ||
       key === 'amber' ||
+      key === 'cabinGlass' ||
+      key === 'fanlight' ||
       key === 'windscreen' ||
       key === 'plume' ||
       key === 'exhaust' ||
@@ -275,7 +287,7 @@ export class Stage {
           )
         }
       } else {
-        const cloudy = id === 'spillway'
+        const cloudy = id === 'spillway' || id === 'storm'
         c.copy(this.ambient).multiplyScalar((cloudy ? 0.59 : 0.49) + 0.1 * ny)
         c.add(direct.copy(this.sun).multiplyScalar((cloudy ? 0.64 : 1.24) * facing + 0.09))
       }
@@ -467,7 +479,11 @@ export class Stage {
   finish() {
     for (const [mat, parts] of this.batches) {
       const mesh = new T.Mesh(mergeGeometries(parts), mat)
-      if (mat.name && !mat.transparent && !['glass', 'amber', 'lamp', 'wire'].includes(mat.name))
+      if (
+        mat.name &&
+        !mat.transparent &&
+        !['glass', 'amber', 'cabinGlass', 'fanlight', 'lamp', 'wire'].includes(mat.name)
+      )
         this.lightDetails(mesh.geometry)
       // Keep world positions and UVs at full precision. Pack the static
       // normals and baked light only once, after all transforms and pools.

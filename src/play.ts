@@ -1,5 +1,6 @@
 import { maps } from './maps/index.ts'
 import { ArenaAudio, soundOn } from './audio.ts'
+import { spectatorTarget } from './holdout.ts'
 import { clamp, type Body, type Stance } from './physics.ts'
 import { body, GuestMotion } from './prediction.ts'
 import { carrying, idle, weaponOf, weapons, type Command, type State } from './rules.ts'
@@ -19,6 +20,7 @@ export const config = {
   sway: motionLevel('sway'),
   sensitivity: Number(localStorage.sensitivity || 5),
   volume: Number(localStorage.volume ?? 60),
+  announcer: clamp(Number(localStorage.announcer ?? 85), 0, 100),
   fov: Number(localStorage.fov || 78),
 }
 
@@ -50,6 +52,7 @@ export class Play {
   private sendTime = 0
   private lastPacket = new Map<string, number>()
   private tap = false
+  private watching?: string
   private life = 0
   private prediction = new GuestMotion()
   private clock = new PresentationClock()
@@ -163,6 +166,8 @@ export class Play {
         )
           e.preventDefault()
         this.keys.add(e.code)
+        if (!e.repeat && e.code === 'Space' && this.me.eliminated)
+          this.watching = spectatorTarget(this.state, this.me, this.watching, true)?.id
         if (e.repeat || !this.me.hp) return
         switch (e.code) {
           case 'KeyR':
@@ -306,7 +311,16 @@ export class Play {
         this.consume()
       }
     }
-    this.audio.update(this.state, this.me, c.yaw, this.active && !!config.volume)
+    const watch = spectatorTarget(this.state, this.me, this.watching)
+    this.watching = watch?.id
+    this.audio.update(
+      this.state,
+      watch ?? this.me,
+      watch?.yaw ?? c.yaw,
+      this.active && !!config.volume,
+      config.announcer,
+      this.me,
+    )
     if (this.state.winner) {
       this.ended = true
       clearInterval(this.timer)
@@ -326,20 +340,22 @@ export class Play {
       this.match || this.state.waiting.length || this.ended
         ? this.state
         : { ...this.state, time: this.clock.frame(this.state.time, dt) }
+    const watch = spectatorTarget(state, me, this.watching)
     view.draw(
       state,
-      me,
-      this.pos,
-      this.input.yaw,
-      this.input.pitch,
-      this.input.aim,
+      watch ?? me,
+      watch ? body(watch) : this.pos,
+      watch?.yaw ?? this.input.yaw,
+      watch?.pitch ?? this.input.pitch,
+      !watch && this.input.aim,
       dt,
       config.fov,
       config,
       this.active && config.volume > 0
-        ? (name, at, material) => this.audio.contact(name, at, material, this.state, me, this.input.yaw)
+        ? (name, at, material) =>
+            this.audio.contact(name, at, material, this.state, watch ?? me, watch?.yaw ?? this.input.yaw)
         : undefined,
     )
-    this.hud.draw(view, state, me, this.input.yaw, this.keys.has('Tab'))
+    this.hud.draw(view, state, watch ?? me, watch?.yaw ?? this.input.yaw, this.keys.has('Tab'), me)
   }
 }

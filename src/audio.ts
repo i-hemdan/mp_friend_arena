@@ -1,4 +1,5 @@
 import { inCurrent } from './cycles.ts'
+import { Commentary, voiceKeys, type Call } from './announcer.ts'
 import { ambience, alertAt, type Ambience } from './soundscape.ts'
 import { maps } from './maps/index.ts'
 import type { Plan, Position, Surface } from './maps/plan.ts'
@@ -32,6 +33,11 @@ export const soundFiles = [
   'splash',
   'sluice',
   'alarm',
+  'atrium',
+  'subway',
+  'storm',
+  'desert',
+  ...voiceKeys.map(k => 'voice-' + k),
   ...Object.values(weapons).map(w => w.sound),
   ...Object.values(materials),
   ...Object.values(hitSounds),
@@ -194,6 +200,9 @@ class RoomTone {
 }
 
 export class ArenaAudio {
+  private commentary = new Commentary()
+  private speaking?: { source: AudioBufferSourceNode; end: number; priority: number }
+  private aside?: Call
   private prev = new Map<string, Previous>()
   private heard = new Set<number>()
   private cursor = 0
@@ -217,6 +226,35 @@ export class ArenaAudio {
     gain.disconnect()
     stereo.disconnect()
     this.bed = undefined
+  }
+  private hush() {
+    this.speaking?.source.stop()
+    this.speaking = this.aside = undefined
+    this.commentary.consume()
+  }
+  private narrate(s: State, me: Player, enabled: boolean, level: number) {
+    const next: Call | undefined = this.commentary.poll(s, me, enabled && level > 0)
+    if (!context || !enabled || !level) return this.hush()
+    if (context.state !== 'running') return
+    const now = context.currentTime
+    if (this.speaking && now < this.speaking.end) {
+      if (!next || (next.priority < 9 && (next.priority < 4 || next.priority <= this.speaking.priority)))
+        return
+      this.speaking.source.stop()
+    }
+    const cue = next ?? this.aside
+    if (!cue) return
+    const buffer = buffers.get('voice-' + cue.key)
+    if (!buffer) return
+    this.commentary.consume()
+    const source = context.createBufferSource()
+    const gain = context.createGain()
+    source.buffer = buffer
+    gain.gain.value = 0.72 * clamp(level / 100, 0, 1)
+    source.connect(gain).connect(master)
+    source.start(now)
+    this.speaking = { source, end: now + buffer.duration + 0.15, priority: cue.priority }
+    this.aside = cue.follow ? { ...cue, key: cue.follow, follow: undefined, priority: 0 } : undefined
   }
   private environment(s: State, p: Player, yaw: number) {
     if (!context || context.state !== 'running' || s.winner || s.waiting.length) return this.silence()
@@ -393,9 +431,11 @@ export class ArenaAudio {
     })
   }
 
-  update(s: State, me: Player, yaw: number, active: boolean) {
+  update(s: State, me: Player, yaw: number, active: boolean, announcer = 85, viewer = me) {
     const plan = maps[s.map],
       eye = eyeOf(me)
+    // Spatial audio follows the camera. Personal medals stay with the viewer.
+    this.narrate(s, viewer, active, announcer)
     if (active && context) {
       this.room ??= new RoomTone(context)
       this.room.set(plan, eye)
@@ -517,6 +557,7 @@ export class ArenaAudio {
     }
   }
   stop() {
+    this.hush()
     this.silence()
     this.generation++
     for (const s of this.voices) s.stop()

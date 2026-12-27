@@ -144,17 +144,31 @@ export function weathering(
         return trainX(time.value)
       },
     }
-  const shade = daylight?.shader(shader, id === 'spillway') ?? ''
+  const shade = daylight?.shader(shader, id === 'spillway' || id === 'storm') ?? ''
   const snow = id === 'relay' ? snowCover(shader, finish) : ''
-  const polished = ['brass', 'blued', 'marble', 'tile'].includes(finish)
+  const polished = ['brass', 'blued', 'marble', 'tile', 'ceramic', 'mosaic', 'inlay', 'seaPlate'].includes(
+    finish,
+  )
   const metal = ['paint', 'metal', 'siding', 'zinc', 'shutter', 'plate', 'patina'].includes(finish)
-  const wet = id === 'spillway' && ['metal', 'concrete', 'gravel', 'plate'].includes(finish)
+  const wet =
+    (id === 'spillway' && ['metal', 'concrete', 'gravel', 'plate'].includes(finish)) ||
+    (id === 'storm' && ['seaPlate', 'plate', 'metal'].includes(finish))
   shader.uniforms.grainMap = { value: noise }
   shader.uniforms.siteTime = time
   shader.uniforms.sheen = { value: polished ? 0.24 : metal ? 0.1 : 0 }
   shader.uniforms.damp = { value: wet ? 1 : 0 }
   shader.uniforms.lights = {
-    value: new T.Vector3(...(id === 'vault' ? [6, 5.7, 4.25] : id === 'turbine' ? [7, 8, 7.66] : [1, 1, 0])),
+    value: new T.Vector3(
+      ...(id === 'vault'
+        ? [6, 5.7, 4.25]
+        : id === 'turbine'
+          ? [7, 8, 7.66]
+          : id === 'metro'
+            ? [7, 6, 6.6]
+            : id === 'grand'
+              ? [8, 8, 5.84]
+              : [1, 1, 0]),
+    ),
   }
   shader.uniforms.sunDir = { value: direction(id) }
   const varyings = 'varying vec3 vSite; varying vec3 vFace;\n'
@@ -231,6 +245,22 @@ export function weathering(
         vec3 sky=vec3(.168,.214,.241)*(.38+.65*sunlit)*covered;
         diffuseColor.rgb*=1.-.45*pond;
         diffuseColor.rgb+=pond*(sky*(.51+1.68*grazing+sparkle)+ambient*.16);
+        ${
+          id === 'storm'
+            ? `
+        // Small expanding rain rings break up the reflected sky on the
+        // exposed deck. The dispatch passage stays out of the rain.
+        if (abs(p.y-10.)>3. || abs(p.x)>8.65) {
+          vec2 cell=p*1.67;
+          float seed=texture2D(grainMap,floor(cell)*.183).r;
+          float age=fract(1.38*siteTime+seed*31.);
+          float r=length(fract(cell)-.5+vec2(.18*seed,.13-seed*.26));
+          float drop=1.-smoothstep(.012,.048,abs(r-age*.26));
+          float near=1.-smoothstep(5.,17.,distance(cameraPosition,vSite));
+          diffuseColor.rgb+=vec3(.061,.115,.157)*drop*(1.-age)*near*(.24+pond);
+        }`
+            : ''
+        }
       }
       // Gloss on the terrazzo and steel floors picks up broad, broken
       // reflections from the rows of lamps overhead.
@@ -243,7 +273,7 @@ export function weathering(
         float hotspot=1.-smoothstep(0.,2.25,length(delta));
         float visible=step(max(abs(cell.x),abs(cell.y)),2.5);
         float reflection=(.38+.62*fine)*hotspot*visible;
-        vec3 lampTint=lights.z<5.?vec3(.87,1.,.78):vec3(.79,.9,1.);
+        vec3 lampTint=lights.z<5.?vec3(.87,1.,.78):lights.z<6.?vec3(1.,.65,.22):vec3(.79,.9,1.);
         diffuseColor.rgb+=lampTint*reflection*sheen*(.76+.73*hotspot);
       }
     }
@@ -282,7 +312,18 @@ export function movement(mat: T.MeshBasicMaterial, finish: string, time: T.Unifo
         '\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body)
     }
-    if (finish === 'train') {
+    if (finish === 'supply') {
+      // The supply boat lies to a mooring in the swell. Rock every part
+      // about the same waterline so the deck cargo stays fixed to the hull.
+      vertex(`
+        vec3 q = position - vec3(8., -5.7, -68.);
+        float roll=.048*sin(.95*now+.4);
+        float pitch=.027*sin(1.21*now);
+        q.xy=mat2(cos(pitch),sin(pitch),-sin(pitch),cos(pitch))*q.xy;
+        q.yz=mat2(cos(roll),sin(roll),-sin(roll),cos(roll))*q.yz;
+        transformed=q+vec3(8., -5.7+.39*sin(1.48*now), -68.);
+      `)
+    } else if (finish === 'train') {
       shader.uniforms.front = {
         get value() {
           return trainX(time.value)

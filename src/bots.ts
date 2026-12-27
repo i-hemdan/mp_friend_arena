@@ -58,6 +58,14 @@ const skills: Record<Difficulty, Skill> = {
   },
 }
 
+// Defenders share their respawn pool with human squadmates. Even on Easy,
+// give allies enough time on target to cover the person they follow.
+const allies: Record<Difficulty, Skill> = {
+  easy: skills.medium,
+  medium: { ...skills.medium, reaction: [0.38, 0.65], tracking: 0.065, error: 1.05, strafe: 0.39 },
+  hard: skills.hard,
+}
+
 type Brain = {
   target: string
   nextThink: number
@@ -184,6 +192,21 @@ export class Bots {
   }
   private objective(s: State, p: Player, brain: Brain) {
     const closest = brain.interest
+    if (s.wave) {
+      // Raiders get an approach order, not a firing solution. Acquisition,
+      // reaction time, hearing and cover still work as they do in PvP.
+      if (closest) return closest
+      const enemies = s.players.filter(q => q.hp && hostile(p, q)).sort((a, b) => gap(p, a) - gap(p, b))
+      if (enemies.length && (p.raider || s.wave.remaining <= 2)) return position(enemies[0])
+      if (!p.raider) {
+        const leader = s.players.find(q => !q.bot && q.hp)
+        if (leader && gap(leader, p) > 10) return position(leader)
+        if (s.wave.inbound) return s.wave.inbound
+        if (s.wave.startsAt) return this.plan.flags.blue
+        if (enemies.length) return position(enemies[0])
+      }
+      return this.plan.flags.blue
+    }
     const pad = s.pads.filter(a => a.remaining === 0).sort((a, b) => gap(p, a) - gap(p, b))[0]
     const unarmed = !p.slots.some(g => g.key !== 'rifle' && g.key !== 'pistol')
     if (s.mode === 'ctf' && p.team !== 'free') {
@@ -249,7 +272,7 @@ export class Bots {
   command(s: State, p: Player, dt: number) {
     const c = idle(),
       t = s.time,
-      level = skills[s.difficulty]
+      level = (s.wave && !p.raider ? allies : skills)[s.difficulty]
     const b = this.brains.get(p.id) ?? this.create(p, t)
     this.brains.set(p.id, b)
     if (t >= b.nextThink) {
@@ -298,12 +321,14 @@ export class Bots {
     // At arm's length, strafe and shoot instead of running through the
     // carrier and losing sight of them before the reaction delay elapses.
     const intercept = q && carrying(s, q) && range < 3.5
-    const rushing = !holdSight && !intercept && (s.mode === 'ctf' || b.indirect || range > 14 || !combat)
+    const charge = p.raider?.role === 'breacher' ? 4.5 : p.raider?.role === 'runner' ? 6 : 14
+    const rushing = !holdSight && !intercept && (s.mode === 'ctf' || b.indirect || range > charge || !combat)
     const heading = facing(p, b.dest)
     let targetYaw = heading,
       pitch = 0
     const pad = nearbyPad(s, p)
-    c.pickup = !!pad && !pad.remaining && !p.slots.some(g => g.key === pad.weapon) && !carrying(s, p)
+    c.pickup =
+      !s.wave && !!pad && !pad.remaining && !p.slots.some(g => g.key === pad.weapon) && !carrying(s, p)
     if (combat) {
       const want =
         range > 7 && p.slots.some(slot => slot.key === 'launcher')
@@ -345,7 +370,12 @@ export class Bots {
       const speed = Math.min(combat && !carrying(s, p) ? 0.72 : 0.98, left / (dt * poses.stand.speed))
       c.forward = Math.cos(c.yaw - heading) * speed
       c.right = Math.sin(c.yaw - heading) * speed
-      c.sprint = (!combat || carrying(s, p)) && c.forward > 0.85 && distance(p, b.dest) > 4
+      c.sprint =
+        p.raider?.role !== 'heavy' &&
+        p.raider?.role !== 'warden' &&
+        (!combat || carrying(s, p)) &&
+        c.forward > 0.85 &&
+        distance(p, b.dest) > 4
     } else if (holdSight && q && visible(this.plan, { ...eyeOf(p), y: p.y + poses.prone.eye }, eyeOf(q))) {
       c.stance = 'prone'
     } else {

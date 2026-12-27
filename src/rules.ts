@@ -1,12 +1,15 @@
 import type { MapId } from './maps/index.ts'
 import type { Position, Special, Team, Surface } from './maps/plan.ts'
 import type { Body, Stance } from './physics.ts'
+import type { Call } from './announcer.ts'
+import type { Raider, Wave } from './holdout.ts'
 
 export const capacity = 6
 export const modes = {
   ffa: { name: 'Free for all', limit: 10, goal: 'First to 10 kills' },
   tdm: { name: 'Team deathmatch', limit: 25, goal: 'First team to 25 kills' },
   ctf: { name: 'Capture the flag', limit: 3, goal: 'First team to 3 captures' },
+  holdout: { name: 'Holdout', limit: 9, goal: 'Survive 9 waves' },
 }
 export type Mode = keyof typeof modes
 export const difficulties = { easy: 'Easy', medium: 'Medium', hard: 'Hard' }
@@ -110,6 +113,9 @@ export const hostile = (a: Player, b: Player) => a.id !== b.id && (a.team === 'f
 export type Player = Member &
   Body & {
     team: Side
+    raider?: Raider
+    // No paid respawn. Teammates can bring the player back by clearing the wave.
+    eliminated?: boolean
     yaw: number
     pitch: number
     hp: number
@@ -197,6 +203,8 @@ export type Shot = {
 export type Blast = Position & { id: number; time: number }
 export type State = Required<Rules> & {
   time: number
+  calls: Call[]
+  wave?: Wave
   waiting: string[]
   players: Player[]
   pads: Pad[]
@@ -234,6 +242,7 @@ export function roster(humans: Member[], bots: number): Member[] {
 // Host selections are respected first. Auto players and bots fill the smaller team.
 export function assign(members: Member[], mode: Mode): Side[] {
   if (mode === 'ffa') return members.map(() => 'free')
+  if (mode === 'holdout') return members.map(() => 'blue')
   const count = { red: 0, blue: 0 }
   const out: Side[] = []
   for (const [i, m] of members.entries())

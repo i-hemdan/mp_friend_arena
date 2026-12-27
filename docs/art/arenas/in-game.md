@@ -2,7 +2,9 @@
 
 [Earlier compact art passes](second-pass.jpg) · [Original concept boards](README.md) · [Tactical plans](../../maps/README.md)
 
-These views show the expanded arenas. Width and depth are both 50% larger than in the [original boards](README.md). The decks, walkways and upper floors remain at the original heights. Doors, shutters, windows, rails and equipment are fitted to each building. The camera views come from the game with the HUD hidden. The north-up views use the same Three.js models with a one-metre margin around each arena. The ceilings of The Vault and Turbine are cut away, with dark caps on the sliced walls. Use the tactical plans for paths under the bridges and gallery floors.
+The six competitive arenas end with [The Grand](#06--the-grand). Holdout has its own three environments — [Last Stop](#h1--last-stop), [Sun Court](#h2--sun-court) and [Stormwatch](#h3--stormwatch). Each camera view comes from the game with the HUD hidden. The north-up views use the same Three.js models with roofs and other overhead details cut away. Use the tactical plans for paths under bridges and gallery floors.
+
+The first five arenas are 50% wider and deeper than in the [original boards](README.md). The decks, walkways and upper floors retain their original heights. Doors, shutters, windows, rails and equipment are fitted to each building.
 
 ## 01 · The Vault
 
@@ -74,13 +76,71 @@ The plow has cleared a route from the garage to the barracks. Wind carries loose
 
 [Floorplan](../../maps/relay.svg) · [Concept board](relay-board.jpg) · [Playable geometry](../../../src/maps/relay.ts)
 
+## 06 · The Grand
+
+**Free for all, team deathmatch and capture the flag** · The chandeliers still burn in the abandoned hotel. From the gallery, look for a fallen life ring on the dry pool floor. Cut through the reception hall or the kitchen to skirt the balconies.
+
+| Baths | Overhead · 69 × 49 m |
+| --- | --- |
+| ![The Grand from the player camera](grand-game.jpg) | ![The Grand from above](grand-above.jpg) |
+
+| Reception | Service kitchen | Drained pool |
+| --- | --- | --- |
+| ![Reception](grand-detail.jpg) | ![Service kitchen](grand-detail-2.jpg) | ![Drained pool](grand-detail-3.jpg) |
+
+[Floorplan](../../maps/grand.svg) · [Playable geometry](../../../src/maps/grand.ts) · [Environment](../../../src/arenas/grand.ts)
+
+## H1 · Last Stop
+
+**Holdout only** · Two trains sit under the tile vault with the carriage lights on. A suitcase waits on the platform under a running clock. The mezzanine covers the long approaches, but a squad watching the stairs can miss a flanker coming between the carriages.
+
+| Inbound platform | Overhead · 59 × 37 m |
+| --- | --- |
+| ![Last Stop from the player camera](metro-game.jpg) | ![Last Stop from above](metro-above.jpg) |
+
+| Newsstand | Left luggage | Mezzanine |
+| --- | --- | --- |
+| ![Newsstand](metro-detail.jpg) | ![Left luggage](metro-detail-2.jpg) | ![Mezzanine](metro-detail-3.jpg) |
+
+[Floorplan](../../maps/metro.svg) · [Playable geometry](../../../src/maps/metro.ts) · [Environment](../../../src/arenas/metro.ts)
+
+## H2 · Sun Court
+
+**Holdout only** · Swifts circle above the palm grove. A gold-trimmed canopy moves in the wind over the central sanctuary. Step away from the altar to cover a second ramp, or drop into the shade to work around a heavy.
+
+| Sun Gate | Overhead · 49 × 49 m |
+| --- | --- |
+| ![Sun Court from the player camera](court-game.jpg) | ![Sun Court from above](court-above.jpg) |
+
+| Outer path | Garden ruins | Sanctuary |
+| --- | --- | --- |
+| ![Outer path](court-detail.jpg) | ![Garden ruins](court-detail-2.jpg) | ![Sanctuary](court-detail-3.jpg) |
+
+[Floorplan](../../maps/court.svg) · [Playable geometry](../../../src/maps/court.ts) · [Environment](../../../src/arenas/court.ts)
+
+## H3 · Stormwatch
+
+**Holdout only** · The deck lights reflect in standing water as a supply boat pitches offshore. Take a catwalk to cover the rescue helicopter from above. Down on the pad, crouch under the tail boom to slip past the cabin.
+
+| Helipad | Overhead · 45 × 55 m |
+| --- | --- |
+| ![Stormwatch from the player camera](storm-game.jpg) | ![Stormwatch from above](storm-above.jpg) |
+
+| Catwalk | Dispatch | Supply boat |
+| --- | --- | --- |
+| ![Catwalk](storm-detail.jpg) | ![Dispatch](storm-detail-2.jpg) | ![Supply boat](storm-detail-3.jpg) |
+
+[Floorplan](../../maps/storm.svg) · [Playable geometry](../../../src/maps/storm.ts) · [Environment](../../../src/arenas/storm.ts)
+
 ## Model construction
 
 [Environment assembly](../../../src/environment.ts) reads the same blocks as the map preview, bot navigation and collision system. Counters, cargo, the generator casing and relay buildings have measured footprints. Hardware, loose objects and scenery beyond the perimeter are visual details.
 
 [Stage](../../../src/arenas/stage.ts) bakes local lighting and occlusion into the vertices and batches the geometry by material. The [outdoor lighting](../../../src/arenas/sunlight.ts) uses one shadow capture at setup. Clock hands, fans, the spindle, the oscilloscope trace, water, chimney smoke and signal lights use [shader animation](../../../src/arenas/weathering.ts). Muzzle flashes and explosions light the surfaces during play.
 
-The [breach](../../../src/arenas/heist.ts) and [open freight cars](../../../src/arenas/freight.ts) use wall, sill and overhead volumes from the plans. The [water front](../../../src/arenas/flow.ts) and [passing train](../../../src/arenas/train.ts) run on the match clock. The [generator shaft](../../../src/arenas/shaft.ts) replaces part of the floor mesh with open steel bars. On High Relay, the [snow shader](../../../src/arenas/snow.ts) uses the tire tracks to place packed snow along the roads. All four ambient loops and the warning effects are described in the [audio notes](../../audio.md#arena-sounds).
+The [breach](../../../src/arenas/heist.ts) and [open freight cars](../../../src/arenas/freight.ts) use wall, sill and overhead volumes from the plans. The [water front](../../../src/arenas/flow.ts) and [passing train](../../../src/arenas/train.ts) run on the match clock. The [generator shaft](../../../src/arenas/shaft.ts) replaces part of the floor mesh with open steel bars. On High Relay, the [snow shader](../../../src/arenas/snow.ts) uses the tire tracks to place packed snow along the roads.
+
+The [hotel fittings](../../../src/arenas/hotel.ts) and [train interiors](../../../src/arenas/rollingStock.ts) have their own model collections. [Sun Court](../../../src/arenas/court.ts) uses curved surfaces for cloth and palm leaves. The [rescue helicopter](../../../src/arenas/rescue.ts) shares a deck with a moving coastal backdrop of [rain, waves and vessels](../../../src/arenas/maritime.ts). The [audio notes](../../audio.md#arena-sounds) cover each map’s ambient sounds.
 
 | Arena | Environment meshes | Triangles |
 | --- | ---: | ---: |
@@ -89,12 +149,16 @@ The [breach](../../../src/arenas/heist.ts) and [open freight cars](../../../src/
 | Switchyard | 42 | 293,086 |
 | Turbine | 24 | 416,992 |
 | High Relay | 42 | 350,882 |
+| The Grand | 29 | 401,162 |
+| Last Stop | 30 | 154,058 |
+| Sun Court | 13 | 317,376 |
+| Stormwatch | 28 | 137,268 |
 
 These counts include the sky and animated scenery. They exclude the HUD, players, pickups, flags and combat effects. Run `npm run test:browser` to check the marked sightlines against the actual triangles, sample spawn floors and forward views, and verify map cleanup.
 
 ## Texture sources
 
-[Materials](../../../src/arenas/materials.ts) splits six WebP sheets into 36 independent tiles so mipmaps cannot sample adjacent materials. Outdoor scenes use three painted skylines and four transparent cutouts for conifers, waterside grass, scrub and rubble. The models are built in TypeScript. The texture sources came from built-in Image Gen with the following prompts.
+[Materials](../../../src/arenas/materials.ts) splits nine WebP sheets into 54 independent tiles so mipmaps cannot sample adjacent materials. Outdoor scenes use five painted skylines and four transparent cutouts for conifers, waterside grass, scrub and rubble. The models are built in TypeScript. The original Image Gen prompts for the first five maps follow.
 
 ### [surfaces.webp](../../../src/arenas/art/surfaces.webp)
 
@@ -141,6 +205,18 @@ Each prompt starts with this shared direction.
 ### [service.webp](../../../src/arenas/art/service.webp)
 
 > Top left: front of a full vintage industrial electrical fuse cabinet with two rows of grey rectangular mechanical breakers, bundled color coded electrical wiring, tiny fuses and metal conduit connections on dark green, no big letters. Top middle: a single very large vintage circular pressure meter on dark metal, black bezelled, full white ivory dial with fine dark tick marks and dark needle pointing northeast. Top right: front of an old olive green tactical field radio with frequency window, dark knobs, buttons, speaker grille, silver corner protectors. Bottom left: square section of stacked squared-off ends of sawn lumber piled on top of each other with dark fine cracks, varied honey colored wood endgrain rings, 6 boards wide and 12 high. Bottom middle: directly overhead view of an untidy mass of overlapping yellowed paper records, forms and business ledgers, faded stamps, ink and small print on cream; no blank spaces between pages. Bottom right: a factory window with 4x4 equal black frame panes, opaque pebbled privacy glass softly glowing gold orange and muted amber from behind, subtly different tones and soot buildup on each pane.
+
+## Hotel and Holdout materials
+
+Five original Image Gen sheets supply colour and texture. The scene models, playable cover and animated details are built in Three.js.
+
+| Sheet | Use |
+| --- | --- |
+| [Ornament](../../../src/arenas/art/ornament.webp) | Carved sandstone, sun emblems and woven wings for Sun Court, carpet, inlay and mosaic for The Grand |
+| [Hotel](../../../src/arenas/art/hotel.webp) | Travel art, peacock panel, fanlight, key cubbies and worn plaster |
+| [Transit](../../../src/arenas/art/transit.webp) | Glazed station tile, window glass, transit map, posters, marine paint and cargo panels |
+| [Canyon](../../../src/arenas/art/canyon.webp) | Sunlit cliffs and sky behind the outer colonnade |
+| [Squall](../../../src/arenas/art/squall.webp) | Low twilight sky behind the moving sea and oil platforms |
 
 ## Ground cover
 

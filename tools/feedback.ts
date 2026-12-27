@@ -190,6 +190,7 @@ export async function feedback(browser: Browser) {
     assert.deepEqual(result.cues, ['protected', 'head', 'body', 'kill'])
     for (const key of [
       'carbine',
+      'voice-ffa',
       'sidearm',
       'buckshot',
       'longrifle',
@@ -213,6 +214,37 @@ export async function feedback(browser: Browser) {
     assert.ok(result.eliminated && result.recovered, 'Grenade victim did not die and respawn cleanly')
     assert.equal(result.impacts, 1)
     assert.ok(result.muted)
+    const lines = await page.evaluate(async () => {
+      const root = '/src/'
+      const { ArenaAudio } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
+      const { call } = (await import(root + 'announcer.ts')) as typeof import('../src/announcer.ts')
+      const { Match } = (await import(root + 'game.ts')) as typeof import('../src/game.ts')
+      const { sounds } = Reflect.get(window, 'probe') as { sounds: string[] }
+      const start = sounds.length
+      const audio = new ArenaAudio()
+      const { state } = new Match([{ name: 'Host', id: 'one', bot: false }], {
+        map: 'storm',
+        mode: 'holdout',
+      })
+      const me = state.players[0]
+      const update = (level = 85) => audio.update(state, me, 0, true, level)
+      update()
+      update()
+      call(state, 'revenge', 2, me.id)
+      update(0)
+      update()
+      call(state, 'warden', 5)
+      update()
+      state.winner = 'blue'
+      update()
+      update()
+      audio.stop()
+      return sounds.slice(start).filter(name => name.startsWith('voice-'))
+    })
+    assert.deepEqual(lines, ['voice-holdout', 'voice-warden', 'voice-complete'])
+    console.log(
+      'Announcer opening, independent mute, priority override, result and snapshot deduplication passed.',
+    )
     const cues = await page.evaluate(async () => {
       const root = '/src/'
       const { ArenaAudio } = (await import(root + 'audio.ts')) as typeof import('../src/audio.ts')
@@ -222,8 +254,14 @@ export async function feedback(browser: Browser) {
         loops: Set<AudioBufferSourceNode>
       }
       const start = sounds.length
-      for (const map of ['vault', 'spillway', 'switchyard', 'turbine', 'relay'] as const) {
-        const { state } = new Match([{ name: 'Player', id: 'one', bot: false }], { map, mode: 'ffa' })
+      const { mapIds, holdoutIds } = (await import(
+        root + 'maps/index.ts'
+      )) as typeof import('../src/maps/index.ts')
+      for (const map of [...mapIds, ...holdoutIds]) {
+        const { state } = new Match([{ name: 'Player', id: 'one', bot: false }], {
+          map,
+          mode: holdoutIds.includes(map) ? 'holdout' : 'ffa',
+        })
         const me = state.players[0],
           audio = new ArenaAudio()
         Object.assign(me, { x: 0, z: map === 'vault' ? -16 : 0, y: 0, hp: 100, material: 'metal' })
@@ -245,7 +283,19 @@ export async function feedback(browser: Browser) {
       }
       return sounds.slice(start)
     })
-    for (const clip of ['alarm', 'sluice', 'current', 'splash', 'freight', 'dynamo', 'summit'])
+    for (const clip of [
+      'alarm',
+      'sluice',
+      'current',
+      'splash',
+      'freight',
+      'dynamo',
+      'summit',
+      'storm',
+      'desert',
+      'subway',
+      'atrium',
+    ])
       assert.equal(cues.filter(s => s === clip).length, 1, 'Expected one ' + clip)
     console.log('Ambient loops, alarm, warning horn, flooded steps, snapshot deduplication and pause passed.')
     await checkMix(page)

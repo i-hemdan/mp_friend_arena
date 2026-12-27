@@ -14,11 +14,25 @@ import type { MapId } from './maps/index.ts'
 import type { Position } from './maps/plan.ts'
 import { clamp } from './physics.ts'
 
-export type Ambience = { clip: 'freight' | 'summit' | 'current' | 'dynamo'; gain: number; at?: Position }
+export type Ambience = {
+  clip: 'freight' | 'summit' | 'current' | 'dynamo' | 'atrium' | 'subway' | 'storm' | 'desert'
+  gain: number
+  at?: Position
+}
 
-// All four edited loops have the same average power. Keep the closest
+// The edited loops have similar average power. Keep the closest
 // machinery quieter than a walking player, with a broad stereo image.
 export function ambience(map: MapId, time: number, p: Position): Ambience | undefined {
+  if (map === 'metro')
+    return {
+      clip: 'subway',
+      gain: 0.032 + Math.abs(p.z) * 0.001,
+      at: { x: 23 * Math.sin(time * 0.28), z: 12.7, y: 1 },
+    }
+  if (map === 'court') return { clip: 'desert', gain: 0.031 + p.y * 0.005 }
+  if (map === 'storm')
+    return { clip: 'storm', gain: Math.abs(p.x) < 2.5 && Math.abs(p.z - 10) < 3 ? 0.023 : 0.053 }
+  if (map === 'grand') return { clip: 'atrium', gain: 0.016 + 0.022 * distanceGain(Math.hypot(p.x, p.z), 28) }
   if (map === 'switchyard') {
     const front = trainX(time)
     const nearest = clamp(p.x, front - trainLength, front)

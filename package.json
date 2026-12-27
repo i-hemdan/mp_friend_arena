@@ -11,6 +11,8 @@
     "test": "tsc -p tsconfig.tools.json && node --test tests/*.test.ts",
     "test:browser": "npm run build && node tools/browser.ts",
     "plans": "node tools/plans.ts",
+    "previews": "node tools/previews.ts",
+    "playtest:holdout": "node tools/holdout.ts",
     "playtest": "node tools/playtest.ts"
   },
   "engines": {

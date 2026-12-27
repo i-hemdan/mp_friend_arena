@@ -28,6 +28,9 @@ class Batch {
     this.capacity = max
     this.mesh = new T.InstancedMesh(geometry, material, max)
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+    // instanceColor is allocated on the first add. Skip the shader until
+    // there is an actual effect to render, even on the initial frame.
+    this.mesh.visible = false
     this.mesh.count = 0
     this.mesh.frustumCulled = false
     root.add(this.mesh)

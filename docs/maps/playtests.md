@@ -1,5 +1,25 @@
 # Playtest log
 
+## Holdout and The Grand
+
+`npm run playtest:holdout -- 12` ran 12 seeds per combination of three maps, three difficulty levels and three squad sizes. All 324 matches reached either an elimination or a clear. The longest wave, including its countdown, lasted 62 seconds. No run exceeded the eight raider slots or placed a living character inside a solid at their current stance. A crouched player fits beneath the helicopter’s tail.
+
+| Difficulty | Defenders | Clears out of 36 | Mean waves cleared | Median duration in seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Easy | 1 | 29 | 8.78 | 288.5 |
+| Easy | 3 | 35 | 8.97 | 281 |
+| Easy | 6 | 36 | 9.00 | 336 |
+| Medium | 1 | 0 | 5.33 | 166 |
+| Medium | 3 | 0 | 6.58 | 231.5 |
+| Medium | 6 | 31 | 8.86 | 332 |
+| Hard | 1 | 0 | 4.86 | 152 |
+| Hard | 3 | 0 | 5.86 | 194 |
+| Hard | 6 | 15 | 8.36 | 319 |
+
+These are all-bot tests. Allies leave special weapons on the pads for humans and follow different priorities when a human is present. Use the measurements for comparison and to detect stuck waves. Human completion rates remain unmeasured.
+
+Two competitive runs, `npm run playtest -- 3 900 2` and `npm run playtest -- 3 900 6`, covered all six maps and all three competitive modes on Medium. All 108 matches finished. Of 3,530 respawns, none were exposed, offside or within 5.5 m of an opponent. There were 52 deaths within three seconds of spawning. The Grand accounted for 18 matches, 635 respawns and 13 of those deaths. Its longest match lasted 530 seconds.
+
 ## Strongroom and freight passages
 
 After opening the vault and two midfield wagons, I repeated the expanded-arena run with the metal grate in Turbine. Eight seeds covered every combination of five maps, three modes, two through six players and three difficulty levels. All 1,800 matches finished within 900 simulated seconds. Mode columns give median time in seconds.
