@@ -16,6 +16,10 @@ const outline: [number, number][] = [
   [67, 12],
   [67, 20],
   [73, 20],
+  [73, 40],
+  [71, 40],
+  [71, 55],
+  [73, 55],
   [73, 62],
   [68, 62],
   [68, 73],
@@ -47,7 +51,7 @@ const { wall, cover, deck, ramp, pad, route, starts, gate, finish, box, water } 
     description: 'Rescue platform • North hangar',
     zones: { north: 'Hangar', south: 'Freight', mid: 'Apron', upper: 'Crossbridge' },
     tactic:
-      'Freight approaches down the long pier. The boarding party has a shorter route. Cross the high bridge for the launcher or fall back behind the helicopter.',
+      'Defend the north hangar. Watch the east ladders for boats and the west pier for air assaults. Cross the high bridge for the launcher.',
   },
   outline,
   H,
@@ -66,7 +70,15 @@ for (let i = 0; i < outline.length; i++) {
   const w = Math.abs(u - x),
     d = Math.abs(v - z)
   const closed = Math.min(x, u) >= 16 && Math.max(x, u) <= 57 && Math.max(z, v) <= 12
-  wall([Math.min(x, u) - 0.08, Math.min(z, v) - 0.08, w + 0.16, d + 0.16], closed ? 6.1 : 1.22, 'rail')
+  if (x === 71 && u === 71) {
+    for (const [a, b] of [
+      [40, 42.85],
+      [44.15, 46.35],
+      [47.65, 49.85],
+      [51.15, 55],
+    ])
+      wall([70.92, a, 0.16, b - a], 1.22, 'rail')
+  } else wall([Math.min(x, u) - 0.08, Math.min(z, v) - 0.08, w + 0.16, d + 0.16], closed ? 6.1 : 1.22, 'rail')
 }
 cover([26.92, 30.92, 19.16, 0.16], 1.22, 'rail')
 for (const x of [27, 46]) cover([x - 0.08, 31, 0.16, 15], 1.22, 'rail')
@@ -122,7 +134,7 @@ wall([61, 17, 5, 5], 4.7, 'hangar')
 wall([60, 26, 3, 7], 2.58, 'freight')
 wall([65, 34, 5, 4], 3.21, 'diesel')
 wall([61, 42, 4, 6], 2.56, 'freight')
-wall([62, 52, 7, 3], 5.12, 'freight')
+wall([61.5, 52, 6.5, 3], 5.12, 'freight')
 wall([49.2, 60, 12.2, 4], 5.12, 'freight')
 wall([66, 61, 2, 5], 2.55, 'freight')
 cover([63, 38.2, 4, 1.3], 1.16, 'cases')

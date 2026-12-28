@@ -1,4 +1,4 @@
-import { maps } from './maps/index.ts'
+import { collisionPlan } from './insertions.ts'
 import { ArenaAudio, soundOn } from './audio.ts'
 import { spectatorTarget } from './holdout.ts'
 import { clamp, type Body, type Stance } from './physics.ts'
@@ -40,6 +40,7 @@ export class Play {
   private active = false
   private ended = false
   private input = idle()
+  private shownDrop = 0
   private pose: Stance = 'stand'
   private pos: Body
   private keys = new Set<string>()
@@ -157,6 +158,7 @@ export class Play {
             'KeyD',
             'KeyR',
             'KeyE',
+            'KeyF',
             'KeyC',
             'KeyZ',
             'KeyQ',
@@ -173,11 +175,11 @@ export class Play {
           case 'KeyR':
             this.input.reload = true
             break
-          case 'KeyE':
+          case 'KeyF':
             this.input.pickup = true
-            break
-          case 'KeyQ':
-            this.swap()
+            // A new snapshot can arrive between drawing the prompt and F.
+            // Let the host validate only the gun we actually showed.
+            this.input.pickupId = this.shownDrop
             break
           case 'Digit1':
             this.input.select = 0
@@ -226,6 +228,7 @@ export class Play {
   private resetBody() {
     const p = this.me
     this.life = p.spawnTime
+    this.shownDrop = 0
     this.pos = body(p)
     this.prediction.reset()
     this.pose = p.stance
@@ -261,6 +264,7 @@ export class Play {
   private consume() {
     const c = this.input
     this.tap = c.reload = c.pickup = c.jump = false
+    delete c.pickupId
     c.select = -1
   }
   private update() {
@@ -273,6 +277,7 @@ export class Play {
     const c = this.input
     c.forward = key('KeyW') - key('KeyS')
     c.right = key('KeyD') - key('KeyA')
+    c.lean = key('KeyE') - key('KeyQ')
     c.sprint = !!(key('ShiftLeft') || key('ShiftRight'))
     c.stance = this.pose
     if (this.match) {
@@ -297,7 +302,7 @@ export class Play {
     } else if (this.active && this.me.hp) {
       if (!this.state.waiting.length)
         this.prediction.update(
-          maps[this.state.map],
+          collisionPlan(this.state),
           this.pos,
           this.me,
           c,
@@ -356,6 +361,14 @@ export class Play {
             this.audio.contact(name, at, material, this.state, watch ?? me, watch?.yaw ?? this.input.yaw)
         : undefined,
     )
-    this.hud.draw(view, state, watch ?? me, watch?.yaw ?? this.input.yaw, this.keys.has('Tab'), me)
+    this.shownDrop = this.hud.draw(
+      view,
+      state,
+      watch ?? me,
+      watch?.yaw ?? this.input.yaw,
+      this.keys.has('Tab'),
+      me,
+      watch ?? this.pos,
+    )
   }
 }

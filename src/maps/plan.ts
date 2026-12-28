@@ -57,6 +57,7 @@ export type Model =
   | 'balustrade'
   | 'portal'
   | 'carriage'
+  | 'track'
   | 'kiosk'
   | 'seat'
   | 'altar'

@@ -18,7 +18,7 @@ const { wall, cover, deck, ramp, floor, pad, route, starts, gate, finish } = str
     description: 'Night station • West ticket hall',
     zones: { north: 'Platform', south: 'Freight', mid: 'Clock hall', upper: 'Tickets' },
     tactic:
-      'The west balcony commands the platform. Listen for the doors below the clock. Intercept the freight team under the bridge or climb over it.',
+      'Cover the platform from the west balcony. Watch the south train doors as the brakes squeal. Cut off the freight squad under the bridge.',
   },
   [
     [0, 6],
@@ -32,10 +32,10 @@ const { wall, cover, deck, ramp, floor, pad, route, starts, gate, finish } = str
     [95, 27],
     [82, 27],
     [82, 34],
-    [76, 34],
+    [80, 34],
+    [80, 53],
     [76, 53],
-    [72, 53],
-    [72, 61],
+    [76, 61],
     [45, 61],
     [45, 54],
     [39, 54],
@@ -102,7 +102,12 @@ wall([55, 34, 9, 3], 4.4, 'kiosk')
 cover([52, 35, 1.5, 2], 1.2, 'cases')
 wall([39.5, 47.5, 2.5, 4], 3.48, 'cabinet')
 floor([63.55, 34, 4.5, 27], 'metal')
-for (const z of [34, 47.75]) wall([64, z, 3.6, 13.25], 3.62, 'carriage')
+// The service train passes through this reserved track. The low bed
+// stays in the static map. Car bodies only occlude while present.
+wall([64, 34, 3.6, 27], 0.59, 'track')
+wall([74, 37, 3.8, 5], 3.3, 'kiosk')
+cover([71, 46.5, 4.6, 1.36], 1.22, 'cases')
+cover([69.4, 54.5, 3, 1.3], 1.09, 'seat')
 cover([51, 38, 4, 1.3], 1.15, 'cases')
 cover([59, 39, 3.8, 1.5], 1.18, 'cases')
 cover([47, 43, 3.5, 1.3], 1.1, 'cases')
@@ -241,7 +246,7 @@ export default finish(
     ),
     gate(
       'Freight',
-      'lift',
+      'train',
       [62.5, 55],
       [54, 51.75, 4.8],
       [43.5, 32, H],

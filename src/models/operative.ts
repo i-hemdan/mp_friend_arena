@@ -3,11 +3,14 @@ import { Kit, XAXIS, dark, iron, rubber, teamColor, uniform, group } from './kit
 import { animateFlash, flashModel, warningLight } from './flash.ts'
 import { cycleWeapon, model, mounts } from './weapons.ts'
 import { armor, greave, helmet } from './raidGear.ts'
+import { binoculars, bulwark, canisterModel } from './fieldGear.ts'
+import { windup } from '../equipment.ts'
+import { hanging, rideProgress } from '../insertions.ts'
 import type { Raider } from '../raids.ts'
 import type { Player, Side, Weapon } from '../rules.ts'
 import { weaponOf } from '../rules.ts'
 import { compression } from '../motion.ts'
-import { angleDelta, poses } from '../physics.ts'
+import { angleDelta, poses, eyeShift } from '../physics.ts'
 
 const black = 0x27272a,
   nylon = 0x3b3839,
@@ -322,11 +325,15 @@ export function operative(team: Side) {
   let cue: T.Sprite | undefined,
     signal = 0,
     flee = 0
+  let shield: T.Group | undefined, optics: T.Group | undefined
+  let can: T.Group | undefined, kind: Raider['canister']
+  let high = 0,
+    sick = 0
   function dress(raider?: Raider) {
-    const id = raider ? raider.rank + '/' + raider.role : ''
+    const id = raider ? raider.rank + '/' + raider.role + '/' + (raider.phase ?? 1) : ''
     if (uniformKey === id) return
     if (cue) cue.visible = false
-    signal = flee = 0
+    signal = flee = high = sick = 0
     if (shell) mask.remove(shell)
     if (vest) body.remove(vest)
     for (const plate of plates) plate.removeFromParent()
@@ -334,11 +341,11 @@ export function operative(team: Side) {
     uniformKey = id
     if (raider) {
       const { role: next, rank } = raider
-      shell = copy(id + 'helm', () => helmet(next, rank))
-      vest = copy(id + 'vest', () => armor(next, rank))
+      shell = copy(id + 'helm', () => helmet(next, rank, raider.phase))
+      vest = copy(id + 'vest', () => armor(next, rank, raider.phase))
       mask.add(shell)
       body.add(vest)
-      if (next === 'heavy' || next === 'warden') {
+      if (next === 'heavy' || (next === 'warden' && raider.phase !== 3)) {
         for (const { shin } of limbs) {
           const plate = copy(next + 'greave', () => greave(next))
           shin.add(plate)
@@ -390,14 +397,53 @@ export function operative(team: Side) {
     dress(p.raider)
     const action = p.hp && (p.raider?.until ?? 0) > t ? p.raider?.action : undefined
     const blend = 1 - Math.exp(-dt * 19)
-    signal += ((action === 'signal' ? 1 : 0) - signal) * blend
-    flee += ((action === 'scatter' ? 1 : 0) - flee) * blend
+    const ride = p.hp ? p.raider?.ride : undefined
+    const k = ride ? rideProgress(ride, t) : 0
+    const braced = ride && hanging(ride, t)
+    const settle = 1 - T.MathUtils.smoothstep(k, 0.76, 1)
+    const rope = ride && (ride.kind === 'rappel' || ride.kind === 'air') ? settle : 0
+    const ladder = ride?.kind === 'boat' ? settle : 0
+    const climbCycle = Math.sin(k * Math.PI * 9)
+    const board = ride?.kind === 'train' ? Math.sin(k * Math.PI * 2) : 0
+    const retreat = action === 'wounded' || action === 'recover'
+    const directing =
+      action === 'signal' ||
+      action === 'order' ||
+      action === 'promote' ||
+      (action === 'stack' && !p.moving && p.stance === 'stand')
+    signal += ((directing ? 1 : 0) - signal) * blend
+    flee += ((action === 'scatter' || action === 'freeze' ? 1 : 0) - flee) * blend
+    high += ((action === 'blind' ? 1 : 0) - high) * blend
+    sick += ((retreat ? 1 : 0) - sick) * blend
+    const hasShield = !!(p.hp && p.raider?.guard && !ride)
+    if (hasShield && !shield) {
+      shield = copy('bulwark', bulwark)
+      root.add(shield)
+    }
+    if (shield) shield.visible = hasShield
+    if (action === 'spot' && !optics) {
+      optics = copy('field-glasses', binoculars)
+      mask.add(optics)
+      optics.position.set(0, 0.002, -0.278)
+    }
+    if (optics) optics.visible = action === 'spot'
+    const payload = action === 'throw' ? p.raider?.canister : undefined
+    if (payload && payload !== kind) {
+      can?.removeFromParent()
+      can = canisterModel(payload)
+      root.add(can)
+      kind = payload
+    }
+    if (can) can.visible = !!payload
     const urgent = action === 'salvo' || action === 'scope'
     const left = Math.max(0, (p.raider?.until ?? 0) - t)
     const fall = down * down * (3 - 2 * down)
     const sign = backwards ? -1 : 1
     const landing = p.hp ? compression(t - p.landTime, p.landSpeed) : 0
-    const target = T.MathUtils.lerp(poses[p.stance].eye - 0.19 * landing, 0.179, fall)
+    const target = T.MathUtils.lerp(poses[p.stance].eye + eyeShift(p) - 0.19 * landing, 0.179, fall)
+    const peek = (p.lean ?? 0) * (1 - fall)
+    const sliding = p.slide && p.hp ? Math.sin((Math.PI * p.slide) / 0.46) : 0
+    const climbing = p.climb && p.hp ? Math.sin((Math.PI * p.climb.elapsed) / p.climb.duration) : 0
     // Smooth the replicated stride phase and resolve the direction into
     // local axes, so strafing moves feet sideways rather than marching forward.
     const vx = p.x - prevX,
@@ -419,7 +465,7 @@ export function operative(team: Side) {
     flatten += ((p.stance === 'prone' ? 1 : fall) - flatten) * a
     const h = stanceY,
       duck = T.MathUtils.clamp((poses.stand.eye - h) / 0.58, 0, 1) * (1 - flatten)
-    const stride = Math.sin(phase) * moving
+    const stride = Math.sin(phase) * moving + board
     const bounce = (1 - Math.cos(2 * phase)) * 0.017 * moving * (1 - flatten)
     const low = 0.22 + rise * 0.43
     const pelvis = (0.878 - 0.44 * duck - bounce) * (1 - flatten) + low * flatten
@@ -432,25 +478,36 @@ export function operative(team: Side) {
     const lean = Math.max(-0.19, Math.min(0.19, lateral * 0.043)) * flinch
     const recoilTorso = Math.max(-0.19, Math.min(0.19, thrust * 0.05)) * flinch
     const head = p.wound === 'head' ? 1.94 : 1
-    body.position.set(stride * 0.018 + lean * 0.13, pelvis, rear + duck * 0.113)
+    body.position.set(stride * 0.018 + lean * 0.13 + peek * 0.14, pelvis, rear + duck * 0.113)
     body.rotation.set(
       (-0.09 - 0.41 * duck) * (1 - flatten) -
         sign * ((1.3 + 0.18 * fall) * flatten + slope) +
         recoilTorso -
-        flee * 0.27,
+        flee * 0.27 +
+        sliding * 0.67 -
+        climbing * 0.44 +
+        rope * 0.24 -
+        ladder * 0.19 -
+        sick * 0.2,
       -lean * 0.4 + signal * 0.19,
-      stride * 0.04 + fall * 0.26 - lean + flail * 0.27,
+      stride * 0.04 + fall * 0.26 - lean + flail * 0.27 - peek * 1.19 - sick * 0.19,
     )
     body.scale.y = 1 - 0.07 * duck
     mask.position.set(
-      lean * 0.48 * head,
-      h - bounce - 0.086 * flee,
+      lean * 0.48 * head + peek,
+      h - bounce - 0.086 * flee - sick * 0.041,
       -0.063 - flee * 0.13 + flatten * 0.07 + recoilTorso * 0.51,
     )
     mask.rotation.set(
-      p.pitch * 0.64 * (1 - fall) + recoilTorso * head - sign * fall * 0.53 - flee * 0.41,
+      p.pitch * 0.64 * (1 - fall) +
+        recoilTorso * head -
+        sign * fall * 0.53 -
+        flee * 0.41 -
+        sick * 0.26 -
+        rope * 0.36 +
+        ladder * 0.47,
       lean * 0.6,
-      -fall * 0.9 - lean * head,
+      -fall * 0.9 - lean * head - peek * 0.5,
     )
     const weapon = weaponOf(p).key,
       prop = mounts[weapon]
@@ -466,13 +523,38 @@ export function operative(team: Side) {
     const recoil = Math.max(0, 1 - since * 8.5)
     gun.visible = !!p.hp
     gun.position.set(
-      0.082 + lean * 0.31,
-      h - 0.224 + 0.138 * flatten - bounce - signal * 0.094 - flee * 0.184,
+      0.082 + lean * 0.31 + peek * 0.88,
+      h -
+        0.224 +
+        0.138 * flatten -
+        bounce -
+        signal * 0.094 -
+        flee * 0.184 +
+        (p.rise ? 0.087 : 0) -
+        climbing * 0.151,
       -0.394 + 0.08 * flatten + recoil * 0.052,
     )
     gun.rotation.x =
       p.pitch * 0.78 - (p.reload ? 0.56 : 0) + recoil * 0.108 - fall * 0.28 - signal * 0.42 - flee * 0.81
-    gun.rotation.z = p.reload ? 0.31 : fall
+    gun.rotation.z = (p.reload ? 0.31 : fall) - peek * 0.42 - sliding * 0.29
+    gun.rotation.y = 0
+    if (hasShield) {
+      gun.position.set(0.082, 1.39, -0.337 + recoil * 0.038)
+      gun.rotation.x = p.pitch * 0.43 + recoil * 0.101
+      gun.rotation.z = 0
+    }
+    if (high > 0.001) {
+      gun.position.lerp(gesture.set(0.073, h + 0.51, -0.256), high)
+      gun.rotation.z += 0.18 * high
+    }
+    if (action === 'spot' || action === 'drag' || ladder || (rope && !braced)) {
+      // The two hands are free. Sling the weapon diagonally along the pack.
+      gun.position.set(0.15, h - 0.46, 0.341)
+      gun.rotation.set(-1.13, 0, -0.39)
+    } else if (payload || retreat) {
+      gun.position.set(payload ? -0.312 : 0.28, h - 0.54, -0.245)
+      gun.rotation.set(-0.93, 0, payload ? -0.26 : 0.19)
+    }
     if (urgent) {
       cue ??= warningLight()
       const scope = action === 'scope'
@@ -491,7 +573,7 @@ export function operative(team: Side) {
       const cycle = s * stride
       const sway = 0.119 * cycle * side * (1 - flatten)
       const lift = Math.max(0, Math.cos(phase) * s) * moving * (1 - flatten)
-      hip.set(0.122 * s, pelvis, body.position.z)
+      hip.set(0.122 * s + peek * 0.14, pelvis, body.position.z)
       knee.set(
         s * (0.148 + 0.065 * flatten) + sway * 0.65,
         pelvis * 0.52 + duck * (s > 0 ? 0.175 : -0.083) + flatten * (0.04 + rise * 0.49) + lift * 0.059,
@@ -506,8 +588,32 @@ export function operative(team: Side) {
         0.336 * cycle * forward * (1 - flatten) + duck * (s > 0 ? -0.15 : 0.19) + sign * length * flatten,
       )
       knee.x += s * fall * 0.103 + flail * 0.07
+      knee.z -= 0.22 * sliding + 0.24 * climbing
+      foot.z -= sliding * (s > 0 ? 0.68 : 0.45) + climbing * (s > 0 ? 0.21 : -0.19)
+      knee.y += climbing * (s > 0 ? 0.339 : 0.13)
+      foot.y += climbing * (s > 0 ? 0.32 : 0.143)
       knee.y += Math.abs(flail) * 0.16 + Math.max(0, fall * s) * 0.072
-      foot.y += Math.abs(flail) * 0.146 + (!p.grounded && p.hp ? (s > 0 ? 0.12 : 0.2) : 0)
+      foot.y += Math.abs(flail) * 0.146 + (!p.grounded && p.hp && !ride ? (s > 0 ? 0.12 : 0.2) : 0)
+      if (ride?.kind === 'train') {
+        foot.z = -cycle * 0.257
+        foot.y += 0.126 * Math.max(0, s * Math.cos(k * Math.PI * 2))
+        knee.z = -0.064 - cycle * 0.184
+      }
+      if (ladder) {
+        const step = s * climbCycle
+        knee.lerp(gesture.set(0.23 * s, 0.587 + 0.163 * step, -0.234), ladder)
+        foot.lerp(
+          gesture.set(0.162 * s, 0.27 + 0.157 * step, -0.246 + 0.055 * Math.sin(k * Math.PI * 18)),
+          ladder,
+        )
+      } else if (rope) {
+        const push = 0.5 + 0.5 * Math.sin(k * 4 * Math.PI)
+        knee.lerp(gesture.set(0.202 * s, 0.68 + 0.103 * s, -0.349), rope)
+        foot.lerp(
+          gesture.set(0.24 * s, 0.395 + 0.091 * s, braced ? 0.22 - 0.08 * s : -0.45 - 0.151 * push),
+          rope,
+        )
+      }
       link(thigh, hip, knee, 0.445)
       link(shin, knee, foot, 0.32)
       shoe.position.copy(foot)
@@ -525,6 +631,7 @@ export function operative(team: Side) {
             signal,
           )
         if (flee > 0.001) hand.position.lerp(gesture.set(-0.162, h + 0.058 - bounce, -0.17), flee)
+        if (climbing) hand.position.lerp(gesture.set(-0.26, h - 0.774, -0.47), climbing)
       }
       if (!p.hp) {
         const release = Math.min(1, down * 2.35)
@@ -542,8 +649,42 @@ export function operative(team: Side) {
         hand.rotateX(-1.13 + signal * 1.29 + flee * 1.83)
         hand.rotateZ(-1.27 * signal - 0.44 * flee)
       }
+      if (high > 0.01 && s < 0) hand.position.lerp(gesture.set(-0.106, h + 0.427, -0.403), high)
+      if (hasShield && s < 0) hand.position.set(-0.18, 1.268, -0.369)
+      if (action === 'spot') {
+        hand.position.set(0.164 * s, h - 0.023, -0.323)
+        hand.rotation.set(-0.43, 0, s * -1.18)
+      } else if (rope && !braced) {
+        const tall = s < 0
+        hand.position.lerp(gesture.set(-0.115, h + (tall ? 0.352 : -0.436), tall ? -0.242 : -0.288), rope)
+        hand.rotation.set(tall ? 1.2 : 0.176, -0.42 * s, s * 1.1)
+      } else if (ladder) {
+        const hold = Math.max(h - 0.6, Math.min(h - 0.113 - s * climbCycle * 0.315, 1.07 - p.y))
+        hand.position.lerp(gesture.set(0.346 * s, hold, -0.294), ladder)
+        hand.rotation.set(-0.04, -0.13 * s, s * 1.51)
+      } else if (payload && can) {
+        if (s > 0) {
+          const cock = T.MathUtils.smoothstep(windup - left, 0.018, 0.33)
+          const toss = T.MathUtils.smoothstep(0.32 - left, 0, 0.31)
+          hand.position.set(
+            0.285 + 0.11 * cock - 0.182 * toss,
+            h - 0.32 + 0.63 * cock + 0.165 * Math.sin(toss * Math.PI) - 0.184 * toss,
+            -0.34 + 0.54 * cock - 0.792 * toss,
+          )
+          hand.rotation.set(1.24 - 1.7 * toss, 0, 0.52)
+          can.position.copy(hand.position)
+          can.position.y += 0.046
+          can.rotation.x = -toss * 1.22
+        } else hand.position.set(-0.302, h - 0.59, -0.245)
+      } else if (action === 'drag') {
+        hand.position.set(s * 0.174, h - 0.516, -0.599)
+        hand.rotation.set(-0.23, s * 0.31, s * 0.67)
+      } else if (retreat && s < 0) {
+        hand.position.set(0.06, h - 0.43, -0.33)
+        hand.rotation.set(-0.61, -0.894, -0.42)
+      }
       shoulder.set(
-        0.229 * s + lean * 0.38,
+        0.229 * s + lean * 0.38 + peek * 0.79,
         h - 0.217 + flatten * 0.196 - bounce,
         -0.012 + sign * flatten * 0.159 + recoilTorso * 0.37,
       )
@@ -557,6 +698,19 @@ export function operative(team: Side) {
           elbow.lerp(gesture.set(-0.513, h - 0.217 + lift, -0.094), signal)
         }
         if (flee > 0.001) elbow.lerp(gesture.set(-0.447, h - 0.197 - bounce, -0.273), flee)
+      }
+      if ((rope && !braced) || ladder || action === 'spot' || action === 'drag' || payload || high > 0.01) {
+        // Keep a natural bend around the grip. Solve a triangle of
+        // upper arm, forearm and reach in the outward elbow plane.
+        const reach = diff.subVectors(hand.position, shoulder).normalize()
+        const d = shoulder.distanceTo(hand.position)
+        const along = T.MathUtils.clamp((d * d + 0.33 ** 2 - 0.39 ** 2) / (2 * Math.max(0.01, d)), 0, d)
+        const lift = gesture.set(s, -0.84, high > 0.1 ? -0.45 : 0.51)
+        lift.addScaledVector(reach, -lift.dot(reach)).normalize()
+        elbow
+          .copy(shoulder)
+          .addScaledVector(reach, along)
+          .addScaledVector(lift, Math.sqrt(Math.max(0.001, 0.33 ** 2 - along ** 2)))
       }
       link(upper, shoulder, elbow, 0.33)
       linkFore(fore, elbow, hand.position)

@@ -7,7 +7,7 @@ const enamel = 0xa32a24
 
 // All helmets use the same eye pivot as the underlying operative. Keep the
 // sight slit at eye level and the bulk of the shell inside the head target.
-export function helmet(role: Role, rank: Rank) {
+export function helmet(role: Role, rank: Rank, phase = 1) {
   const k = new Kit(),
     tint = raiders[role].tint
   const heavy = role === 'heavy' || role === 'warden'
@@ -39,7 +39,15 @@ export function helmet(role: Role, rank: Rank) {
     }
     return k.finish()
   }
-  const shell = boss ? enamel : role === 'heavy' ? iron : role === 'breacher' ? 0xba4120 : dark
+  const shell = boss
+    ? phase === 3
+      ? iron
+      : enamel
+    : role === 'heavy'
+      ? iron
+      : role === 'breacher'
+        ? 0xba4120
+        : dark
   const size = heavy ? 1.13 : 1
   k.loft(
     shell,
@@ -80,7 +88,7 @@ export function helmet(role: Role, rank: Rank) {
       k.box(shell, [sign * 0.112, -0.061, -0.087], [0.07, 0.154, 0.124], [0.15, -sign * 0.34, sign * 0.26])
       k.tube(dark, [sign * 0.104, -0.105, -0.151], 0.046, 0.081, [Math.PI / 2, -sign * 0.32, 0], 8)
       k.tube(iron, [sign * 0.118, -0.105, -0.193], 0.037, 0.019, ZAXIS, 8)
-      if (boss) {
+      if (boss && phase < 3) {
         k.box(iron, [sign * 0.103, 0.135, -0.009], [0.043, 0.133, 0.212], [0, 0, sign * 0.16])
         k.box(tint, [sign * 0.103, 0.157, -0.118], [0.022, 0.065, 0.01], [0, 0, sign * 0.16], 'glow')
       }
@@ -110,7 +118,7 @@ export function greave(role: Role) {
   return k.finish()
 }
 
-export function armor(role: Role, rank: Rank) {
+export function armor(role: Role, rank: Rank, phase = 1) {
   const k = new Kit(),
     tint = raiders[role].tint
   const heavy = role === 'heavy' || role === 'warden'
@@ -133,6 +141,18 @@ export function armor(role: Role, rank: Rank) {
     for (let i = 0; i < 5; i++) k.box(dark, [0, 0.37 + i * 0.035, 0.33], [0.217, 0.018, 0.018])
     for (const sign of sides) {
       const x = sign * (boss ? 0.269 : 0.245)
+      if (phase === 3) {
+        k.box(iron, [x * 0.81, 0.474, 0.019], [0.117, 0.173, 0.324], [0, 0, -sign * 0.38])
+        for (let i = 0; i < 4; i++)
+          k.box(
+            i === 3 ? 0xffca81 : 0xff4521,
+            [sign * 0.089, 0.35 + i * 0.062, -0.219],
+            [0.139, 0.029, 0.044],
+            [0, -sign * 0.3, sign * 0.13],
+            'glow',
+          )
+        continue
+      }
       k.box(boss ? enamel : iron, [x, 0.52, 0], [0.208, 0.175, 0.342], [0, 0, -sign * 0.29])
       k.box(dark, [x, 0.56, 0], [0.221, 0.124, 0.33], [0, 0, -sign * 0.34])
       k.box(tint, [x, 0.611, 0], [0.184, 0.033, 0.326], [0, 0, -sign * 0.34])
@@ -141,7 +161,7 @@ export function armor(role: Role, rank: Rank) {
       k.box(tint, [sign * 0.054, 0.463, -0.229], [0.113, 0.033, 0.012], [0, 0, sign * 0.43], 'glow')
       k.tube(dark, [sign * 0.177, 0.423, 0.26], 0.056, 0.417, [0, 0, 0], 8)
       k.tube(tint, [sign * 0.177, 0.547, 0.26], 0.06, 0.051, [0, 0, 0], 8, 'glow')
-      if (boss) {
+      if (boss && phase === 1) {
         k.box(enamel, [sign * 0.214, 0.614, 0.174], [0.113, 0.31, 0.146], [0.31, 0, -sign * 0.21])
         k.box(tint, [sign * 0.246, 0.765, 0.215], [0.105, 0.045, 0.145], [0.31, 0, -sign * 0.21], 'glow')
         k.box(iron, [sign * 0.203, 0.603, 0.085], [0.096, 0.298, 0.069], [0.31, 0, -sign * 0.21])

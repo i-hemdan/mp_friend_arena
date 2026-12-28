@@ -1,9 +1,10 @@
 import { chargeDelay, overshieldMax } from './holdout.ts'
 import { squadSounds } from './raids.ts'
+import { windup } from './equipment.ts'
 import { inCurrent } from './cycles.ts'
 import { Commentary, voiceKeys, type Call } from './announcer.ts'
 import { ambience, alertAt, type Ambience } from './soundscape.ts'
-import { maps } from './maps/index.ts'
+import { collisionPlan } from './insertions.ts'
 import type { Plan, Position, Surface } from './maps/plan.ts'
 import { along, clamp, eyeOf, gap, visible } from './physics.ts'
 import { closestPass, distanceGain, reflections, reportMix, stepMix, occludedGain } from './acoustics.ts'
@@ -46,6 +47,12 @@ export const soundFiles = [
   'entry-stone',
   'entry-lift',
   'entry-boat',
+  'tac-flyby',
+  'tac-rotor',
+  'tac-pin',
+  'tac-hiss',
+  'tac-steel',
+  'tac-plate',
   ...squadSounds,
   ...voiceKeys.map(k => 'voice-' + k),
   ...Object.values(weapons).map(w => w.sound),
@@ -225,6 +232,8 @@ export class ArenaAudio {
   private rustleAfter = 0
   private warning = -1
   private lastShout = -1
+  private lastEquipment = -1
+  private lastPing = -1
   private lastGate = -1
   private gateAt = -10
   private speaker?: AudioBufferSourceNode
@@ -367,11 +376,46 @@ export class ArenaAudio {
     return src
   }
 
+  // Resolve each event once from its host timestamp, even if a guest
+  // renders the same pending pose or transport for several frames.
+  private equipment(s: State, eye: Position, yaw: number, active: boolean) {
+    const previous = this.lastEquipment
+    this.lastEquipment = Math.max(previous, s.time)
+    if (!active || !s.wave) return
+    const fresh = (at?: number) =>
+      at !== undefined && at > previous && at <= s.time + 0.001 && s.time - at < 0.39
+    const effect = (name: string, p: Position, level: number, radius: number) => {
+      this.play(name, level * distanceGain(gap(eye, p), radius), { pan: panFrom(eye, yaw, p), wet: 0.38 })
+    }
+    const v = s.wave.transport
+    if (v) {
+      const at = v.points[1]
+      if (fresh(v.time)) {
+        const key = { air: 'tac-rotor', train: 'entry-train', boat: 'entry-boat', rappel: 'entry-stone' }[
+          v.kind
+        ]
+        this.play(key, 0.24 + 0.18 * distanceGain(gap(eye, at), 56), { pan: panFrom(eye, yaw, at), wet: 0.5 })
+      }
+      if ((v.kind === 'air' || v.kind === 'train') && fresh(v.leave)) effect('tac-flyby', at, 0.34, 97)
+    }
+    for (const p of s.players) {
+      const r = p.raider
+      if (!r) continue
+      if (r.action === 'throw' && r.until && fresh(r.until - windup)) effect('tac-pin', p, 0.62, 46)
+      if (fresh(r.plateTime)) effect('tac-plate', p, 0.59, 57)
+      else if (fresh(r.guardHit) && s.time - this.lastPing > 0.18) {
+        effect('tac-steel', p, 0.36, 43)
+        this.lastPing = s.time
+      }
+    }
+    for (const c of s.wave.smoke ?? []) if (fresh(c.time)) effect('tac-hiss', c, 0.56, 39)
+  }
   // The host supplies a single time-stamped call and a short entrance cue.
   // Listen from the spectated body. Never replay stale calls on resume.
   private holdout(plan: Plan, s: State, me: Player, eye: Position, yaw: number, active: boolean) {
     const { shout, inbound } = s.wave!
     const playing = active && !s.winner && !s.waiting.length
+    this.equipment(s, eye, yaw, playing)
     if (!playing) {
       this.speaker?.stop()
       this.speaker = undefined
@@ -518,14 +562,14 @@ export class ArenaAudio {
     const strength = shell ? (material === 'gravel' ? 0.018 : material === 'wood' ? 0.063 : 0.108) : 0.33
     this.play(name, strength * distanceGain(dist, shell ? 7 : 14), {
       pan: panFrom(eye, yaw, at),
-      blocked: !visible(maps[s.map], eye, at),
+      blocked: !visible(collisionPlan(s), eye, at),
       rate: 0.9 + Math.random() * 0.2,
       wet: 0.45,
     })
   }
 
   update(s: State, me: Player, yaw: number, active: boolean, announcer = 85, viewer = me) {
-    const plan = maps[s.map],
+    const plan = collisionPlan(s),
       eye = eyeOf(me)
     // Spatial audio follows the camera. Personal medals stay with the viewer.
     this.narrate(s, viewer, active, announcer)

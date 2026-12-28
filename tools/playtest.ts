@@ -14,7 +14,7 @@ import {
   type Mode,
   type Member,
 } from '../src/rules.ts'
-import { distance, eyeOf, gap, inside, support } from '../src/physics.ts'
+import { distance, eyeOf, gap, inside, poses, support } from '../src/physics.ts'
 
 try {
   setPriority(0, constants.priority.PRIORITY_BELOW_NORMAL)
@@ -104,7 +104,7 @@ for (const mode of ['ffa', 'tdm', 'ctf'] as const)
           if (
             !Number.isFinite(p.x + p.y + p.z) ||
             !inside(p, { x: 0, z: 0, w: g.plan.halfX * 2, d: g.plan.halfZ * 2 }) ||
-            !Number.isFinite(support(g.plan, p, p.y))
+            !Number.isFinite(support(g.plan, p, p.y, poses[p.stance].height + (p.rise ?? 0)))
           )
             throw new Error(JSON.stringify({ map, mode, p }))
           if (p.spawnTime !== prev.spawn) {

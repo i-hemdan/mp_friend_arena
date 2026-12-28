@@ -40,6 +40,8 @@ Select **Easy**, **Medium** or **Hard** below the bot count. The game starts on 
 
 In a private lobby, the host sets one level for both teams before each round. Guests can see the selection. With zero fill bots, **Stand-in bots** sets the level for bots covering disconnected players.
 
+Bots can work a corner, test a shoulder before committing, duck under fire and seek cover to reload. A close threat can prompt a pistol draw. They investigate footsteps and last known positions and remember repeated peeks. Try changing sides between bursts.
+
 Competitive difficulty keeps movement limits, weapons, damage, health, hearing, sight checks and objective rules constant. In Holdout, the level also sets raider damage and allied bot skill. Easy pairs slower attackers with Medium allies. See the [bot playtest results](docs/maps/playtests.md#bot-difficulty) for the tuning measurements.
 
 ## Portable build
@@ -76,16 +78,19 @@ Choose **Solo play** or **Create lobby**, then **Holdout**. One to six defenders
 
 - Human defenders start with **100 HP and 100 overshield**. Damage drains the cyan bar first and any excess reaches health. The shield recovers at 40 points per second after 2.25 seconds without damage. Health starts after 4.5 seconds at 20 HP per second. A new hit restarts both timers. Firing and picking up a weapon end brief spawn protection but leave the overshield intact.
 - Each kill restores 20 HP, up to 100. Each clear restores health, shield, ammunition and pickup pads. Waves 3 and 6 give the squad a longer break and at least three extra lives.
-- Watch for the gold shoulder plate and raised arm. Killing a captain interrupts its squad’s advance. Nearby recruits scatter while regulars cover the withdrawal. The [raider lineup](docs/art/arenas/in-game.md#raiders) shows the warning poses for marksmen and the wave-nine Warden.
+- Solo waves bring **7, 8, 9, 11, 13, 15, 17, 19 and 21** raiders. Extra defenders add three attackers each per early wave, four in the middle set and six in the final set. A squad can arrive by transport while another advances on foot. Raiders take short turns firing at each defender to limit concentrated volleys.
+- Watch for the gold shoulder plate and raised arm. Killing a captain can scatter recruits and send regulars into cover. Watch for a replacement leader. A frightened recruit might blind-fire over cover or charge. A retreating captain can draw you into an ambush.
+- Watch the shield carrier’s feet and flanks. You can break the plate with sustained fire or land an explosion alongside it. Listen for a breach order when troops stack at a corner. Grenades give a warning before detonation. Smoke cuts vision for both sides and bullets can pass through it.
+- A spotter can help a marksman acquire you. Get behind cover when you see a scope glint. When your overshield breaks, nearby raiders may call a push. The [Warden](docs/art/arenas/in-game.md#raiders) starts by commanding volleys, advances behind smoke below 65% health and hunts with an automatic rifle at 30%.
 - Lights, sounds and red markers announce an approach. The final two raiders are marked. A teammate taking over a fill bot inherits its health and starts with an empty shield. A returning player keeps the state of the body their stand-in was controlling. Use the same build for everyone in a lobby.
 
-Only these maps appear in Holdout. The competitive modes use their own six arenas, including [The Grand](docs/art/arenas/in-game.md#06--the-grand).
+Only these maps appear in Holdout. The competitive modes use their own six arenas, including [The Grand](docs/art/arenas/in-game.md#06--the-grand). See the [arrival photos](docs/art/arenas/in-game.md#h1--last-stop) and [wave timing tests](docs/maps/playtests.md#cover-reinforcement-routes-and-scavenging).
 
 | Map | First move |
 | --- | --- |
-| [Last Stop](docs/art/arenas/in-game.md#h1--last-stop) | Leave the west ticket booths for a long shot down the platform. Watch for the freight team under the transfer bridge. |
-| [Sun Court](docs/art/arenas/in-game.md#h2--sun-court) | Face north from the sanctuary. Watch the aqueduct on the left and the tombs on the right. The GL2 waits by the cistern. |
-| [Stormwatch](docs/art/arenas/in-game.md#h3--stormwatch) | Leave the north hangar and take a pier. Cross the high bridge to the other side or fall back behind the helicopter. |
+| [Last Stop](docs/art/arenas/in-game.md#h1--last-stop) | Cover the platform from the west balcony. A train on the south line cuts off shots while its doors open onto the freight platform. |
+| [Sun Court](docs/art/arenas/in-game.md#h2--sun-court) | Duck behind the south parapet and check both cliffs. Rappelling marksmen may pause to take a single shot. |
+| [Stormwatch](docs/art/arenas/in-game.md#h3--stormwatch) | Cover the hangar. Boats land at the east ladders and helicopters lower troops onto the west pier. |
 
 ## Controls
 
@@ -94,11 +99,14 @@ Only these maps appear in Holdout. The competitive modes use their own six arena
 | WASD and mouse | Move and look |
 | Left mouse / hold right mouse | Fire / aim |
 | Shift while moving forward | Sprint |
-| Space | Jump or get up from a toggled low stance |
-| C | Toggle crouch |
+| Hold Q / E | Lean left / right while standing or crouched |
+| C, then hold right mouse | Peek over low cover while aiming. Release to duck back down |
+| Space | Stand up from a low stance or jump while standing |
+| W + Space | Vault or mantle low cover while standing and moving forward with aim released |
+| C | Toggle crouch. Press at sprint speed to slide |
 | Z | Toggle prone |
-| Q or mouse wheel / 1 or 2 | Switch weapons / select slot |
-| E | Take or refill a weapon at a pad |
+| Mouse wheel / 1 or 2 | Switch weapons / select slot |
+| F | Take a dropped gun, scavenge matching ammunition or use a weapon pad |
 | R | Reload |
 | Hold Tab | Show scores |
 | Esc | Pause solo or open the live match menu |
@@ -107,7 +115,7 @@ Settings save mouse sensitivity, field of view, master and announcer volume, cam
 
 ## Weapons
 
-Every life starts with the R30 in slot 1 and the K12 in slot 2. Both have unlimited reserve ammunition. Press **E** near a ready pad to replace the active weapon or refill the matching one. Empty special weapons revert to a starter once their reserve runs out. A ring on the empty pad shows recharge progress.
+Every life starts with the R30 in slot 1 and the K12 in slot 2. Both have unlimited reserve ammunition. Press **F** near a ready pad to replace the active weapon or refill the matching one. Empty special weapons revert to a starter once their reserve runs out. A ring on the empty pad shows recharge progress.
 
 | Weapon | Role | Magazine + reserve | Pad recharge |
 | --- | --- | --- | --- |
@@ -117,7 +125,11 @@ Every life starts with the R30 in slot 1 and the K12 in slot 2. Both have unlimi
 | Scout | Bolt-action rifle with a 3.25× scope | 4 + 6 | 27 s |
 | GL2 | Twin-barrel grenade launcher with an arcing shot, impact blast and self-damage | 2 + 2 | 36 s |
 
-Aim a little above distant targets with the GL2. Its round drops as it flies and detonates on contact. Cover blocks the blast. Dropped weapons tumble away when players fall. Only weapons on pads can be picked up.
+Aim a little above distant targets with the GL2. Its round drops as it flies and detonates on contact. Cover blocks the blast.
+
+**Scavenge in every mode.** Players, bots and raiders drop the gun in their hands on death. Step close, look at the gun and press **F**. The prompt shows the gun and how many rounds you can take. If you carry that weapon in either slot, it tops up the magazine first, then the reserve. Surplus stays on the ground for the next player. Otherwise the gun replaces your active slot.
+
+Finite weapons carry their remaining rounds. An unlimited supply yields at most one magazine per drop. Empty weapons give no ammo. The host keeps up to 24 drops for 38 seconds each. Guns lost at sea sink.
 
 **Read a hit** by the marker and its sound. White ticks mean a body hit. Gold with a chevron means a head hit. Doubled red ticks confirm a kill. A pale shield means the target still has spawn protection and took no damage.
 
@@ -126,6 +138,8 @@ Aim a little above distant targets with the GL2. Its round drops as it flies and
 ## Stealth and movement
 
 Movement ramps up over the first few steps of the simulation, with faster braking and direction changes. You can jump for about 90 ms after leaving an edge or queue a jump up to 120 ms before touchdown. Landing weight follows impact speed. Aiming steadies the weapon.
+
+Leaning moves your head, shoulders and firing origin. A wall limits how far you can lean. Aiming while crouched raises you enough to see over nearby cover when headroom allows. Aiming or firing ends a slide. You cannot shoot during a vault.
 
 Crouching and going prone lower the camera, change hit volumes and reduce weapon spread. Prone leg hit volumes follow the floor and stop at walls. Steps depend on distance travelled and the material underfoot. Concrete, metal, timber and gravel each have several takes. Prone movement blends in a cloth shuffle.
 
@@ -136,7 +150,7 @@ Crouching and going prone lower the camera, change hit volumes and reduce weapon
 | Crouch | 2.75 m/s | 7.5 m |
 | Prone | 1.4 m/s | 3.8 m |
 
-Sound fades with distance and is muffled behind cover. Bots use the same falloff to investigate movement. They also react to shooting. They need a clear view within their forward arc to fire. A flag carrier is marked for both teams.
+Sound fades with distance and is muffled behind cover. Bots use the same falloff to investigate movement. They also react to shooting. They need a clear view within their forward arc for aimed fire. A panicked Holdout recruit may raise a weapon over low cover and fire a wide burst at a remembered position. A flag carrier is marked for both teams.
 
 ## Combat audio
 
@@ -144,7 +158,7 @@ Sound fades with distance and is muffled behind cover. Bots use the same falloff
 
 Each weapon has a distinct report. Close passes create a directional crack along the travelled segment. A shotgun volley produces at most one near miss and one environmental strike. Metal can ring or ricochet, concrete chips, timber splits and gravel absorbs a shot. The first floor contact triggers each casing sound. Gunshots crossfade into distant reports, walls filter them and the room reflections change under the bridge and indoors.
 
-The game ships with 56 sound effects, including eleven [environmental sounds](docs/audio.md#arena-sounds), plus 42 [announcer lines](docs/audio.md#announcer). The announcer reacts to rapid kills, sprees, revenge, shutdowns, last-second flag defense, match point, incoming heavies and wave clears. **Settings → Announcer** adjusts speech independently under the master volume. No audio service runs during play.
+The [167-file sound bank](docs/audio.md) includes 56 spatial raider calls, 42 [announcer lines](docs/audio.md#announcer) and 69 effects and ambience clips. The announcer reacts to rapid kills, sprees, revenge, shutdowns, last-second flag defense, match point, incoming heavies and wave clears. **Settings → Announcer** adjusts speech independently under the master volume. No audio service runs during play.
 
 ## Hosting
 
@@ -152,9 +166,9 @@ The [Pages workflow](.github/workflows/pages.yml) tests the game and publishes t
 
 Use the [public game](https://i-hemdan.github.io/mp_friend_arena/) to create a room for friends. Invite links carry only the lobby code in the URL fragment and use the address where you opened the game. A link from `localhost` points to the recipient's own machine.
 
-Refresh the game on every device and create a new room after updating. The breached strongroom and the open wagons change movement and shot collision. This build uses a new room prefix so older clients cannot join with a different floorplan.
+Refresh the game on every device and create a new room after updating. Rooms use the `sublevel-v9-` prefix to keep the new controls, collision geometry and snapshot format in sync.
 
-The host tab runs a 60 Hz simulation. Guests send input, predict local movement at the same fixed step and receive authoritative snapshots. Guest jumps follow a full local arc while the host confirms takeoff. Movement prediction stops when updates stall. Both browsers must use the same game version. Each guest receives fresh shot paths on the reliable data channel. Smoke, spent brass and falls are cosmetic and run on each client. The game has no dedicated application server. You can also serve `dist/` from a different HTTPS host, including a project subdirectory.
+The host tab runs a 60 Hz simulation. Guests send input, predict local movement at the same fixed step and receive authoritative snapshots. Guest jumps follow a full local arc while the host confirms takeoff. Movement prediction stops when updates stall. Both browsers must use the same game version. Each guest receives self-contained [snapshots](src/snapshot.ts) with current poses, arrivals, smoke, drops and fresh shot paths on the reliable data channel. The host decides who collects a gun. Spent brass and body falls are cosmetic and run on each client. The game has no dedicated application server. You can also serve `dist/` from a different HTTPS host, including a project subdirectory.
 
 Keep the host tab active. Leaving as host ends the room. The public PeerJS signalling service helps browsers establish WebRTC connections. Some network configurations may prevent a direct connection. There is no host migration or dedicated relay configured by this project.
 
@@ -170,6 +184,7 @@ Keep the host tab active. Leaving as host ends the room. The public PeerJS signa
 | `npm run plans` | Regenerate all nine SVG floorplans from the live geometry |
 | `npm run previews` | Render map thumbnails for setup using headless Chrome. Pass map IDs after `--` to select a subset. |
 | `npm run playtest:holdout -- 12` | Simulate twelve seeded runs per Holdout map, difficulty and squad size (1, 3, 6) |
+| `node tools/holdout-pilot.ts 3` | Compare identical seeds with and without overshields on a scripted human seat |
 | `npm run playtest -- 8 900 6 --difficulty hard` | Run eight simulations per competitive map and mode with six Hard bots and a 900 s cutoff. Omit the flag for Medium. |
 | `npm run test:browser` | Test the production build and stage combat with the live modules in muted headless Chrome |
 | `npm run test:browser -- --peers` | Also test invite copying, rejoining, live spawn, refresh, bot takeover and rematches with three isolated clients |
@@ -181,6 +196,7 @@ The browser suite uses an installed Chrome or, with `$env:ARENA_BROWSER='msedge'
 
 - [Maps](src/maps/index.ts), [renderer](src/environment.ts) and [physics](src/physics.ts) share the measured level plans.
 - [Rules and tuning](src/rules.ts), [match simulation](src/game.ts), [spawn selection](src/spawns.ts), [objectives](src/objectives.ts), [waves](src/holdout.ts), [announcer events](src/announcer.ts) and [weapons](src/arsenal.ts) run on the host or in the solo tab.
-- [Bots](src/bots.ts) use [navigation](src/navigation.ts) and [acoustics](src/acoustics.ts). [Audio](src/audio.ts) handles playback and spatial mixing.
+- [Traversal](src/traversal.ts) resolves cover, peeks and vaults. [Salvage](src/salvage.ts) owns the lifetime and ammo of dropped weapons.
+- [Bots](src/bots.ts) use [navigation](src/navigation.ts), [cover](src/cover.ts) and [acoustics](src/acoustics.ts). Holdout adds [squads](src/fireteam.ts), [maneuvers](src/maneuvers.ts) and [transports](src/insertions.ts). [Audio](src/audio.ts) handles playback and spatial mixing.
 - [View](src/view.ts), [model kit](src/models/kit.ts), [first-person animation](src/models/firstPerson.ts), [camera motion](src/motion.ts), [effects](src/effects.ts), [debris and falls](src/loose.ts) and [HUD](src/hud.ts) render the match.
 - [Setup](src/setup.ts), [room](src/room.ts), [player slots](src/seats.ts), [rejoin keys](src/tickets.ts), [input and timing](src/play.ts), [guest movement](src/prediction.ts) and [menus](src/main.ts) handle the session.

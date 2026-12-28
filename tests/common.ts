@@ -33,6 +33,11 @@ export function place(p: Player, x: number, z: number, y = 0) {
     vz: 0,
     grace: 0,
     jumpQueue: 0,
+    lean: 0,
+    rise: 0,
+    slide: 0,
+    slideRest: 0,
+    climb: undefined,
   })
 }
 export function input(m: Match, p: Player, c: Partial<Command> = {}) {

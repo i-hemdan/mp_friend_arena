@@ -351,7 +351,7 @@ export function setup(options: Setup) {
         people
       : '<div class="caption solo-count">' +
         vs +
-        '</div><p>Start with the R30 and K12. Press <kbd>E</kbd> at a weapon pad to swap your active weapon.</p>') +
+        '</div><p>Start with the R30 and K12. Hold <kbd>Q</kbd> or <kbd>E</kbd> to lean. Aim while crouched to peek. Press <kbd>F</kbd> to take weapons or ammo.</p>') +
     (host
       ? '<button class="row primary" id="start" ' +
         (!valid ? 'disabled' : '') +
@@ -372,7 +372,9 @@ export function setup(options: Setup) {
     const key =
       '<div class="route-key"><span>Direct route</span><span>Flank</span><span>Sightline</span><span>Vantage</span></div>'
     const markers = holdout
-      ? '<div class="marker-key"><span class="blue">▲ Defenders</span><span class="red">▲ Raiders</span><span>▴▴ Ramp</span><span>▧ Deck</span></div>'
+      ? '<div class="marker-key"><span class="blue">▲ Defenders</span><span class="red">▲ Raiders</span><span class="red">◇ ' +
+        (map === 'metro' ? 'Train doors' : map === 'court' ? 'Rappel' : 'Boat / air') +
+        '</span><span>▴▴ Ramp</span><span>▧ Deck</span></div>'
       : '<div class="marker-key"><span class="blue">▲ Blue</span><span class="red">▲ Red</span><span>▲ FFA</span><span>▴▴ Ramp</span><span>▧ Deck</span></div>'
     const weapons =
       '<div class="legend"><span><b>P</b>Pump</span><span><b>S</b>Scout</span><span><b>G</b>GL2</span></div>'

@@ -168,6 +168,7 @@ export async function feedback(browser: Browser) {
       shoot(b, 'launcher', -0.17)
       advance(20)
       const eliminated = !a.hp && a.wound === 'blast' && get('info').textContent.includes('Eliminated')
+      const dropped = s.drops.find(d => d.time === a.hurtTime && d.key === 'shotgun')
       advance(165)
       const gl = view.renderer.getContext()
       const recovered =
@@ -185,7 +186,61 @@ export async function feedback(browser: Browser) {
       m.tick(1 / 60)
       audio.update(s, a, 0, false)
       const muted = a.shots === fired + 1 && sounds.length === paused
-      return { cues, sounds, blasts, impacts, muted, eliminated, recovered, receivedBlasts }
+      // Collect from the real death above with the Pump in the other
+      // slot. The prompt and confirmation must agree on a partial refill.
+      if (!dropped?.normal) throw Error('No settled Pump survived the respawn')
+      place(a, dropped.x, dropped.z)
+      a.y = dropped.y - 0.064
+      a.slots[1] = { key: 'shotgun', ammo: 5, reserve: 10 }
+      const beforePickup = dropped.rounds
+      const pickupId = hud.draw(view, s, a, 0, false)
+      if (pickupId !== dropped.id) throw Error('Prompt failed to select the fallen weapon')
+      const prompt = get('info').textContent
+      m.input(a.id, { ...idle(), pickup: true, pickupId })
+      m.tick(1 / 60)
+      hud.draw(view, s, a, 0, false)
+      const confirmed = get('scavenged').textContent
+      const refill =
+        a.active === 0 &&
+        a.slots[1].ammo === 6 &&
+        a.slots[1].reserve === 12 &&
+        dropped.rounds === beforePickup - 3
+      // The guest can turn before the host acknowledges the new yaw.
+      // Aim down on either side of a working pad without a new snapshot.
+      const pile = structuredClone(s)
+      const guest = place(pile.players[0], 0, 0)
+      guest.slots = [equip('rifle'), equip('pistol')]
+      guest.pitch = guest.yaw = 0
+      pile.drops = [-1, 1].map((x, i) => ({
+        ...dropped,
+        id: 90 + i,
+        x,
+        y: 0.064,
+        z: 0,
+        key: i === 0 ? 'shotgun' : 'scout',
+        rounds: 3,
+      }))
+      view.camera.rotation.x = -1
+      if (
+        hud.draw(view, pile, guest, Math.PI / 2, false) !== 90 ||
+        !get('info').textContent?.includes('Pump') ||
+        hud.draw(view, pile, guest, -Math.PI / 2, false) !== 91 ||
+        !get('info').textContent?.includes('Scout')
+      )
+        throw Error('The guest pickup prompt followed stale aim')
+      return {
+        cues,
+        sounds,
+        blasts,
+        impacts,
+        muted,
+        eliminated,
+        recovered,
+        receivedBlasts,
+        prompt,
+        confirmed,
+        refill,
+      }
     })
     assert.deepEqual(result.cues, ['protected', 'head', 'body', 'kill'])
     for (const key of [
@@ -212,6 +267,9 @@ export async function feedback(browser: Browser) {
     assert.equal(result.sounds.filter(k => k === 'detonation').length, 2)
     assert.equal(result.receivedBlasts, 1)
     assert.ok(result.eliminated && result.recovered, 'Grenade victim did not die and respawn cleanly')
+    assert.match(result.prompt, /F\s+Pump ammo\s+\+3/)
+    assert.match(result.confirmed, /Pump\s+\+3/)
+    assert.ok(result.refill)
     assert.equal(result.impacts, 1)
     assert.ok(result.muted)
     const lines = await page.evaluate(async () => {
@@ -283,8 +341,25 @@ export async function feedback(browser: Browser) {
       wave.shout = { ...wave.shout, at: 13, clip: 'raid-push' }
       wave.inbound = { x: 0, y: 0, z: 0, at: 16.91, since: 15.99, gate: 1 }
       frame(16)
+      const { transport } = (await import(root + 'insertions.ts')) as typeof import('../src/insertions.ts')
+      const { windup } = (await import(root + 'equipment.ts')) as typeof import('../src/equipment.ts')
+      const { armRaider } = (await import(root + 'holdout.ts')) as typeof import('../src/holdout.ts')
+      const soldier = { ...me, id: 'raid0', team: 'red' as const, x: me.x + 4 }
+      armRaider(soldier, 'heavy', 1)
+      state.players.push(soldier)
+      wave.transport = transport('storm', 3, 0, 17, 0)
+      frame(17)
+      Object.assign(soldier.raider!, { action: 'throw', until: 18 + windup })
+      frame(18)
+      soldier.raider!.guardHit = 18.6
+      frame(18.6)
+      soldier.raider!.plateTime = 18.92
+      frame(18.92)
+      wave.smoke = [{ id: -1, time: 20, x: me.x + 7, y: me.y, z: me.z }]
+      frame(20)
+      frame(wave.transport.leave)
       audio.stop()
-      return sounds.slice(start).filter(name => /^(entry|raid|layer)-/.test(name))
+      return sounds.slice(start).filter(name => /^(entry|raid|layer|tac)-/.test(name))
     })
     assert.deepEqual(raid, [
       'raid-mark',
@@ -294,6 +369,12 @@ export async function feedback(browser: Browser) {
       'layer-charge',
       'layer-full',
       'entry-boat',
+      'tac-rotor',
+      'tac-pin',
+      'tac-steel',
+      'tac-plate',
+      'tac-hiss',
+      'tac-flyby',
     ])
     console.log(
       'Holdout audio passed charge interruption, stale orders, both approaches and repeated snapshots.',
@@ -357,7 +438,7 @@ export async function feedback(browser: Browser) {
     await checkMix(page)
     assert.deepEqual(errors, [])
     console.log(
-      'Combat passed with all five weapons, four hit cues, near miss, single-volley impact, brass, body contact, grenade death and respawn.',
+      'Combat passed with all five weapons, four hit cues, near miss, single-volley impact, brass, body contact, grenade death, respawn and ammo recovery.',
     )
   } finally {
     await page.close()

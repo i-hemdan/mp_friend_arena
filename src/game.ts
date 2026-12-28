@@ -7,6 +7,8 @@ import { Arsenal, inventory } from './arsenal.ts'
 import { flags, dropFlag } from './objectives.ts'
 import { Spawns } from './spawns.ts'
 import { Bots } from './bots.ts'
+import { Salvage } from './salvage.ts'
+import { disembark, hanging, Railway } from './insertions.ts'
 import { leaderLost } from './raids.ts'
 import {
   assign,
@@ -89,11 +91,17 @@ export class Match {
   private rng: () => number
   private bots: Bots
   private announcer = new Announcer()
+  private salvage = new Salvage()
+  private railway?: Railway
   private assault?: Assault
   constructor(members: Member[], rules: Rules = defaults, rng: () => number = Math.random) {
     this.rng = rng
     if (!mapsFor(rules.mode).includes(rules.map)) throw new Error('Map unavailable for this mode')
     this.plan = maps[rules.map]
+    if (rules.map === 'metro') {
+      this.plan = { ...this.plan, blocks: [...this.plan.blocks] }
+      this.railway = new Railway(this.plan)
+    }
     const teams = assign(members, rules.mode)
     this.state = {
       map: rules.map,
@@ -106,6 +114,7 @@ export class Match {
       players: members.map((m, i) => createPlayer(m, teams[i])),
       score: { blue: 0, red: 0 },
       grenades: [],
+      drops: [],
       shots: [],
       blasts: [],
       notice: '',
@@ -123,7 +132,7 @@ export class Match {
     if (rules.map === 'grand') call(this.state, 'welcome', 1, undefined, 'quiet')
     else call(this.state, rules.mode, 1)
     this.spawns = new Spawns(this.plan)
-    this.bots = new Bots(this.plan, rng)
+    this.bots = new Bots(this.plan, rng, maps[rules.map])
     this.arsenal = new Arsenal(this.plan, this.state, rng, (p, q) => this.kill(p, q))
     for (const p of this.state.players) this.respawn(p)
   }
@@ -176,6 +185,7 @@ export class Match {
     this.controls.set(id, {
       ...c,
       pickup: c.pickup || !!prev?.pickup,
+      pickupId: c.pickup ? c.pickupId : prev?.pickupId,
       reload: c.reload || !!prev?.reload,
       jump: c.jump || !!prev?.jump,
       select: c.select === -1 ? (prev?.select ?? -1) : c.select,
@@ -186,12 +196,13 @@ export class Match {
   releaseHeld(id: string) {
     const c = this.controls.get(id)
     if (!c) return
-    c.forward = c.right = 0
+    c.forward = c.right = c.lean = 0
     c.sprint = c.shoot = c.aim = false
   }
   private kill(p: Player, q: Player) {
     const s = this.state
     q.deaths++
+    this.salvage.release(this.plan, s, q)
     q.killer = p === q ? 'Self' : p.name
     q.respawn = 2.6
     q.moving = q.sprinting = false
@@ -236,6 +247,11 @@ export class Match {
       vz: 0,
       grace: 0,
       jumpQueue: 0,
+      lean: 0,
+      rise: 0,
+      climb: undefined,
+      slide: 0,
+      slideRest: 0,
       landSpeed: 0,
       landTime: -10,
       takeoffTime: -10,
@@ -245,6 +261,7 @@ export class Match {
       hp: 100,
       respawn: 0,
       spawnTime: this.state.time,
+      scavenged: undefined,
       impulse: { x: 0, y: 0, z: 0 },
       hitTime: -10,
       shotTime: -10,
@@ -272,10 +289,24 @@ export class Match {
     const s = this.state
     if (s.winner || s.waiting.length) return
     s.time += dt
+    this.railway?.tick(s)
+    this.salvage.update(this.plan, s, dt)
     this.arsenal.tick(dt)
     if (s.winner) return
     for (const p of s.players) {
       if (!p.hp) continue
+      if (p.raider?.ride && disembark(p, s.time)) {
+        // A marksman can lock the descender for one aimed shot. Use
+        // ordinary perception, tracking, crossfire limits and ballistics.
+        if (hanging(p.raider.ride, s.time)) {
+          const aim = this.bots.command(s, p, dt)
+          p.yaw = aim.yaw
+          p.pitch = aim.pitch
+          p.cooldown = Math.max(0, p.cooldown - dt)
+          this.arsenal.fire(p, aim)
+        }
+        continue
+      }
       const c = p.bot
         ? this.bots.command(s, p, dt)
         : (this.controls.get(p.id) ?? { ...idle(), yaw: p.yaw, pitch: p.pitch, stance: p.stance })
@@ -287,6 +318,7 @@ export class Match {
       inventory(s, p, c, dt)
       this.arsenal.fire(p, this.tapped.delete(p.id) && !c.shoot ? { ...c, shoot: true } : c)
       c.jump = c.reload = c.pickup = false
+      c.pickupId = undefined
       c.select = -1
       if (s.winner) break
     }
@@ -305,10 +337,14 @@ export class Match {
           lane,
           warned,
         ).start,
-      ({ id, unit, start }) => {
+      ({ id, unit, start, ride }) => {
         const p = createPlayer({ id, name: '', bot: true }, 'red')
         this.place(p, start, 0)
         armRaider(p, unit.role, s.players.filter(q => !q.raider).length, unit)
+        if (ride) {
+          p.raider!.ride = ride
+          p.grounded = false
+        }
         s.players.push(p)
       },
     )

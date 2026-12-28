@@ -5,6 +5,7 @@ import { arch, palm, paving, sheet } from './detail.ts'
 import { sequence } from './weathering.ts'
 import { perimeter } from './front.ts'
 import { faces, shell } from './structure.ts'
+import { ledges } from '../insertions.ts'
 
 const honey = 0xffdea3,
   limestone = 0xfff6d4,
@@ -674,6 +675,19 @@ function dates(s: Stage, seed: number) {
 }
 
 export function court(s: Stage) {
+  // Iron pins and small timber outriggers high on the canyon wall.
+  for (const bank of ledges)
+    for (const point of bank) {
+      s.at([point.x, 10.94, point.z], point.x < 0 ? half : 0, () => {
+        s.cut(0, -0.18, -1.29, 1.41, 0.36, 2.05, 0.13, honey, stone)
+        s.box(0, 0.02, -0.79, 0.236, 0.211, 2.16, 0x71402a, 'wood')
+        for (const i of sides) {
+          s.beam([i * 0.39, -1.16, -1.32], [0, -0.046, -0.101], 0.134, bronze)
+          s.box(i * 0.15, -0.086, 0.051, 0.074, 0.475, 0.381, bronze, 'brass')
+        }
+        s.rod([-0.19, -0.21, 0.036], [0.19, -0.21, 0.036], 0.107, gold, 'brass', 10)
+      })
+    }
   const rand = sequence(913)
   paving(s, 0, 0, 83, 77, 'gravel', 0xffdfab)
   oasis(s)

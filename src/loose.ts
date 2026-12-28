@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { Plan, Position, Surface } from './maps/plan.ts'
-import { angleDelta, clamp, gravity, traceMap, eyeOf, direction, poses } from './physics.ts'
+import { angleDelta, clamp, gravity, traceMap, eyeOf, direction } from './physics.ts'
 import type { Player } from './rules.ts'
 
 export type Contact = (sound: 'hull' | 'fall', at: Position, surface: Surface) => void
@@ -19,7 +19,7 @@ export function safeStart(plan: Plan, from: Position, to: Vector3, radius: numbe
   return p.addScaledVector(d, clamp(wall.t - 0.008, 0, len))
 }
 
-// Client-only debris. Sweep each step against the real convex solids. A
+// Debris and dropped weapons. Sweep each step against the real convex solids. A
 // settled piece stops doing collision queries until it is recycled.
 export class Loose {
   pos: Vector3
@@ -90,9 +90,30 @@ export class Loose {
   }
 }
 
+export function tossWeapon(plan: Plan, p: Player) {
+  const spin = p.deaths % 2 ? 1 : -1
+  const v = vector(p.impulse)
+  if (p.stance === 'prone' && p.wound !== 'blast') v.y *= 0.25
+  const hand = vector(eyeOf(p))
+    .addScaledVector(up, -0.14)
+    .addScaledVector(vector(direction(p.yaw, p.pitch)), 0.42)
+  const start = safeStart(plan, eyeOf(p), hand, 0.065)
+  const toss = v
+    .multiplyScalar(0.48)
+    .addScaledVector(vector(direction(p.yaw, 0)), 1.42)
+    .addScaledVector(vector(direction(p.yaw - Math.PI / 2, 0)), spin * 1.12)
+  toss.y += 1.44
+  // A passenger is already stepping out. Carry that momentum through
+  // the open door instead of leaving the gun on a departing floor.
+  if (p.raider?.ride?.kind === 'train') {
+    toss.x = Math.min(toss.x, -3.18)
+    toss.z = clamp(toss.z, -0.82, 0.82)
+  }
+  return new Loose(start, toss, 0.063, 0.26, 6.7)
+}
+
 export class Fall {
   body: Loose
-  weapon: Loose
   backwards: boolean
   readonly time: number
   readonly yaw: number
@@ -100,7 +121,7 @@ export class Fall {
   readonly spin: number
   private touched = false
   private last: number
-  constructor(plan: Plan, p: Player) {
+  constructor(p: Player) {
     this.time = this.last = p.hurtTime
     this.yaw = p.yaw
     this.spin = p.deaths % 2 ? -1 : 1
@@ -110,23 +131,11 @@ export class Fall {
     this.turn = p.stance === 'prone' ? 0 : angleDelta(0, turn + (this.backwards ? Math.PI : 0))
     if (p.stance === 'prone' && p.wound !== 'blast') v.y *= 0.25
     this.body = new Loose(vector(p).addScaledVector(up, 0.2), v, 0.194, 0.085, 11.6)
-    const hand = vector(p)
-      .addScaledVector(up, poses[p.stance].eye - 0.14)
-      .addScaledVector(vector(direction(p.yaw, p.pitch)), 0.42)
-    const start = safeStart(plan, eyeOf(p), hand, 0.065)
-    const toss = v
-      .clone()
-      .multiplyScalar(0.48)
-      .addScaledVector(vector(direction(p.yaw, 0)), 1.42)
-      .addScaledVector(vector(direction(p.yaw - Math.PI / 2, 0)), this.spin * 1.12)
-    toss.y += 1.44
-    this.weapon = new Loose(start, toss, 0.063, 0.26, 6.7)
   }
   update(plan: Plan, t: number, contact?: Contact) {
     const dt = clamp(t - this.last, 0, 2.6)
     this.last = t
     this.body.advance(plan, dt)
-    this.weapon.advance(plan, dt)
     const age = t - this.time,
       down = clamp(age / 0.49, 0, 1)
     if (this.body.grounded && down > 0.77 && !this.touched) {

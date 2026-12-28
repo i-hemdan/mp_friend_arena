@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { armRaider, type Role } from '../src/holdout.ts'
-import { formation, leaderLost, type Rank, squadSounds } from '../src/raids.ts'
+import { armRaider, waveSize, type Role } from '../src/holdout.ts'
+import { formation, leaderLost, type Rank, shout, squadSounds } from '../src/raids.ts'
 import { Tactics } from '../src/raidAI.ts'
 import { holdoutIds } from '../src/maps/index.ts'
 import { gap, canWalk, eyeOf } from '../src/physics.ts'
@@ -30,6 +30,24 @@ function encounter() {
   return { m, s, tactics, player, leader, recruit, regular, other, equip }
 }
 
+test('a grenade warning interrupts routine orders and survives the death of the speaker', () => {
+  const { s, leader, regular } = encounter()
+  shout(s, leader, 'order')
+  s.time += 0.25
+  shout(s, leader, 'grenade')
+  const warning = s.wave!.shout!
+  assert.ok(['raid-frag', 'raid-grenade'].includes(warning.clip))
+  s.time += 0.12
+  leader.hp = 0
+  leaderLost(s, leader)
+  shout(s, regular, 'shields')
+  assert.equal(s.wave!.shout, warning)
+  assert.equal(warning.x, leader.x)
+  s.time += 1.2
+  shout(s, regular, 'shields')
+  assert.equal(s.wave!.shout!.clip, 'raid-shields')
+})
+
 test('the nine rosters teach ranks, then vary weapons, approaches and squad size without losing entries', () => {
   for (const map of holdoutIds) {
     const { state: s } = game('holdout', map, 1)
@@ -38,8 +56,8 @@ test('the nine rosters teach ranks, then vary weapons, approaches and squad size
     const used = new Set<number>()
     for (let n = 1; n <= 9; n++) {
       wave.number = n
-      const units = formation(s, n + 3, 1)
-      assert.equal(units.length, n + 3)
+      const units = formation(s, waveSize(n, 1), 1)
+      assert.equal(units.length, waveSize(n, 1))
       assert.ok(units.every(u => !used.has(u.squad)))
       for (const u of units) used.add(u.squad)
       assert.equal(units[0].lane, 1)
@@ -64,7 +82,7 @@ test('the nine rosters teach ranks, then vary weapons, approaches and squad size
       assert.equal(units.filter(u => u.role === 'warden').length, n === 9 ? 1 : 0)
       count += units.length
     }
-    assert.equal(count, 72)
+    assert.equal(count, 120)
   }
 })
 

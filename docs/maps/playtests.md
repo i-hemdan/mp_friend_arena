@@ -1,6 +1,75 @@
 # Playtest log
 
-## Holdout base defense
+## Cover, reinforcement routes and scavenging
+
+These are automated games. They measure the behavior of the simulation, including when a route fails or a wave stalls. Human difficulty still needs a playtest.
+
+### Holdout pacing
+
+The previous nine-wave roster ranged from 72 attackers solo to 207 with six defenders. It now ranges from 120 to 315. A solo wave has room for four active raiders at first, five from wave four, and six from wave seven. Each additional defender adds one place. Attackers also share a firing limit per target, so the number of enemies on the map can grow without every enemy firing at once.
+
+`node tools/holdout.ts 12` ran twelve seeds at 60 Hz for each map, difficulty and defender count. All 324 bot-only games ended in a victory or squad elimination. The host started 2,583 waves. The longest wave including its countdown took at most 149 seconds. The largest roster used 21 player slots including dead raiders waiting for removal. No wave exceeded its active raider limit, with the Warden counting twice. The test checked announced gates, advertised transport exits, passenger positions and valid footing. Bot defenders have 100 health and no overshield.
+
+| Difficulty | Defenders | Clears out of 36 | Mean waves cleared | Median match length in seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Easy | 1 | 29 | 8.75 | 765 |
+| Easy | 3 | 36 | 9.00 | 713.5 |
+| Easy | 6 | 36 | 9.00 | 723.5 |
+| Medium | 1 | 0 | 6.53 | 573.5 |
+| Medium | 3 | 2 | 7.56 | 642.5 |
+| Medium | 6 | 36 | 9.00 | 795 |
+| Hard | 1 | 0 | 3.81 | 301.5 |
+| Hard | 3 | 0 | 5.69 | 410 |
+| Hard | 6 | 1 | 7.31 | 599.5 |
+
+### Medium with one scripted player
+
+`node tools/holdout-pilot.ts 3` sends commands to one player seat. Allies are normal fill bots. Every map and team size gets three pairs of runs. Each pair starts with the same seeds. The control removes the player's overshield every tick. The regular match uses the 100-point overshield with its normal recharge. Each row below includes nine attempts per configuration.
+
+| Defenders | Clears with shield | Clears without | Player deaths with / without | Mean time to first shot with shield |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 6 | 0 | 79 / 93 | 6.54 s |
+| 3 | 8 | 3 | 19 / 48 | 4.60 s |
+| 6 | 8 | 8 | 5 / 10 | 3.76 s |
+
+All 27 squads with the shield reached wave nine. Five fell in the final wave. The 27 control squads cleared eleven matches. The first shot came 4.96 seconds into the action on average with the shield. On Last Stop and Stormwatch a rifleman can split off in wave one when the vehicle is already landing on the patrol’s side. In 90 additional paired solo openings on those two maps, the number of first shots taking longer than ten seconds fell from 18 to four. The longest wait on Last Stop went from 16.28 to 11.02 seconds.
+
+| Site | Clears with shield | Mean time to first shot | Foot warnings by approach | Soldiers arriving by transport |
+| --- | ---: | ---: | ---: | --- |
+| Last Stop | 8 / 9 | 5.29 s | 747 / 747 | 462 by train |
+| Sun Court | 7 / 9 | 3.44 s | 756 / 718 | 436 on ropes |
+| Stormwatch | 7 / 9 | 6.15 s | 724 / 756 | 312 by boat and 143 by helicopter |
+
+Across those 27 games there were 5,949 weapon drops. Raiders fired 6,315 shots while leaning and 8,834 while peeking up. Raiders started 237 blind-fire actions, 208 attempts to replace a lost leader, 106 feigned retreats and 79 attempts to drag a wounded soldier. These are action starts. A defender can interrupt an action before it succeeds.
+
+### Difficulty in solo Holdout
+
+The same Medium controller also played those nine solo starts with the normal overshield against Easy and Hard raiders. The simulation used the selected difficulty. Only the controller’s copy of the state kept Medium, so its reaction time, tracking error and movement decisions used the same settings across the three tiers.
+
+| Controller | Raider difficulty | Clears out of 9 | Mean waves cleared |
+| --- | --- | ---: | ---: |
+| Medium | Easy | 9 | 9.00 |
+| Medium | Medium | 6 | 8.67 |
+| Medium | Hard | 0 | 5.33 |
+| Hard | Hard | 1 | 6.78 |
+
+The stronger controller reached the last wave in all three Last Stop games and cleared one. Sun Court and Stormwatch stopped it earlier. Both controllers use the ally AI and leave special weapons on the ground. These results do not include a human player scavenging a Pump or Scout between pushes.
+
+### Competitive play
+
+Three seeds for each combination of six maps, three modes, three difficulties and two to six players completed all 810 matches. The closest enemy at any of the 23,087 respawns was 6.73 m away. There were 308 deaths in the first three seconds after a respawn, four within 4 m of the start. All 308 players had already travelled at least 4 m. No bot went six seconds without moving or shooting while alive.
+
+### Browser checks
+
+In The Vault the R30 hit cover from both edges of the counter. With the feet and aim held fixed, leaning left and right each resulted in an 18-point body hit. Behind a low trolley, crouched fire hit the trolley and aimed fire over the top dealt 29 points. A two-client PeerJS drill split the eight shells from a single dropped Pump between players. The guest received three shells in the stowed weapon, the host took the remaining five and a repeated request left both inventories unchanged.
+
+One additional match on each map produced 1,247 dropped weapons. A probe checked for legal footing, clear sight and a valid pickup target within 1.75 m. It found a local pickup position for 1,221 weapons. Bots had already claimed eight, four fell into the sea, one was empty and the last 13 were too recent to check at the final tick. The probe checks local access only. The full route to the gun is outside this test.
+
+On 53 late-wave frames, packing players and drops into [shared columns](../../src/snapshot.ts) reduced the mean encoded packet size from 14,353 to 7,624 bytes before transport overhead. Each frame decoded to the same state as a full object sent with the same codec.
+
+A recorded Last Stop frame with 19 characters and 24 dropped weapons took 1,018 draw calls. [Instancing the visible parts](../../src/models/instances.ts) reduced this to 192 with the same 542,006 triangles. Nine comparisons of the world render in Chrome at 960 × 600 with software WebGL showed identical pixels with and without batching. These counts measure rendering work and do not predict a particular device’s frame rate.
+
+## Earlier Holdout base defense
 
 `npm run playtest:holdout -- 12` runs twelve seeds for each combination of map, difficulty and squad size at 60 ticks per second. All 324 matches ended in a clear or squad elimination. The longest wave took 129 seconds including its countdown. Every living character had a valid position at their current stance. The largest match used six defender slots and eight raider slots. Every raider arrived at the gate and position in the last warning and waited for the warning timer. No wave exceeded its limit on active attackers, with the Warden counting as two.
 

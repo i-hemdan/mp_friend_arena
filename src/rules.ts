@@ -153,6 +153,7 @@ export type Player = Member &
     stepStance: Stance
     stepSprint: boolean
     pickupCount: number
+    scavenged?: { at: number; key: Weapon; rounds: number }
     hitTime: number
     shotTime: number
     spawnTime: number
@@ -161,6 +162,7 @@ export type Player = Member &
 export type Command = {
   forward: number
   right: number
+  lean: number
   yaw: number
   pitch: number
   shoot: boolean
@@ -170,11 +172,13 @@ export type Command = {
   stance: Stance
   jump: boolean
   pickup: boolean
+  pickupId?: number
   select: -1 | 0 | 1
 }
 export const idle = (): Command => ({
   forward: 0,
   right: 0,
+  lean: 0,
   yaw: 0,
   pitch: 0,
   shoot: false,
@@ -187,9 +191,27 @@ export const idle = (): Command => ({
   select: -1,
 })
 export type Pad = Position & { weapon: Special; remaining: number }
+export type Drop = Position & {
+  id: number
+  key: Weapon
+  rounds: number
+  time: number
+  yaw: number
+  spin: number
+  normal?: Position
+}
 export type Flag = Position & { team: Team; carrier: string; dropped: number }
 export type Feedback = 'body' | 'head' | 'kill' | 'protected'
-export type Grenade = Position & { id: number; owner: string; velocity: Position; life: number }
+export type Payload = 'smoke' | 'frag'
+export type Grenade = Position & {
+  id: number
+  owner: string
+  velocity: Position
+  life: number
+  payload?: Payload
+  settled?: boolean
+}
+export type Cloud = Position & { time: number; id: number }
 export type Impact = {
   at: Position
   normal: Position
@@ -212,6 +234,7 @@ export type State = Required<Rules> & {
   waiting: string[]
   players: Player[]
   pads: Pad[]
+  drops: Drop[]
   winner: string
   score: Record<Team, number>
   flags: Record<Team, Flag>

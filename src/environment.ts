@@ -107,8 +107,9 @@ export function environment(
   flashes: T.Vector4[],
   renderer?: T.WebGLRenderer,
   clock?: T.Uniform<number>,
+  wake?: T.Uniform<T.Vector4>,
 ) {
-  const s = new Stage(plan, flashes, renderer, clock)
+  const s = new Stage(plan, flashes, renderer, clock, wake)
   const { id } = plan
   const indoor = indoors(plan)
   scene.fog = s.haze()

@@ -2,6 +2,8 @@ import type { Plan, Position } from './maps/plan.ts'
 import type { Front, Lane } from './maps/stronghold.ts'
 import { canWalk, distance, gap, visible } from './physics.ts'
 import { shout, type Raider } from './raids.ts'
+import { approach } from './insertions.ts'
+import { Maneuvers } from './maneuvers.ts'
 import type { Player, State } from './rules.ts'
 
 // All planning stays on the host. Only equipment, orders with visible
@@ -14,9 +16,19 @@ export type Intent = {
   speed?: number
   run?: boolean
   turnAway?: boolean
+  lean?: number
+  peek?: boolean
+  direct?: boolean
+  covered?: boolean
+  exclusive?: boolean
+  crouch?: boolean
+  sidearm?: boolean
+  blind?: boolean
+  precision?: number
 }
 type Mind = {
   step: number
+  regroup?: boolean
   next: number
   nextCall: number
   nextDodge: number
@@ -56,9 +68,11 @@ export class Tactics {
   private minds = new WeakMap<Player, Mind>()
   private map: Plan
   private front: Front
+  private special: Maneuvers
   constructor(map: Plan) {
     this.map = map
     this.front = map.front!
+    this.special = new Maneuvers(map)
   }
   private mind(p: Player) {
     let m = this.minds.get(p)
@@ -162,14 +176,18 @@ export class Tactics {
   private follow(s: State, p: Player, r: Raider, m: Mind): Intent {
     const front = this.front,
       gate = front.gates[r.lane],
-      route = gate.routes[m.alternate ? 1 : 0]
+      route = approach(this.map, r, m.alternate)
     // Never march back through the entire approach after a firefight.
     if (!m.next) m.next = s.time + 7
     // A firefight can carry this member past a bend. Resume from the
     // closest remaining waypoint rather than marching back to the gate.
-    if (s.time - m.lastSeen < 4.6 && s.time - p.spawnTime > 5 && m.step < route.length) {
+    if ((m.regroup || (s.time - m.lastSeen < 4.6 && s.time - p.spawnTime > 5)) && m.step < route.length) {
       for (let j = m.step + 1; j < route.length; j++)
-        if (gap(p, route[j]) + 3 < gap(p, route[m.step])) m.step = j
+        if (gap(p, route[j]) + (m.regroup ? 0.5 : 3) < gap(p, route[m.step])) m.step = j
+      if (m.regroup) {
+        m.next = s.time + 6.5
+        m.regroup = false
+      }
     }
     while (m.step < route.length && (gap(p, route[m.step]) < 2 || s.time > m.next)) {
       m.step++
@@ -206,7 +224,7 @@ export class Tactics {
     const t = s.time
     if (r.action === 'signal') return { ...stay(p, target ?? this.front.forward), quiet: true }
     if (t >= m.nextCall && (target || t - p.spawnTime > 5.7) && !p.reload) {
-      const unit = s.players.filter(q => q !== p && q.hp && q.raider?.squad === r.squad)
+      const unit = s.players.filter(q => q !== p && q.hp && q.raider?.squad === r.squad && !q.raider.ride)
       if (unit.length) {
         const flanker = unit.find(q => q.raider!.flank || q.raider!.role === 'breacher')
         action(r, 'signal', t + 0.82)
@@ -217,7 +235,8 @@ export class Tactics {
           ally.alerted = t
           ally.heard = target ? at(target) : m.heard
           if (q === flanker) ally.alternate = true
-          if (q.raider!.action !== 'scope') action(q.raider!, 'rally', t + 3.7)
+          if (!q.raider!.action || q.raider!.action === 'freeze' || q.raider!.action === 'rally')
+            action(q.raider!, 'rally', t + 3.7)
         }
         return { ...stay(p, target ?? this.front.forward), quiet: true }
       }
@@ -260,12 +279,13 @@ export class Tactics {
         r.action = undefined
         return { ...move(at(target)), quiet: true }
       }
+      const assisted = this.special.team.assisted(s, p, target)
       if (m.sighted !== target.id || !m.drawn) {
         m.sighted = target.id
-        m.drawn = t + 0.64
+        m.drawn = t + (assisted ? 0.54 : s.wave!.number < 4 ? 0.64 : 1.08)
         action(r, 'scope', m.drawn)
       }
-      return { ...stay(p, target), quiet: t < m.drawn }
+      return { ...stay(p, target), quiet: t < m.drawn, precision: assisted ? 0.88 : 1.32 }
     }
     m.sighted = undefined
     if (!target && m.stationed && t - m.stationed < 4.8) return stay(p, watch)
@@ -314,17 +334,39 @@ export class Tactics {
       const order = m.stationed || gap(p, target) < 12 ? stay(p, target) : move(gate.siege, 0.75)
       return { ...order, quiet: !aim }
     }
-    if (!target && !m.stationed && t - p.spawnTime < 17) return move(gate.siege)
+    if (!target && !m.stationed && t - p.spawnTime < 17 && r.phase !== 3) return move(gate.siege)
     if (!target && t - m.lastSeen < 6 && m.heard) return move(m.heard)
   }
-  think(s: State, p: Player, target?: Player, interest?: Position): Intent {
+  think(s: State, p: Player, target?: Player, interest?: Position, pressure = 0): Intent {
     const m = this.mind(p),
       r = p.raider,
       t = s.time
     if (!r) return this.defend(s, p, m, target, interest)
+    if (r.ride?.watchAt !== undefined) {
+      // Losing line of sight cancels the glint and its firing window.
+      // The descent resumes on schedule even if no target appears.
+      if (!target || p.shots) {
+        delete r.action
+        delete r.until
+        m.sighted = undefined
+      } else if (m.sighted !== target.id) {
+        m.sighted = target.id
+        action(r, 'scope', t + 1.12)
+      }
+      return {
+        ...stay(p, target ?? this.front.guard[r.lane]),
+        exclusive: true,
+        quiet: !target || !!p.shots || t < (r.until ?? Infinity),
+        precision: 1.47,
+      }
+    }
     if (interest) m.heard = at(interest)
     if (target) m.lastSeen = t
-    if (r.action && t >= (r.until ?? 0)) {
+    if (
+      r.action &&
+      t >= (r.until ?? 0) &&
+      ['signal', 'rally', 'scatter', 'cover', 'scope', 'salvo'].includes(r.action)
+    ) {
       if (r.action === 'scatter' || r.action === 'cover') {
         m.waitUntil = t + (r.action === 'scatter' ? 0.78 : 0.28)
         m.destination = undefined
@@ -345,6 +387,12 @@ export class Tactics {
       return { ...move(dest), turnAway: flee, quiet: flee, run: flee }
     }
     if (t < m.waitUntil) return { ...stay(p, interest, true), quiet: true }
+    const team = s.players.filter(q => q !== p && q.raider?.squad === r.squad && q.hp)
+    const task = this.special.think(s, p, team, target, interest, pressure, (q, threat, side = 0) =>
+      this.cover(q, threat, !side, side || 1),
+    )
+    if (r.action === 'stack' || r.action === 'breach') m.regroup = true
+    if (task) return task
     const special =
       r.rank === 'warden'
         ? this.boss(s, p, r, m, target)
@@ -355,7 +403,6 @@ export class Tactics {
             : undefined
     if (special) return special
 
-    const team = s.players.filter(q => q !== p && q.raider?.squad === r.squad && q.hp)
     const led = team.some(q => q.raider!.rank === 'captain' || q.raider!.rank === 'warden')
     const brave = led || r.action === 'rally'
     const threat = interest ?? (m.alerted && t - m.alerted < 3 ? m.heard : undefined)

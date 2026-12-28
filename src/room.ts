@@ -1,4 +1,5 @@
 import { Peer, type DataConnection } from 'peerjs'
+import { readSnapshot, snapshot, type Snapshot } from './snapshot.ts'
 import type { Match } from './game.ts'
 import { defaults, type Rules, type Command, type State } from './rules.ts'
 import { callsign, inviteCode, command, heartbeatDeadline, prefix, type Lobby } from './protocol.ts'
@@ -8,7 +9,7 @@ import { rejoinKey, remember } from './tickets.ts'
 type Packet =
   | Admission
   | { type: 'lobby'; lobby: Lobby }
-  | { type: 'game'; round: number; state: State }
+  | { type: 'game'; round: number; state: Snapshot }
   | { type: 'closed' }
   | { type: 'ping' }
 type Hooks = {
@@ -155,7 +156,7 @@ export class Room {
           // Packets can arrive between renders. Retain a short history on
           // the client without resending pellet data every snapshot.
           this.guestRound = packet.round
-          const s = packet.state
+          const s = readSnapshot(packet.state)
           this.recent = this.recent.filter(shot => s.time >= shot.time && s.time - shot.time <= 0.36)
           this.recent.push(...s.shots)
           s.shots = this.recent
@@ -215,7 +216,7 @@ export class Room {
       this.guests.set(id, guest)
       if (previous) reject(previous.link, 'You rejoined this game in another tab.')
       link.send(answer)
-      if (seats.match) this.snapshot(guest, seats.match.state)
+      if (seats.match) this.sendFrame(guest, snapshot(seats.match.state))
       else this.sync()
     })
   }
@@ -232,7 +233,7 @@ export class Room {
     }
     this.hooks.lobby(this.lobby)
   }
-  private snapshot(guest: Guest, state: State) {
+  private sendFrame(guest: Guest, state: Snapshot) {
     const { link, cursor } = guest
     if (!link.open || (!state.winner && link.dataChannel.bufferedAmount >= 64000)) return
     const shots = state.shots.filter(v => v.id > cursor)
@@ -240,7 +241,9 @@ export class Room {
     if (shots.length) guest.cursor = shots[shots.length - 1].id
   }
   broadcast(state: State) {
-    for (const guest of this.guests.values()) this.snapshot(guest, state)
+    if (!this.guests.size) return
+    const frame = snapshot(state)
+    for (const guest of this.guests.values()) this.sendFrame(guest, frame)
   }
   send(c: Command, life: number) {
     if (!this.upstream?.open || this.upstream.dataChannel.bufferedAmount >= 8000) return false

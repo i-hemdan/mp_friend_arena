@@ -146,8 +146,22 @@ async function exercise(page: Page) {
   await page.waitForFunction(() => Number(document.querySelector('#ammo b')?.textContent) === 12)
   await page.keyboard.press('c')
   await page.waitForFunction(() => document.querySelector('#stance')?.textContent === 'crouch')
+  await page.mouse.down({ button: 'right' })
+  await page.waitForFunction(() => document.querySelector('#stance')?.textContent === 'Peek')
+  await page.mouse.up({ button: 'right' })
+  await page.waitForFunction(() => document.querySelector('#stance')?.textContent === 'crouch')
   await page.keyboard.press('c')
   await page.waitForFunction(() => document.querySelector('#stance')?.textContent === '')
+  for (const [key, side] of [
+    ['q', 'Lean L'],
+    ['e', 'Lean R'],
+  ]) {
+    await page.keyboard.down(key)
+    await page.waitForFunction(text => document.querySelector('#stance')?.textContent === text, side)
+    await page.keyboard.up(key)
+    await page.waitForFunction(() => document.querySelector('#stance')?.textContent === '')
+    assert.equal(await page.textContent('#ammo span'), 'K12')
+  }
   // Both Ctrl keys belong to the browser. Simulate each key in the page
   // without sending an OS shortcut or ever trying to close a real tab.
   for (const code of ['ControlLeft', 'ControlRight']) {
@@ -210,7 +224,23 @@ async function solo() {
   await page.click('#start')
   await page.click('#controls')
   assert.match(await page.innerText('dialog'), /Prone/i)
-  const crouch = page.locator('.bind').filter({ hasText: /crouch/i })
+  const crouch = page.locator('.bind').filter({ hasText: /toggle crouch/i })
+  assert.equal(
+    await page
+      .locator('.bind')
+      .filter({ hasText: /lean left/i })
+      .locator('kbd')
+      .textContent(),
+    'Hold Q / E',
+  )
+  assert.equal(
+    await page
+      .locator('.bind')
+      .filter({ hasText: /take weapon/i })
+      .locator('kbd')
+      .textContent(),
+    'F',
+  )
   assert.equal(await crouch.locator('kbd').textContent(), 'C')
   assert.doesNotMatch(await page.innerText('dialog'), /Ctrl|ControlLeft|ControlRight/i)
   await page.click('#start')
@@ -313,6 +343,11 @@ async function solo() {
     await page.click('#tactics')
     assert.equal(await page.locator('.full-plan polyline').count(), maps[map].routes.length)
     assert.match(await page.innerText('.marker-key'), /Raiders/i)
+    assert.match(
+      await page.innerText('.marker-key'),
+      map === 'metro' ? /Train doors/i : map === 'court' ? /Rappel/i : /Boat \/ air/i,
+    )
+    assert.equal(await page.locator('.full-plan path[data-landing]').count(), map === 'metro' ? 4 : 6)
     await page.keyboard.press('Escape')
     await enter(page)
     await page.waitForFunction(() => document.querySelector('#goal')?.textContent?.includes('Wave 1 / 9'))

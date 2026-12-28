@@ -1,13 +1,54 @@
-import type { Player, State } from './rules.ts'
+import type { Payload, Player, State } from './rules.ts'
 import type { Position } from './maps/plan.ts'
 import type { Lane } from './maps/stronghold.ts'
 import type { Role } from './holdout.ts'
+import type { Ride } from './insertions.ts'
 
 export type Rank = 'recruit' | 'regular' | 'captain' | 'warden'
-export type Deployment = { role: Role; rank: Rank; squad: number; lane: Lane; flank: boolean }
+export type Deployment = {
+  role: Role
+  rank: Rank
+  squad: number
+  lane: Lane
+  flank: boolean
+  shieldBearer?: boolean
+  spotter?: boolean
+}
 export type Raider = Deployment & {
   health: number
-  action?: 'signal' | 'rally' | 'scatter' | 'cover' | 'scope' | 'salvo'
+  ride?: Ride
+  inserted?: boolean
+  successor?: boolean
+  promoted?: boolean
+  guard?: number
+  guardHit?: number
+  plateTime?: number
+  canister?: Payload
+  phase?: 1 | 2 | 3
+  action?:
+    | 'signal'
+    | 'rally'
+    | 'scatter'
+    | 'cover'
+    | 'scope'
+    | 'salvo'
+    | 'throw'
+    | 'blind'
+    | 'charge'
+    | 'freeze'
+    | 'order'
+    | 'watch'
+    | 'drag'
+    | 'wounded'
+    | 'spot'
+    | 'breach'
+    | 'recover'
+    | 'duel'
+    | 'decoy'
+    | 'promote'
+    | 'brace'
+    | 'stack'
+    | 'screen'
   until?: number
 }
 
@@ -19,6 +60,19 @@ const chatter = {
   protect: ['cover', 'fall', 'duck'],
   pin: ['moving', 'eyes', 'shot', 'here'],
   siege: ['clear', 'way', 'down', 'time', 'light', 'break', 'sight', 'hide'],
+  shields: ['shields'],
+  prepare: ['stack', 'watch'],
+  breach: ['breach', 'gogo'],
+  smoke: ['smoke'],
+  rescue: ['rescue', 'backup'],
+  retreat: ['withdraw'],
+  grenade: ['grenade', 'frag'],
+  lead: ['mymark', 'form'],
+  spot: ['found'],
+  afraid: ['wait', 'scared', 'no', 'getdown', 'hit', 'alone'],
+  charge: ['comeon', 'cry'],
+  advance: ['close', 'now', 'advance'],
+  hunt: ['hunt', 'finish'],
 }
 export const squadSounds = Object.values(chatter)
   .flat()
@@ -30,8 +84,28 @@ export type Shout = Position & { at: number; clip: string }
 export function shout(s: State, p: Player, type: keyof typeof chatter) {
   const wave = s.wave!
   const lost = type === 'panic' || type === 'protect'
-  if (wave.shout && s.time - wave.shout.at < 3.1 && !lost) return
-  const choices = chatter[type]
+  const urgent = type === 'hunt' || type === 'shields' || type === 'advance'
+  const routine = ['order', 'flank', 'rush', 'pin', 'siege'].includes(type)
+  if (wave.shout) {
+    const last = wave.shout.clip.slice(5),
+      age = s.time - wave.shout.at
+    // Protect the danger cue, even if a leader falls on the next tick.
+    if (chatter.grenade.includes(last) && age < 1.18) return
+    const wasLoss = chatter.panic.includes(last) || chatter.protect.includes(last)
+    const follow = type === 'breach' && (chatter.prepare.includes(last) || last === 'mymark')
+    if (
+      type !== 'grenade' &&
+      age < (follow ? 0.67 : urgent ? 0.58 : lost ? (wasLoss ? 1.12 : 0) : routine ? 3.1 : 1.72)
+    )
+      return
+  }
+  const captain = p.raider?.rank === 'captain'
+  const choices =
+    type === 'prepare' && !captain
+      ? ['mymark']
+      : type === 'breach'
+        ? [captain ? 'breach' : 'gogo']
+        : chatter[type]
   const index = (Math.floor(s.time * 17) + (p.raider?.squad ?? 0)) % choices.length
   wave.shout = { x: p.x, y: p.y + 1.48, z: p.z, clip: 'raid-' + choices[index], at: s.time }
 }
@@ -41,7 +115,7 @@ export function leaderLost(s: State, leader: Player) {
   if (!r || (r.rank !== 'captain' && r.rank !== 'warden')) return
   delete r.action
   delete r.until
-  let recruit: Player | undefined, regular: Player | undefined
+  let recruit: Player | undefined, regular: Player | undefined, successor: Player | undefined
   for (const p of s.players) {
     const other = p.raider
     if (!p.hp || !other || p === leader || other.squad !== r.squad) continue
@@ -53,11 +127,14 @@ export function leaderLost(s: State, leader: Player) {
       other.until = s.time + 2.35 + (other.squad % 4) * 0.16
       recruit = p
     } else if (other.rank === 'regular') {
+      delete other.canister
       other.action = 'cover'
       other.until = s.time + 1.5
       regular = p
+      if (!other.guard && other.role !== 'marksman') successor ??= p
     }
   }
+  if (successor && r.rank === 'captain' && !r.promoted) successor.raider!.successor = true
   if (recruit) shout(s, recruit, 'panic')
   else if (regular) shout(s, regular, 'protect')
 }
@@ -106,6 +183,14 @@ export function formation(s: State, total: number, primary: Lane): Deployment[] 
       else flank = role === 'breacher'
       roster.push({ role, rank, squad, lane, flank })
     }
+    const group = roster.slice(-count)
+    const sniper = group.find(u => u.role === 'marksman')
+    if (sniper) {
+      const mate = group.find(u => u !== sniper && u.rank !== 'captain')
+      if (mate) Object.assign(mate, { rank: 'regular', role: 'rifleman', spotter: true, flank: false })
+    }
+    const bearer = group.find(u => u.role === 'heavy')
+    if (bearer && (n === 3 || team % 3 !== 2)) bearer.shieldBearer = true
     team++
   }
   return roster

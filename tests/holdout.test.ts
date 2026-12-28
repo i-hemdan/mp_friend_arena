@@ -216,7 +216,7 @@ test('the opening waits for humans, warns of a spawn, and relocates it if the sp
   assert.equal(w.inbound, undefined)
   advance(m, 0.2)
   const first = { ...w.inbound! }
-  assert.equal(w.total, 4)
+  assert.equal(w.total, 7)
   assert.equal(raid(s).length, 0)
   place(p, first.x, first.z, first.y)
   advance(m, 0.9)
@@ -231,7 +231,7 @@ test('the opening waits for humans, warns of a spawn, and relocates it if the sp
   assert.ok(unit.cooldown > 0)
   assert.equal(unit.team, 'red')
   assert.ok(unit.bot)
-  assert.equal(w.remaining, 4)
+  assert.equal(w.remaining, 7)
 })
 
 test('role weapons and maximum health scale independently of the arena inventory', () => {
@@ -377,7 +377,7 @@ test('nine waves include a Warden and two checkpoints, and wait for the final li
   assert.deepEqual(checkpoints, [3, 6])
   assert.equal(wardens, 1)
   assert.equal(roster.size, Object.keys(raiders).length)
-  assert.equal(total, 72)
+  assert.equal(total, 120)
   assert.equal(s.score.blue, modes.holdout.limit)
   assert.equal(s.winner, 'blue')
   assert.equal(w.remaining, 0)

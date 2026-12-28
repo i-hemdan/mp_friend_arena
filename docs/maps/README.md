@@ -25,6 +25,12 @@ Each site has one defender base with two sheltered spawn groups and two raider a
 | [Sun Court](court.svg) | 83 × 77 m | +2.25 m | 16 | 15 | Cover the cistern or take a gallery above the canyon |
 | [Stormwatch](storm.svg) | 73 × 85 m | +3.45 m | 16 | 16 | Switch piers on the bridge or circle back via the apron |
 
+Red diamonds mark [squad landing sites](../../src/insertions.ts). A squad in transit counts toward the current roster. Raiders can be hit on the way in. If a defender occupies a landing site, the blocked soldier returns to the queue. The next attack still needs a warning.
+
+- **Last Stop** has a wider freight platform. The south track is reserved for a two-car train. Closed doors cut off shots. Aim into a lit vestibule as it opens.
+- **Sun Court** has a wider west ravine and low stone cover on both sides of the sanctuary stairs. Watch for moving ropes on the cliffs. A marksman can pause for a single shot after a visible glint.
+- **Stormwatch** has a recessed east berth with three ladder exits. The helicopter lowers troops onto the opposite pier. Keep the bridge clear for a quick rotation.
+
 ## Reading the plans
 
 North is up. The grid spacing is 2 m. Pale grey blocks break sightlines, darker blocks provide low cover, and blue decks with dashed edges have an underpass. A short dashed outline across a gap marks a roof or lintel above an open passage. Chevrons point uphill. Triangles mark starts and their facing direction. Team modes use the matching colour. Free for all uses every colour. Flags mark the bases, and the gold letters mark the Pump (P), Scout (S) and GL2 (G).

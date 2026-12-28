@@ -101,6 +101,7 @@ export class Stage {
     public flashes: T.Vector4[],
     renderer?: T.WebGLRenderer,
     public clock = new T.Uniform(0),
+    public wake = new T.Uniform(new T.Vector4(0, 0, 0, 0)),
   ) {
     this.root.name = plan.name
     this.indoor = indoors(plan)

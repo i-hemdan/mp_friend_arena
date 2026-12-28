@@ -14,11 +14,23 @@ export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z)
 export const gap = (a: Position, b: Position) => Math.hypot(a.x - b.x, a.z - b.z, a.y - b.y)
 export const facing = (a: Point, b: Point) => Math.atan2(a.x - b.x, a.z - b.z)
 export const angleDelta = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
-export const eyeOf = (p: Position & { stance: Stance }): Position => ({
-  x: p.x,
-  z: p.z,
-  y: p.y + poses[p.stance].eye,
+export type Posture = { stance: Stance; lean?: number; rise?: number; yaw?: number }
+// Lean is signed metres in the body's local right direction. Keep the
+// sight line, head volume, upper torso and replicated skeleton in agreement.
+export const eyeShift = (p: Posture) => (p.rise ?? 0) - 0.32 * (p.lean ?? 0) ** 2
+export const eyeOf = (p: Position & Posture, yaw = p.yaw ?? 0): Position => ({
+  x: p.x + (p.lean ? Math.cos(yaw) * p.lean : 0),
+  z: p.z - (p.lean ? Math.sin(yaw) * p.lean : 0),
+  y: p.y + poses[p.stance].eye + eyeShift(p),
 })
+export const chestOf = (p: Position & Posture): Position => {
+  const eye = eyeOf(p)
+  return {
+    x: p.x + (eye.x - p.x) * 0.62,
+    y: p.y + (poses[p.stance].height + eyeShift(p)) * 0.62,
+    z: p.z + (eye.z - p.z) * 0.62,
+  }
+}
 export const direction = (yaw: number, pitch: number): Position => ({
   x: -Math.sin(yaw) * Math.cos(pitch),
   y: Math.sin(pitch),
@@ -140,6 +152,7 @@ export function support(plan: Plan, p: Point, y: number, height = poses.stand.he
     roof = plan.height
   for (const b of plan.blocks) {
     if (!inside(p, b, radius)) continue
+    if (b.model === 'track') return Infinity
     if (b.bottom >= y + height - eps) {
       roof = Math.min(roof, b.bottom)
       continue
@@ -153,15 +166,19 @@ export function support(plan: Plan, p: Point, y: number, height = poses.stand.he
   if (!floor && plan.front?.water.some(r => inside(p, r, radius))) return Infinity
   return Math.max(floor, y) + height > roof + eps ? Infinity : floor
 }
-export type Body = Position & {
-  vx: number
-  vy: number
-  vz: number
-  stance: Stance
-  grounded: boolean
-  grace: number
-  jumpQueue: number
-}
+export type Climb = { from: Position; to: Position; top: number; elapsed: number; duration: number }
+export type Body = Position &
+  Posture & {
+    climb?: Climb
+    slide?: number
+    slideRest?: number
+    vx: number
+    vy: number
+    vz: number
+    grounded: boolean
+    grace: number
+    jumpQueue: number
+  }
 export const gravity = 17.8
 export function move(plan: Plan, p: Body, dx: number, dz: number, dt: number, jump = false) {
   const h = poses[p.stance].height

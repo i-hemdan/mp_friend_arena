@@ -2,11 +2,14 @@ import * as T from 'three'
 import { environment } from './environment.ts'
 import { movingLights } from './arenas/sunlight.ts'
 import { maps, type MapId } from './maps/index.ts'
+import { collisionPlan } from './insertions.ts'
 import type { Position, Team } from './maps/plan.ts'
 import {
   angleDelta,
   clamp,
   distance,
+  eyeOf,
+  eyeShift,
   facing,
   gap,
   poses,
@@ -15,9 +18,13 @@ import {
   topAt,
   type Body,
 } from './physics.ts'
-import { teams, weaponOf, weapons, type Player, type State, type Shot, type Weapon } from './rules.ts'
+import { teams, weaponOf, weapons, type Player, type State, type Shot, type Drop } from './rules.ts'
 import { arrivals } from './models/arrival.ts'
+import { smokeBanks } from './models/smoke.ts'
+import { transports } from './models/transports.ts'
+import { canisterModel } from './models/fieldGear.ts'
 import { operative } from './models/operative.ts'
+import { ModelBatches } from './models/instances.ts'
 import { model, mounts } from './models/weapons.ts'
 import { FirstPerson } from './models/firstPerson.ts'
 import { flagModel, grenadeModel, socket, recharge } from './models/items.ts'
@@ -25,6 +32,8 @@ import { group } from './models/kit.ts'
 import { Motion, defaultMotion } from './motion.ts'
 import { Effects } from './effects.ts'
 import { Fall, vector, type Contact } from './loose.ts'
+import { leanLimit } from './traversal.ts'
+import { dropLifetime } from './salvage.ts'
 
 // A soft contact shadow grounds the boots on the textured floor and
 // conforms to slopes. The same mesh stretches along a prone player.
@@ -45,35 +54,31 @@ const shadowMaterial = new T.MeshBasicMaterial({
 })
 const vertical = new T.Vector3(0, 1, 0)
 
+// Centre the firearm on its moving contact point. Its local X axis
+// faces down once the roll stops, even when it rests on a ramp.
+function looseGun(d: Drop, parent: T.Group) {
+  const gun = group(parent)
+  const mesh = model(d.key)
+  const bounds = new T.Box3().setFromObject(mesh)
+  const size = bounds.getSize(new T.Vector3())
+  mesh.position.copy(bounds.getCenter(new T.Vector3())).negate()
+  const shadow = new T.Mesh(shadowGeometry, shadowMaterial)
+  shadow.rotation.z = (-d.spin * Math.PI) / 2
+  shadow.position.x = -d.spin * 0.046
+  shadow.scale.set(size.y * 0.86, 1, size.z * 0.7)
+  shadow.visible = false
+  gun.add(mesh, shadow)
+  gun.position.copy(vector(d))
+  return { gun, shadow }
+}
+
 function character(p: Player, scene: T.Object3D) {
   const actor = operative(p.team)
   const shadow = new T.Mesh(shadowGeometry, shadowMaterial)
   actor.root.add(shadow)
-  const drop = group(scene)
-  const stock = new Map<Weapon, T.Group>()
-  let fall: Fall | undefined
-  function release(key: Weapon, death: Fall) {
-    fall = death
-    if (!stock.has(key)) {
-      const item = model(key)
-      const center = new T.Box3().setFromObject(item).getCenter(new T.Vector3())
-      item.position.copy(center).negate()
-      stock.set(key, item)
-    }
-    drop.clear()
-    drop.add(stock.get(key)!)
-  }
   scene.add(actor.root)
-  actor.root.visible = drop.visible = false
-  return {
-    ...actor,
-    shadow,
-    drop,
-    release,
-    get fall() {
-      return fall
-    },
-  }
+  actor.root.visible = false
+  return { ...actor, shadow, fall: undefined as Fall | undefined }
 }
 
 export class View {
@@ -87,9 +92,13 @@ export class View {
   private level?: MapId
   private clearMap?: () => void
   private arenaTime = new T.Uniform(0)
+  private wake = new T.Uniform(new T.Vector4(0, 0, 0, 0))
   private props = group(this.scene)
+  private models = new ModelBatches(this.scene)
   private signal?: ReturnType<typeof arrivals>
+  private convoy?: ReturnType<typeof transports>
   private agents = new Map<string, ReturnType<typeof character>>()
+  private drops = new Map<number, ReturnType<typeof looseGun>>()
   private pads: T.Group[] = []
   private timers: ReturnType<typeof recharge>[] = []
   private flags: Record<Team, ReturnType<typeof flagModel>> = {
@@ -97,6 +106,7 @@ export class View {
     red: flagModel('red'),
   }
   private grenades: T.Group[] = []
+  private banks = smokeBanks(this.scene)
   private effects = new Effects()
   private motion = new Motion()
   zoom = 0
@@ -130,12 +140,16 @@ export class View {
         this.effects.flashes,
         this.renderer,
         this.arenaTime,
+        this.wake,
       )
     }
     this.effects.reset()
     this.motion = new Motion()
     this.props.clear()
+    this.models.clear()
+    this.drops.clear()
     this.signal = arrivals(maps[s.map], this.props)
+    this.convoy = s.wave ? transports(this.props, this.wake) : undefined
     this.agents.clear()
     this.life = -1
     this.zoom = 0
@@ -162,12 +176,11 @@ export class View {
       }
   }
   private actors(s: State, me: Player, dt: number, contact?: Contact) {
-    const plan = maps[s.map]
-    for (const [id, a] of this.agents)
-      if (!s.players.some(p => p.id === id)) a.root.visible = a.drop.visible = false
+    const plan = collisionPlan(s)
+    for (const [id, a] of this.agents) if (!s.players.some(p => p.id === id)) a.root.visible = false
     for (const p of s.players) {
       if (p === me && p.hp && !this.agents.has(p.id)) continue
-      if (!this.agents.has(p.id)) this.agents.set(p.id, character(p, this.props))
+      if (!this.agents.has(p.id)) this.agents.set(p.id, character(p, this.models.source))
       const a = this.agents.get(p.id)!
       let down = 0,
         flail = 0,
@@ -176,7 +189,7 @@ export class View {
       const snap = !a.root.visible || distance(a.root.position, p) > 2
       const blend = snap ? 1 : 1 - Math.exp(-dt * 27)
       if (!p.hp) {
-        if (a.fall?.time !== p.hurtTime) a.release(weaponOf(p).key, new Fall(plan, p))
+        if (a.fall?.time !== p.hurtTime) a.fall = new Fall(p)
         const fall = a.fall!,
           pose = fall.update(plan, s.time, contact)
         down = pose.down
@@ -186,29 +199,7 @@ export class View {
         a.root.position.copy(fall.body.pos)
         a.root.position.y -= fall.body.radius
         a.root.rotation.y = pose.yaw
-        const weapon = fall.weapon
-        a.drop.visible = true
-        a.drop.position.copy(weapon.pos)
-        // Spin freely through the first bounce and settle onto the local
-        // floor normal along the shortest rotation once the gun is sliding.
-        if (!weapon.grounded) {
-          a.drop.rotation.set(
-            Math.sin(pose.age * 8) * 0.82,
-            p.yaw + fall.spin * Math.min(1.38, pose.age * 3.1),
-            fall.spin * pose.age * 11,
-            'YXZ',
-          )
-        } else {
-          const target = new T.Quaternion().setFromUnitVectors(vertical, weapon.normal)
-          target.multiply(
-            new T.Quaternion().setFromEuler(
-              new T.Euler(0, p.yaw + fall.spin * 1.38, (fall.spin * Math.PI) / 2, 'YXZ'),
-            ),
-          )
-          a.drop.quaternion.slerp(target, 1 - Math.exp(-dt * 31))
-        }
       } else {
-        a.drop.visible = false
         a.root.position.lerp(vector(p), blend)
         a.root.rotation.y += angleDelta(a.root.rotation.y, p.yaw) * blend
       }
@@ -240,6 +231,39 @@ export class View {
       } else a.shadow.rotation.set(0, 0, 0)
     }
   }
+  private droppedWeapons(s: State, dt: number) {
+    for (const [id, { gun }] of this.drops)
+      if (!s.drops.some(d => d.id === id)) {
+        this.models.source.remove(gun)
+        this.drops.delete(id)
+      }
+    for (const d of s.drops) {
+      if (!this.drops.has(d.id)) this.drops.set(d.id, looseGun(d, this.models.source))
+      const { gun, shadow } = this.drops.get(d.id)!
+      const age = s.time - d.time
+      const blend = 1 - Math.exp(-dt * 37)
+      gun.position.lerp(vector(d), blend)
+      if (d.normal) {
+        const q = new T.Quaternion().setFromUnitVectors(vertical, vector(d.normal))
+        q.multiply(
+          new T.Quaternion().setFromEuler(
+            new T.Euler(0, d.yaw + d.spin * 1.38, (d.spin * Math.PI) / 2, 'YXZ'),
+          ),
+        )
+        gun.quaternion.slerp(q, blend)
+        shadow.visible = gun.quaternion.angleTo(q) < 0.02 && gap(gun.position, d) < 0.015
+      } else {
+        shadow.visible = false
+        gun.rotation.set(
+          Math.sin(age * 8) * 0.82,
+          d.yaw + d.spin * Math.min(1.38, age * 3.1),
+          d.spin * age * 11,
+          'YXZ',
+        )
+      }
+      gun.scale.setScalar(clamp((dropLifetime - age) * 3, 0.01, 1))
+    }
+  }
   private items(s: State, me: Player) {
     const t = s.time
     for (const [i, g] of this.pads.entries()) {
@@ -267,7 +291,8 @@ export class View {
         flag.wave(t)
       }
     while (this.grenades.length < s.grenades.length) {
-      const obj = this.grenades[0]?.clone() ?? grenadeModel()
+      const obj = this.grenades[0]?.clone() ?? new T.Group()
+      if (!obj.children.length) obj.add(grenadeModel(), canisterModel('frag'), canisterModel('smoke'))
       this.scene.add(obj)
       this.grenades.push(obj)
     }
@@ -275,9 +300,12 @@ export class View {
       const round = s.grenades[i]
       o.visible = !!round
       if (round) {
+        const kind = round.payload === 'smoke' ? 2 : round.payload === 'frag' ? 1 : 0
+        for (let j = 0; j < 3; j++) o.children[j].visible = j === kind
         const { x, y, z } = round.velocity
         o.position.copy(round)
-        o.rotation.set(Math.atan2(y, Math.hypot(x, z)), Math.atan2(-x, -z), t * 12, 'YXZ')
+        if (round.settled) o.rotation.set(0, round.id * 0.71, Math.PI * 0.5)
+        else o.rotation.set(Math.atan2(y, Math.hypot(x, z)), Math.atan2(-x, -z), t * 12, 'YXZ')
       }
     })
   }
@@ -314,7 +342,7 @@ export class View {
     contact?: Contact,
   ) {
     const key = weaponOf(me).key
-    const ads = aim && me.hp > 0 && !me.reload && !me.swap
+    const ads = aim && me.hp > 0 && !me.reload && !me.swap && !pos.climb
     this.zoom += ((ads ? 1 : 0) - this.zoom) * (1 - Math.exp(-dt * 19))
     this.camera.fov = fov / (1 + this.zoom * (weapons[key].zoom - 1))
     this.camera.updateProjectionMatrix()
@@ -325,19 +353,39 @@ export class View {
     }
     this.eye += (y - this.eye) * (1 - Math.exp(-dt * 23))
     const m = this.motion.sample(s, me, pos, yaw, pitch, this.zoom, dt, settings)
-    this.camera.position.set(pos.x, pos.y + this.eye + m.y, pos.z)
+    // A mouse turn can happen between the last predicted step and draw.
+    const offset =
+      me.hp && pos.lean
+        ? Math.sign(pos.lean) *
+          Math.min(Math.abs(pos.lean), leanLimit(collisionPlan(s), pos, yaw, Math.sign(pos.lean)))
+        : 0
+    const looking = { ...pos, lean: offset }
+    const at = eyeOf(looking, yaw)
+    this.camera.position.set(at.x, pos.y + this.eye + (me.hp ? eyeShift(looking) : 0) + m.y, at.z)
     const death = me.hp ? 0 : clamp((s.time - me.hurtTime) * 2.2, 0, 1)
     this.camera.rotation.set(
       pitch * (1 - death) - death * 0.21,
       yaw,
-      m.roll + (death * 0.19 * settings.shake) / 100,
+      m.roll - (offset * 0.275 * settings.shake) / 100 + (death * 0.19 * settings.shake) / 100,
       'YXZ',
     )
     this.camera.updateMatrixWorld()
     this.actors(s, me, dt, contact)
     this.items(s, me)
+    this.banks(s, this.camera)
+    this.droppedWeapons(s, dt)
     this.signal?.(s.wave?.inbound, s.time)
-    if (me.hp) this.fp.update(me, this.zoom, s.time, dt, m)
+    this.convoy?.(s)
+    if (me.hp) {
+      m.gunRoll -= offset * 0.23 * (1 - this.zoom)
+      if (pos.climb) {
+        const power = Math.sin((Math.PI * pos.climb.elapsed) / pos.climb.duration)
+        m.gunY -= 0.2 * power
+        m.gunPitch -= 0.38 * power
+      }
+      if (pos.slide) m.gunRoll -= Math.sin((Math.PI * pos.slide) / 0.46) * 0.29
+      this.fp.update(me, this.zoom, s.time, dt, m)
+    }
     this.effects.update(s, me, this.camera, shot => this.outlet(shot, me), contact)
     this.renderer.clear()
     this.arenaTime.value = s.time

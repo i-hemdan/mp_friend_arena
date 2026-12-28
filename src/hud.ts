@@ -1,9 +1,12 @@
-import { createElement, Flag, ChevronDown, House, Shield, ChevronsDown, Crosshair } from 'lucide'
+import { createElement, Flag, ChevronDown, House, Shield, ChevronsDown, Crosshair, Bomb } from 'lucide'
+import { vehicleNames } from './insertions.ts'
+import { smokeDepth } from './equipment.ts'
 import { nearbyPad } from './arsenal.ts'
+import { nearbyDrop, pickupFeedback, transfer } from './salvage.ts'
 import { chargeDelay, overshieldMax } from './holdout.ts'
 import { maps } from './maps/index.ts'
 import { zoneAt, type Team, type Position } from './maps/plan.ts'
-import { clamp, eyeOf, poses, visible } from './physics.ts'
+import { clamp, eyeOf, poses, visible, gap, type Body } from './physics.ts'
 import {
   botDifficulty,
   carrying,
@@ -16,6 +19,7 @@ import {
   teams,
   weaponOf,
   weapons,
+  type Drop,
   type Player,
   type Side,
   type State,
@@ -31,6 +35,7 @@ const allyIcon = createElement(ChevronDown).outerHTML
 const shieldIcon = createElement(Shield).outerHTML
 const ingressIcon = createElement(ChevronsDown).outerHTML
 const targetIcon = createElement(Crosshair).outerHTML
+const dangerIcon = createElement(Bomb).outerHTML
 function label(el: Element, value: string) {
   if (el.textContent !== value) el.textContent = value
 }
@@ -119,7 +124,7 @@ function regroup(s: State) {
   return s.wave?.number === modes.holdout.limit ? 'Final wave' : 'Regroup next wave'
 }
 
-function hint(s: State, p: Player) {
+function hint(s: State, p: Player, drop?: Drop) {
   if (s.waiting.length) {
     const who =
       s.waiting.length === 1
@@ -135,6 +140,13 @@ function hint(s: State, p: Player) {
       '   /   ' +
       (p.respawn > 0 ? 'Respawn ' + Math.ceil(p.respawn) : 'Finding cover')
     )
+  if (drop) {
+    const { owned, rounds } = transfer(p, drop)
+    const name = weapons[drop.key].name
+    return owned
+      ? 'F   ' + name + ' ammo   +' + rounds
+      : 'F   Swap ' + weapons[weaponOf(p).key].name + ' for ' + name + '   +' + rounds
+  }
   if (p.reload) return 'Reloading'
   const pad = nearbyPad(s, p)
   if (pad && !p.swap) {
@@ -146,9 +158,9 @@ function hint(s: State, p: Player) {
         spec.name +
         (existing.ammo === spec.size && existing.reserve === spec.reserve
           ? '   /   Full'
-          : '   /   E   Refill')
+          : '   /   F   Refill')
       )
-    return 'E   Swap ' + weapons[weaponOf(p).key].name + ' for ' + spec.name
+    return 'F   Swap ' + weapons[weaponOf(p).key].name + ' for ' + spec.name
   }
   if (p.shield) return 'Protected   /   ' + (Math.ceil(p.shield * 10) / 10).toFixed(1) + 's'
   const gun = weaponOf(p)
@@ -220,7 +232,7 @@ export class Hud {
     get('damage').style.opacity = get('direction').style.opacity = '0'
   }
 
-  private markers(view: View, s: State, me: Player) {
+  private markers(view: View, s: State, me: Player, scoped = false) {
     let index = 0
     const placed: { x: number; y: number }[] = []
     const marker = (
@@ -233,7 +245,8 @@ export class Hud {
     ) => {
       const pt = view.marker(position, offset)
       if (ally && pt.outside) return
-      if (!ally && pt.distance < 2) return
+      if (!ally && pt.distance < 2 && icon !== dangerIcon) return
+      if (scoped && icon !== dangerIcon) return
       // Keep adjacent objective labels readable when both are off-screen
       // in the same direction. Prioritize flags over friendly name tags.
       const margin = 5500 / window.innerWidth
@@ -261,7 +274,7 @@ export class Hud {
         team +
         (ally ? ' ally' : '') +
         (pt.outside ? ' outside' : '') +
-        (icon === targetIcon || icon === ingressIcon ? ' raider' : '')
+        (icon === targetIcon || icon === ingressIcon ? ' raider' : icon === dangerIcon ? ' danger' : '')
       el.style.left = pt.x + '%'
       el.style.top = pt.y + '%'
       const markup =
@@ -275,12 +288,32 @@ export class Hud {
     }
     if (me.team !== 'free' && me.hp) {
       if (s.wave) {
+        const eye = eyeOf(me)
+        for (const g of s.grenades)
+          if (g.payload === 'frag' && gap(eye, g) < 8.2)
+            marker(g, 0.34, 'red', dangerIcon, 'Frag ' + Math.max(0, g.life).toFixed(1) + 's')
+        const v = s.wave.transport
+        if (v && s.time < v.open + 1.1) {
+          const point = v.points[1]
+          marker(
+            point,
+            v.kind === 'air' || v.kind === 'rappel' ? 4.25 : 1.86,
+            'red',
+            ingressIcon,
+            vehicleNames[v.kind],
+          )
+        }
         if (s.wave.inbound) {
           const gate = maps[s.map].front?.gates[s.wave.inbound.gate]
           marker(s.wave.inbound, 1.8, 'red', ingressIcon, gate?.name ?? 'Inbound')
         }
         for (const p of s.players)
-          if (p.hp && p.raider && (s.wave.remaining <= 2 || p.raider.role === 'warden'))
+          if (
+            p.hp &&
+            p.raider &&
+            (s.wave.remaining <= 2 || p.raider.role === 'warden') &&
+            smokeDepth(s, eye, eyeOf(p)) < 1
+          )
             marker(p, poses[p.stance].height + 0.25, 'red', targetIcon, p.name)
       }
       if (s.mode === 'ctf') {
@@ -315,7 +348,7 @@ export class Hud {
     for (; index < this.marks.length; index++) this.marks[index].hidden = true
   }
 
-  draw(view: View, s: State, me: Player, yaw: number, tab: boolean, viewer = me) {
+  draw(view: View, s: State, me: Player, yaw: number, tab: boolean, viewer = me, pose: Body = me) {
     const t = s.time
     for (const p of s.players) {
       if (p.deaths > (this.deaths.get(p.id) ?? p.deaths)) {
@@ -355,16 +388,44 @@ export class Hud {
     get('scope').hidden = !scoped
     get('reticle').hidden = !me.hp || scoped
     get('reticle').className = gun.key === 'shotgun' ? 'shotgun' : view.zoom > 0.78 ? 'aimed' : ''
-    get('markers').hidden = scoped || tab
-    if (!scoped && !tab) this.markers(view, s, me)
+    get('markers').hidden = tab || (scoped && !s.grenades.some(g => g.payload === 'frag'))
+    if (!get('markers').hidden) this.markers(view, s, me, scoped)
     get('feed').hidden = t - this.lastFeed > 3
     label(this.health, String(Math.ceil(me.hp)))
     this.meter.value = me.hp
-    label(get('stance'), !me.hp ? '' : me.stance !== 'stand' ? me.stance : me.sprinting ? 'Sprint' : '')
+    // Use the same body as the camera. A guest should not get a second
+    // stance transition when the authoritative snapshot catches up.
+    label(
+      get('stance'),
+      !me.hp
+        ? ''
+        : pose.climb
+          ? 'Vault'
+          : pose.slide
+            ? 'Slide'
+            : pose.lean
+              ? pose.lean < 0
+                ? 'Lean L'
+                : 'Lean R'
+              : pose.rise
+                ? 'Peek'
+                : pose.stance !== 'stand'
+                  ? pose.stance
+                  : me.sprinting
+                    ? 'Sprint'
+                    : '',
+    )
     label(this.ammo, String(gun.ammo))
+    const pickup = me.scavenged
+    label(
+      get('scavenged'),
+      me.hp && pickup && s.time - pickup.at < pickupFeedback
+        ? weapons[pickup.key].name + '   +' + pickup.rounds
+        : '',
+    )
     label(get('reserve'), '/ ' + (gun.reserve < 0 ? '∞' : gun.reserve))
     label(this.primary, weapons[gun.key].name)
-    label(this.secondary, 'Q   ' + weapons[me.slots[1 - me.active].key].name)
+    label(this.secondary, (me.active ? '1   ' : '2   ') + weapons[me.slots[1 - me.active].key].name)
     const heading = goal(s, me)
     if (this.goalText !== heading) get('goal').innerHTML = this.goalText = heading
     label(get('brief'), objective(s, me))
@@ -372,12 +433,22 @@ export class Hud {
     const warden = s.wave && s.players.find(p => p.hp && p.raider?.role === 'warden')
     const boss = get('boss')
     boss.hidden = !warden || tab
-    if (warden) boss.style.setProperty('--remaining', String(warden.hp / warden.raider!.health))
+    if (warden) {
+      boss.style.setProperty('--remaining', String(warden.hp / warden.raider!.health))
+      label(
+        boss.querySelector('span')!,
+        'Warden   /   ' + ['Siege', 'Advance', 'Pursuit'][(warden.raider!.phase ?? 1) - 1],
+      )
+    }
     label(get('events'), t - s.noticeTime < 2.7 ? s.notice : '')
+    // Use the local camera to choose between two guns while the last
+    // authoritative aim or position is still in flight.
+    const local = s.drops.length ? { ...me, ...pose, yaw, pitch: view.camera.rotation.x } : me
+    const focus = viewer === me && !me.swap && !s.waiting.length ? nearbyDrop(s, local) : undefined
     label(
       get('info'),
       viewer === me
-        ? hint(s, me)
+        ? hint(s, local, focus)
         : 'Watching ' +
             me.name +
             (s.players.some(p => p !== me && p.hp && !p.raider) ? '   /   Space   Next teammate' : '') +
@@ -398,5 +469,6 @@ export class Hud {
         scores(s, viewer.id)
       if (this.scoreText !== board) get('board').innerHTML = this.scoreText = board
     }
+    return focus?.id ?? 0
   }
 }

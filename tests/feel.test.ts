@@ -8,7 +8,7 @@ import { point, type Position } from '../src/maps/plan.ts'
 import { walk } from '../src/movement.ts'
 import { GuestMotion, body } from '../src/prediction.ts'
 import { Motion, compression, PresentationClock } from '../src/motion.ts'
-import { Fall, Loose, safeStart } from '../src/loose.ts'
+import { Fall, Loose, safeStart, tossWeapon } from '../src/loose.ts'
 import { direction, eyeOf, move, poses, traceMap, rayMap, support } from '../src/physics.ts'
 import { equip, idle, type Shot, type Weapon } from '../src/rules.ts'
 import { advance, dt, game, input, place } from './common.ts'
@@ -317,12 +317,14 @@ test('a fall releases a separate gun, reports one body contact and leaves player
   b.hurtTime = 1
   b.impulse = { x: 0.2, y: 4.8, z: -6 }
   const original = structuredClone(b),
-    f = new Fall(m.plan, b)
+    f = new Fall(b)
   let hits = 0
   for (let i = 0; i < 150; i++) f.update(m.plan, 1 + i / 60, () => hits++)
   assert.equal(hits, 1)
-  assert.ok(f.body.stopped && f.weapon.stopped)
-  assert.ok(f.weapon.pos.distanceTo(f.body.pos) > 0.3)
+  const weapon = tossWeapon(m.plan, b)
+  weapon.advance(m.plan, 2.5)
+  assert.ok(f.body.stopped && weapon.stopped)
+  assert.ok(weapon.pos.distanceTo(f.body.pos) > 0.3)
   assert.deepEqual(b, original)
 })
 

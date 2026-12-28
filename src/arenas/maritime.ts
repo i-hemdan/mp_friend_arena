@@ -51,7 +51,7 @@ function rain(s: Stage) {
 function ocean(s: Stage) {
   const g = new T.PlaneGeometry(252, 252, 110, 110).rotateX(-half).translate(0, -5.7, 0)
   const mat = new T.ShaderMaterial({
-    uniforms: { clock: s.clock, grain: { value: noise } },
+    uniforms: { clock: s.clock, grain: { value: noise }, launch: s.wake },
     vertexShader: `
       uniform float clock;
       varying vec3 sea;
@@ -63,6 +63,7 @@ function ocean(s: Stage) {
     fragmentShader: `
       varying vec3 sea;
       uniform sampler2D grain;
+      uniform vec4 launch;
       uniform float clock;
       // Break up the reflected windows into short, wind-blown streaks.
       float lamps(vec2 site, vec2 ray, float d, float chop) {
@@ -91,6 +92,21 @@ function ocean(s: Stage) {
         float wash=smoothstep(3.,9.,boat.x)*(1.-smoothstep(10.,32.,boat.x))*drift;
         float spray=texture2D(grain,boat*vec2(.061,.137)-vec2(.1*clock,0.)).r;
         water+=vec3(.45,.82,.97)*(wake+wash*.67)*smoothstep(.31,.8,spray);
+        // Foam from the moving launch belongs to the displaced water.
+        // Use its local heading so the bow wave turns into the berth.
+        if(launch.w>0.){
+          vec2 f=vec2(sin(launch.z),cos(launch.z));
+          vec2 delta=p-launch.xy;
+          vec2 local=vec2(dot(delta,vec2(f.y,-f.x)),dot(delta,f));
+          float stern=max(0.,local.y-3.);
+          float edge=abs(length(local/vec2(1.78,4.84))-.95-n*.34);
+          float foam=1.-smoothstep(.0,.59,edge);
+          float channel=abs(local.x)-1.02-stern*.163;
+          float trail=smoothstep(2.3,5.5,local.y)*(1.-smoothstep(5.,21.,local.y));
+          float ripple=texture2D(grain,local*vec2(.18,.083)+vec2(.08*waves,-clock*.35)).r;
+          foam+=trail*(1.-smoothstep(.1,1.28+stern*.12,abs(channel)))*launch.w;
+          water+=vec3(.58,.87,.92)*foam*smoothstep(.21,.76,ripple)*launch.w;
+        }
         vec2 v=p-cameraPosition.xz;
         float d=max(length(v),.001);
         vec2 ray=v/d;
@@ -235,8 +251,9 @@ export function offshore(s: Stage) {
   ocean(s)
   rain(s)
   supplyBoat(s)
-  crane(s, 40.1, 1.5, -0.804, 19)
-  crane(s, -40, 21, -2.78, 15)
+  // Keep the two moving approaches clear of crane columns and booms.
+  crane(s, 42.2, -8.8, -1.23, 19)
+  crane(s, -41, 30.8, 1.46, 15)
   for (const [x, z, yaw] of [
     [-42, -55, 0.34],
     [63, -47, -0.78],

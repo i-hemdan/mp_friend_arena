@@ -22,6 +22,12 @@ function play(map: MapId, defenders: number, trial: number, shield: boolean) {
   const gates = [0, 0],
     deaths: number[] = [],
     contact: number[] = []
+  const arrivals = { train: 0, boat: 0, air: 0, rappel: 0 }
+  const actions: Record<string, number> = {}
+  const previousAction = new WeakMap<object, string>()
+  let weaponsDropped = 0,
+    leanShots = 0,
+    peekShots = 0
   let spawn = -1,
     number = 0,
     start = 0,
@@ -48,6 +54,20 @@ function play(map: MapId, defenders: number, trial: number, shield: boolean) {
     const previousDeaths = p.deaths,
       previousBreak = p.breakTime
     g.tick(dt)
+    // Count soldiers, not vehicles. A reserved passenger may have to
+    // approach on foot if the player moves into a landing zone.
+    for (const q of s.players) {
+      const r = q.raider
+      if (!r) continue
+      if (r.ride && q.spawnTime === s.time) arrivals[r.ride.kind]++
+      if (r.action && previousAction.get(q) !== r.action) actions[r.action] = (actions[r.action] ?? 0) + 1
+      previousAction.set(q, r.action ?? '')
+      if (q.shotTime === s.time) {
+        if (q.lean) leanShots++
+        if (q.rise) peekShots++
+      }
+    }
+    for (const drop of s.drops) if (drop.time === s.time) weaponsDropped++
     // Respawning restores the shield on a human slot. Strip it after each
     // tick in the control run, including the tick of a protected respawn.
     if (!shield) delete p.overshield
@@ -85,6 +105,11 @@ function play(map: MapId, defenders: number, trial: number, shield: boolean) {
     deaths: p.deaths,
     seconds: Math.round(s.time),
     breaks,
+    arrivals,
+    actions,
+    weaponsDropped,
+    leanShots,
+    peekShots,
     gates,
     deathsByWave: deaths,
     firstShot: contact,

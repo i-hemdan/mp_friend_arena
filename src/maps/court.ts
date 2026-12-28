@@ -17,12 +17,12 @@ const { wall, cover, deck, ramp, floor, pad, route, starts, gate, finish } = str
     description: 'Split canyon • South sanctuary',
     zones: { north: 'Aqueduct', south: 'Sanctuary', mid: 'Cistern', upper: 'Tombs' },
     tactic:
-      'Hold the southern canopy. Watch the dry river on the left and tomb steps on the right. Reach the broken cistern for the launcher.',
+      'Peek over the south parapet. Check both cliff faces for ropes and scope glints. Reach the broken cistern for the launcher.',
   },
   [
     [0, 32],
-    [5, 32],
-    [5, 19],
+    [2, 32],
+    [2, 19],
     [12, 19],
     [12, 9],
     [19, 9],
@@ -80,6 +80,10 @@ for (const x of [31.6, 42.4]) {
 }
 for (const x of [19, 53]) wall([x, 58, 3, 3], 6.3, 'ruin')
 cover([34, 58, 6, 1], 1.02, 'altar', H)
+// Split the sanctuary parapet beside each stair. A lone defender can
+// duck out of both long sight lines without blocking the ramp centre.
+cover([25.58, 58.08, 3.87, 1.15], 1.18, 'altar', H)
+cover([44.68, 58.08, 3.74, 1.15], 1.18, 'altar', H)
 cover([50, 62, 3, 1.4], 1.11, 'altar', H)
 cover([21, 62, 3, 1.4], 1.11, 'altar', H)
 wall([15, 54, 4, 5], 4.4, 'ruin')
@@ -111,6 +115,9 @@ wall([19, 20.45, 11, 2.1], 2.25, 'arcade', 5.4)
 wall([7, 41, 4, 4], 4.2, 'planter')
 cover([25, 14, 3, 1.5], 1.18, 'ruin')
 cover([11, 27, 3, 1.6], 1.13, 'ruin')
+cover([5.4, 23.1, 3.7, 1.38], 1.16, 'ruin')
+wall([5.1, 29.2, 2.4, 2.4], 3.87, 'ruin')
+cover([46.8, 32.5, 2.8, 1.3], 1.26, 'ruin')
 cover([23, 29, 3, 1.5], 1.12, 'ruin')
 cover([9, 35, 2, 3], 1.07, 'ruin')
 cover([19, 47, 2, 1.4], 1.09, 'ruin')
@@ -125,7 +132,7 @@ wall([13.6, 33, 1.7, 1.7], 7.8, 'obelisk')
 deck([54, 24, 9, 12], false, 'concrete')
 ramp([55, 16, 6, 8], 'S', 'concrete')
 ramp([55, 36, 6, 8], 'N', 'concrete')
-wall([63, 14, 3, 6], 6.9, 'ruin')
+wall([61.08, 14, 4.92, 6], 6.9, 'ruin')
 wall([66, 14, 6, 3], 6.1, 'ruin')
 wall([73, 22, 6, 3], 4.2, 'ruin')
 wall([72, 32, 4, 5], 5.3, 'planter')
@@ -265,8 +272,8 @@ export default finish(
   [37, 62, H],
   [36, 43],
   [
-    [25, 59.5, H],
-    [49, 59.5, H],
+    [28.03, 59.96, H],
+    [47.15, 59.96, H],
   ],
   [
     gate(

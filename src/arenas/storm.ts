@@ -8,6 +8,7 @@ import { shell, faces, fixture, dark, steel, gold, orange } from './structure.ts
 import { rescue } from './rescue.ts'
 import { offshore } from './maritime.ts'
 import { pallet } from './hardware.ts'
+import { berth, ladders } from '../insertions.ts'
 
 const slate = 0x253857,
   white = 0xfffae6,
@@ -16,6 +17,10 @@ const slate = 0x253857,
 
 function lampPost(s: Stage, x: number, z: number, yaw: number, h: number) {
   s.at([x, 0, z], yaw, () => {
+    // The masts sit outboard of the rails, bolted to the deck fascia.
+    s.box(0, -0.26, 0.209, 0.64, 0.162, 0.876, steel, 'plate')
+    for (const side of sides) s.beam([side * 0.22, -0.91, 0.41], [side * 0.22, -0.31, -0.148], 0.086, slate)
+    s.rod([0, -0.72, 0], [0, -0.57, 0], 0.262, slate, 'metal', 10)
     s.rod([0, -0.7, 0], [0, h, 0], 0.154, steel, 'metal', 10, 0.117)
     s.rod([0, -0.7, 0], [0, 1.96, 0], 0.213, gold, 'paint', 10)
     for (const side of sides) {
@@ -103,6 +108,35 @@ function deck(s: Stage) {
   }
   perimeter(s, (w, _i, _edge, p) => {
     skirt(w)
+    if (p.x === berth && w === 15) {
+      let end = p.z - w / 2
+      for (const z of [...ladders, p.z + w / 2 + 0.65]) {
+        const length = z - 0.65 - end
+        s.at([end + length / 2 - p.z, 0, 0], 0, () => rail(s, length))
+        end = z + 0.65
+      }
+      for (const z of ladders) {
+        const u = z - p.z
+        for (const i of sides) {
+          const x = u + i * 0.382
+          s.rod([x, -3.53, -0.339], [x, 0.94, -0.339], 0.049, gold)
+          s.rod([x, 0.94, -0.339], [x, 1.07, -0.164], 0.049, gold)
+          s.rod([x, 1.07, -0.164], [x, 0.945, 0.022], 0.049, gold)
+          s.rod([x, 0.945, 0.022], [x, 0.063, 0.022], 0.049, gold)
+          s.box(x, 0.061, 0.022, 0.176, 0.134, 0.184, steel, 'plate')
+          for (const y of [-2.44, -0.8]) s.box(x, y, -0.144, 0.11, 0.158, 0.402, steel)
+        }
+        for (let j = 0; j < 11; j++)
+          s.rod(
+            [u - 0.37, -3.31 + j * 0.317, -0.34],
+            [u + 0.37, -3.31 + j * 0.317, -0.34],
+            0.033,
+            j > 8 ? gold : steel,
+          )
+        s.box(u, 0.012, 0.374, 1.257, 0.023, 0.288, gold, 'hazard')
+      }
+      return
+    }
     if (p.z <= -30.5 && Math.abs(p.x) <= 20.5) {
       s.box(0, 3.048, -0.109, w, 6.093, 0.352, 0x597786, 'siding')
       const n = Math.max(1, Math.floor(w / 5.15))
@@ -172,8 +206,9 @@ function deck(s: Stage) {
     })
   for (const k of sides) {
     for (const z of [-20, 3, 20]) {
-      const side = z === -20 ? (k > 0 ? 36.93 : 30.92) : z > 4 ? 31.91 : 36.92
-      lampPost(s, k * side, z, -half * k, z === 3 ? 9.51 : 7.41)
+      const bay = k > 0 && z === 3
+      const rim = z === -20 ? (k > 0 ? 36.5 : 30.5) : z > 4 ? (k > 0 ? 31.5 : 33.5) : bay ? berth : 36.5
+      lampPost(s, k * (rim + 0.42), bay ? 10.65 : z, -half * k, z === 3 ? 9.51 : 7.41)
     }
     const center = k < 0 ? -16.5 : 17.5
     for (const x of [-4.77, 4.77]) {

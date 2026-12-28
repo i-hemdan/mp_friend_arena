@@ -60,8 +60,10 @@ test('all clips are playable WAV files and each surface avoids immediate repeats
   }
   for (const name of ['freight', 'current', 'dynamo', 'summit', 'splash', 'alarm', 'sluice'])
     assert.ok(files.has(name))
-  assert.equal(files.size, 134)
-  assert.equal([...files].filter(key => key.startsWith('raid-')).length, 29)
+  assert.equal(files.size, 167)
+  assert.equal([...files].filter(key => key.startsWith('raid-')).length, 56)
+  for (const effect of ['flyby', 'rotor', 'pin', 'hiss', 'steel', 'plate'])
+    assert.ok(files.has('tac-' + effect))
   for (const name of [
     'entry-stone',
     'entry-train',

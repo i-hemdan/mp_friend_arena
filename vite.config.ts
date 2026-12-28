@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite'
 
-// Cache Three's renderer and core independently of the game code.
+// Keep large, reusable art and renderer modules out of the gameplay chunk.
 export default defineConfig({
   // The same dist/ works at the site root and under a Pages project path.
   base: './',
@@ -11,6 +11,10 @@ export default defineConfig({
           groups: [
             { name: 'three-core', test: /three[\\/]build[\\/]three\.core\.js$/ },
             { name: 'three-renderer', test: /three[\\/]build[\\/]three\.module\.js$/ },
+            {
+              name: 'arenas',
+              test: /[\\/]src[\\/](arenas[\\/]|maps[\\/]|(?:cycles|physics|insertions)\.ts$)/,
+            },
           ],
         },
       },

@@ -1,4 +1,5 @@
 import type { Plan, Rect } from './plan.ts'
+import { insertionSites } from '../insertions.ts'
 
 const team = { blue: '#56dafa', red: '#ff7763', free: '#ebf2f0' }
 const color = { wall: '#9badae', cover: '#758188', deck: '#3a7080', ramp: '#285362', edge: '#e8e7dc' }
@@ -104,6 +105,9 @@ export function diagram(plan: Plan, detail = true, routes = true) {
       art += `<g transform="translate(${p.x},${p.z}) scale(${mark})" stroke="#ff94ad" stroke-width=".16" fill="none"><circle r=".56"/><path d="M-.9 0H.9M0 -.9V.9"/></g>`
   }
   art += elevations
+  if (front && detail && routes)
+    for (const p of insertionSites(plan.id))
+      art += `<path data-landing="" transform="translate(${p.x} ${p.z})" d="M0 -1L1 0L0 1L-1 0Z" fill="#311919" stroke="#ff907d" stroke-width=".24"/>`
   if (detail)
     for (const s of plan.spawns)
       art += `<g transform="translate(${s.x} ${s.z}) rotate(${(-s.yaw * 180) / Math.PI}) scale(${size})"><path d="M0 -.69L.42 .45L0 .28L-.42 .45Z" fill="${team[s.side]}" stroke="#122425" stroke-width=".08"/></g>`

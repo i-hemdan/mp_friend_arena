@@ -5,6 +5,7 @@ import { sequence } from './weathering.ts'
 import { perimeter } from './front.ts'
 import { dark, steel, faces, shell, fixture } from './structure.ts'
 import { carriage, luggage } from './rollingStock.ts'
+import { trainX } from '../insertions.ts'
 import type { Block } from '../maps/plan.ts'
 
 const enamel = 0xf9f0cf,
@@ -563,6 +564,48 @@ function track(s: Stage, length: number) {
   }
 }
 
+function serviceTrack(s: Stage) {
+  // Continuous ballast, crossties and a tactile edge the full length of
+  // the freight platform. The raised bed is solid even between trains.
+  const x = trainX
+  s.box(x, 0.191, 17, 3.6, 0.382, 27, 0x343940, 'floodwall')
+  for (let j = 0; j < 32; j++) {
+    const z = 3.94 + j * 0.842
+    s.box(x, 0.427, z, 3.26, 0.093, 0.24, 0x564439, 'wood')
+    for (const side of sides) {
+      s.box(x + side * 1.285, 0.478, z, 0.41, 0.051, 0.196, iron)
+      s.box(x + side * 2.183, 0.034, z, 0.225, 0.022, 0.488, 0xffdc83)
+    }
+  }
+  for (const d of sides) {
+    s.box(x + d * 1.266, 0.52, 17, 0.114, 0.143, 26.98, silver, 'metal')
+    s.box(x + d * 1.725, 0.463, 17, 0.145, 0.217, 27, iron)
+    s.box(x + d * 1.792, 0.313, 17, 0.023, 0.128, 26.98, amber, 'hazard')
+    band(s, x + d * 2.175, 17, 0.447, 26.99, amber, 0.021)
+    band(s, x + d * 2.55, 17, 0.102, 26.99, navy, 0.025)
+  }
+  s.at([x, 0, 30.5], Math.PI, () => {
+    s.box(0, 2.206, 0.417, 5.165, 4.44, 0.18, 0x0b121a)
+    s.box(0, 4.359, 0.451, 5.56, 0.461, 0.594, steel, 'plate')
+    s.box(0, 4.275, 0.777, 5.05, 0.139, 0.079, amber, 'hazard')
+    for (const i of sides) {
+      s.box(i * 2.495, 2.094, 0.535, 0.343, 4.187, 0.477, iron, 'plate')
+      s.box(i * 2.275, 2.236, 0.639, 0.125, 3.874, 0.121, navy)
+      s.box(i * 2.44, 2.88, 0.858, 0.457, 0.85, 0.327, dark)
+      for (const j of sides)
+        s.rod(
+          [i * 2.44, 2.88 + j * 0.17, 1],
+          [i * 2.44, 2.88 + j * 0.17, 1.088],
+          0.133,
+          j === 1 ? 0xff4820 : 0x5d443c,
+          j === 1 ? 'beacon' : 'paint',
+          10,
+        )
+      s.panel(i * 2.44, 3.05, 1.1, 1.74, 1.74, 0xff4819, 'glow')
+    }
+  })
+}
+
 export function metro(s: Stage) {
   // Place light sources before baking the walls and trains.
   for (let i = -6; i <= 6; i++) {
@@ -580,7 +623,7 @@ export function metro(s: Stage) {
   paving(s, 0, 0, 95, 61, 'tile', 0xb4c8bd)
   paving(s, 10, 20.5, 37, 20, 'concrete', 0xc99865, 0.009)
   s.at([7, 0, -23.3], 0, () => track(s, 57))
-  s.at([18.3, 0, 17], half, () => track(s, 27))
+  serviceTrack(s)
   for (const k of sides) {
     band(s, 3, -16.8 + k * 0.18, 67, 0.12, k > 0 ? jade : 0xe57437, 0.016)
     band(s, 10 + k * 0.18, 11.75, 0.12, 37.5, k > 0 ? jade : 0xe57437, 0.018)
@@ -589,7 +632,7 @@ export function metro(s: Stage) {
   const rand = sequence(361)
   for (const b of s.plan.blocks) {
     const { x, z, w, d, bottom: y, model } = b
-    if (b.kind === 'edge' || model === 'terminal') continue
+    if (b.kind === 'edge' || model === 'terminal' || model === 'track') continue
     if (model === 'carriage') {
       if (d > w) s.at([x, 0, z], half, () => carriage(s, { ...b, x: 0, z: 0, w: d, d: w }))
       else carriage(s, b)

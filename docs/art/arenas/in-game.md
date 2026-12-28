@@ -2,7 +2,7 @@
 
 [Earlier compact art passes](second-pass.jpg) · [Original concept boards](README.md) · [Tactical plans](../../maps/README.md)
 
-The six competitive arenas end with [The Grand](#06--the-grand). Holdout has its own three environments — [Last Stop](#h1--last-stop), [Sun Court](#h2--sun-court) and [Stormwatch](#h3--stormwatch). Each camera view comes from the game with the HUD hidden. The north-up views use the same Three.js models with roofs and other overhead details cut away. Use the tactical plans for paths under bridges and gallery floors.
+The six competitive arenas end with [The Grand](#06--the-grand). Holdout has its own three environments — [Last Stop](#h1--last-stop), [Sun Court](#h2--sun-court) and [Stormwatch](#h3--stormwatch). Each camera view comes from the game with the HUD hidden. The north-up views use the same Three.js models with roofs and other overhead details cut away. Use the tactical plans for paths under bridges and gallery floors. The arrival shots stage a squad at each of the four playable entrances using the game’s own vehicles, soldiers and movement paths.
 
 The first five arenas are 50% wider and deeper than in the [original boards](README.md). The decks, walkways and upper floors retain their original heights. Doors, shutters, windows, rails and equipment are fitted to each building.
 
@@ -92,7 +92,7 @@ The plow has cleared a route from the garage to the barracks. Wind carries loose
 
 ## H1 · Last Stop
 
-**Holdout only** · The west ticket hall overlooks a long platform under a tiled vault. Three lit carriages lead to the junction clock. Two more sit at right angles in a warmer freight shed, where the transfer bridge crosses the baggage route.
+**Holdout only** · The west ticket hall overlooks a long platform under a tiled vault. Three lit carriages lead to the junction clock. A two-car troop train pulls into the freight shed on the south line. Its doors open against the wider baggage platform.
 
 | The west mezzanine | Overhead · 95 × 61 m |
 | --- | --- |
@@ -102,11 +102,13 @@ The plow has cleared a route from the garage to the barracks. Wind carries loose
 | --- | --- | --- |
 | ![Clock over the newsstand](metro-detail.jpg) | ![Suitcases and freight line](metro-detail-2.jpg) | ![Ticket windows](metro-detail-3.jpg) |
 
+![A rifleman clears the baggage carts while a second steps through the train doors](metro-arrival.jpg)
+
 [Floorplan](../../maps/metro.svg) · [Playable geometry](../../../src/maps/metro.ts) · [Environment](../../../src/arenas/metro.ts)
 
 ## H2 · Sun Court
 
-**Holdout only** · A gold-trimmed canopy over the south terrace marks home. Two ravines wind around a rock spur and meet at the shallow cistern. Swifts circle above the aqueduct. Cloth, palm leaves and sunlight on the water move with the match clock.
+**Holdout only** · A gold-trimmed canopy over the south terrace marks home. The wider west ravine leaves room for a rope team to land. Low stone parapets frame the sanctuary steps and cover the approach to the cistern. Swifts circle above the aqueduct. Cloth, palm leaves and sunlight on the water move with the match clock.
 
 | South sanctuary | Overhead · 83 × 77 m |
 | --- | --- |
@@ -116,11 +118,13 @@ The plow has cleared a route from the garage to the barracks. Wind carries loose
 | --- | --- | --- |
 | ![Aqueduct](court-detail.jpg) | ![Cistern](court-detail-2.jpg) | ![Gold ring under the canopy](court-detail-3.jpg) |
 
+![A cliff marksman holds above two rappelling soldiers](court-arrival.jpg)
+
 [Floorplan](../../maps/court.svg) · [Playable geometry](../../../src/maps/court.ts) · [Environment](../../../src/arenas/court.ts)
 
 ## H3 · Stormwatch
 
-**Holdout only** · Two piers reach south from a rescue hangar. The upper bridge is the only crossing over the open water. A cutter rocks beside the short pier and a freight lift marks the long one. Follow the lit deck back to the helicopter, where you can crouch under its tail.
+**Holdout only** · Two piers reach south from a rescue hangar. The upper bridge is the only crossing over the open water. The east pier has a recessed landing with three ladders. A freight lift and the rust-orange containers on the west pier mark the helicopter drop. Follow the lit deck back to the helicopter, where you can crouch under its tail.
 
 | Helipad | Overhead · 73 × 85 m |
 | --- | --- |
@@ -130,17 +134,21 @@ The plow has cleared a route from the garage to the barracks. Wind carries loose
 | --- | --- | --- |
 | ![Crossbridge](storm-detail.jpg) | ![Rescue apron](storm-detail-2.jpg) | ![Boarding dock](storm-detail-3.jpg) |
 
+| West pier · fast ropes | East berth · boarding ladders |
+| --- | --- |
+| ![Troop helicopter lowering raiders onto the west pier](storm-arrival.jpg) | ![A boat deploys a boarding team at the east ladders](storm-boarding.jpg) |
+
 [Floorplan](../../maps/storm.svg) · [Playable geometry](../../../src/maps/storm.ts) · [Environment](../../../src/arenas/storm.ts)
 
 ## Raiders
 
 ![Recruit, regular, captain, breacher, marksman, heavy and Warden](raiders.jpg)
 
-From left, a recruit covers its head, a regular covers its partner and a captain signals the advance. The next three show a breacher, a marksman aiming and a heavy. The Warden on the right is winding up a volley. The same weapon can appear on several ranks. The [equipment](../../../src/models/raidGear.ts), [arm poses](../../../src/models/operative.ts) and [entrance lights](../../../src/models/arrival.ts) let players read an attack with audio off.
+From left, a recruit covers its head, a regular covers its partner and a captain signals the advance. The next three show a breacher, a marksman aiming and a heavy. The Warden on the right is winding up a volley. The same weapon can appear on several ranks. The [equipment](../../../src/models/raidGear.ts), [arm poses](../../../src/models/operative.ts) and [ships, train and ropes](../../../src/models/transports.ts) let players read an attack with audio off.
 
 ## Model construction
 
-[Environment assembly](../../../src/environment.ts) reads the same blocks as the map preview, bot navigation and collision system. Counters, cargo, the generator casing and relay buildings have measured footprints. Hardware, loose objects and scenery beyond the perimeter are visual details.
+[Environment assembly](../../../src/environment.ts) reads the same blocks as the map preview, bot navigation and collision system. Counters, cargo, the generator casing and relay buildings have measured footprints. Small fittings and scenery beyond the perimeter are visual details. [Dropped weapons](../../../src/salvage.ts) have their own collision, ammunition and pickup state. [Repeated parts](../../../src/models/instances.ts) share draw calls after the game poses each character.
 
 [Stage](../../../src/arenas/stage.ts) bakes local lighting and occlusion into the vertices and batches the geometry by material. The [outdoor lighting](../../../src/arenas/sunlight.ts) uses one shadow capture at setup. Clock hands, fans, the spindle, the oscilloscope trace, water, chimney smoke and signal lights use [shader animation](../../../src/arenas/weathering.ts). Muzzle flashes and explosions light the surfaces during play.
 

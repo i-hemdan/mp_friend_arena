@@ -1,6 +1,8 @@
 // Drive full matches with the real movement, combat and squad AI. An
 // unusually long wave is usually a trapped raider or an inaccessible ramp.
 import { Match } from '../src/game.ts'
+import { raidSlots, waveBudget } from '../src/holdout.ts'
+import { ridePosition } from '../src/insertions.ts'
 import { holdoutIds } from '../src/maps/index.ts'
 import { difficultyIds, modes } from '../src/rules.ts'
 import { poses, support } from '../src/physics.ts'
@@ -31,7 +33,8 @@ for (const difficulty of difficultyIds)
           finished = 0,
           longest = 0
         while (!s.winner) {
-          const previous = wave.inbound
+          const previous = wave.inbound,
+            vehicle = wave.transport
           g.tick(dt)
           // Dead slots linger during the fall animation. Budget live
           // enemies independently, with the Warden using two places.
@@ -40,6 +43,20 @@ for (const difficulty of difficultyIds)
             if (p.overshield !== undefined) throw Error('An AI-only seat acquired an overshield')
             if (!p.hp || !p.raider) continue
             active += p.raider.rank === 'warden' ? 2 : 1
+            const ride = p.raider.ride
+            if (ride) {
+              if (
+                !vehicle ||
+                vehicle.open > ride.start ||
+                vehicle.kind !== ride.kind ||
+                !vehicle.points.includes(ride.to) ||
+                ride.end < s.time
+              )
+                throw Error('Unannounced transport on ' + map)
+              const at = ridePosition(ride, s.time)
+              if (at.x !== p.x || at.z !== p.z || at.y !== p.y) throw Error('Off the insertion route')
+              continue
+            }
             if (
               p.spawnTime === s.time &&
               (!previous ||
@@ -58,13 +75,15 @@ for (const difficulty of difficultyIds)
           longest = Math.max(longest, s.time - waveStart)
           if (
             longest > 185 ||
-            budget > count + 8 ||
-            active > count + (wave.number < 4 ? 1 : 2) ||
+            budget > count + raidSlots ||
+            active > waveBudget(wave.number, count) ||
             wave.number > modes.holdout.limit ||
             s.players.some(
               p =>
                 !Number.isFinite(p.x + p.z + p.y) ||
-                (p.hp && !Number.isFinite(support(g.plan, p, p.y, poses[p.stance].height))),
+                (p.hp &&
+                  !p.raider?.ride &&
+                  !Number.isFinite(support(g.plan, p, p.y, poses[p.stance].height))),
             )
           )
             throw Error(

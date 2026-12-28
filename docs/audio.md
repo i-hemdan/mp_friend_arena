@@ -1,6 +1,6 @@
 # Combat and arena audio
 
-All playback uses local PCM WAV files, the native Web Audio graph and the game’s master volume. The [134-file bank](../public/audio) includes 42 announcer lines, 29 raider calls, seven Holdout shield and entrance cues, combat, movement and arena sounds.
+All playback uses local PCM WAV files, the native Web Audio graph and the game’s master volume. The [167-file bank](../public/audio) includes 42 announcer lines, 56 raider calls and 69 effects and ambience clips.
 
 ## Announcer
 
@@ -19,7 +19,11 @@ The [host](../src/announcer.ts) records numbered events in a short history. Clie
 
 Four additional voices perform the [raider calls](../src/raids.ts). They play from a position in the world and fade behind obstacles. A captain can call for a [flank](../public/audio/raid-flank.wav). A recruit can [panic](../public/audio/raid-run.wav) when its leader falls. The Warden [warns before firing](../public/audio/raid-time.wav). The voices duck while the announcer speaks. The Announcer control adjusts the announcer independently of the squad.
 
+Listen for a [stack order](../public/audio/raid-stack.wav) followed by a [breach](../public/audio/raid-breach.wav), a [shield break call](../public/audio/raid-shields.wav) or a [rescue call](../public/audio/raid-rescue.wav). A [grenade warning](../public/audio/raid-grenade.wav) takes priority even if a captain falls. The Warden switches from [advance](../public/audio/raid-advance.wav) to [hunt](../public/audio/raid-hunt.wav) in the last phase.
+
 The player hears the overshield [break](../public/audio/layer-break.wav), [charge](../public/audio/layer-charge.wav) and [reach full strength](../public/audio/layer-full.wav). Taking damage interrupts the charging sound. Switching the spectated player resets the cue history for that meter.
+
+Six effects help identify the threat. [Rotor wash](../public/audio/tac-rotor.wav) and a [passing vehicle](../public/audio/tac-flyby.wav) signal movement. A [pin](../public/audio/tac-pin.wav) warns of a throw and a [hiss](../public/audio/tac-hiss.wav) marks a new smoke cloud. Listen for [steel impacts](../public/audio/tac-steel.wav) and a [shattering plate](../public/audio/tac-plate.wav) to distinguish blocked shots from a shield breaking. Each cue follows a match timestamp so a guest can receive repeated snapshots without hearing an event twice.
 
 Approach sounds include [train doors](../public/audio/entry-train.wav), [loose stone](../public/audio/entry-stone.wav), a [freight lift](../public/audio/entry-lift.wav) and a [boat](../public/audio/entry-boat.wav). Consecutive attackers using the same approach share a sound for seven seconds. The entrance light and HUD marker still show each warning.
 

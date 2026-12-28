@@ -3,7 +3,7 @@ import type { Plan, Position } from './maps/plan.ts'
 import type { Impact, Player, Shot, State, Weapon } from './rules.ts'
 import { inCurrent } from './cycles.ts'
 import { onGrate } from './maps/turbine.ts'
-import { maps } from './maps/index.ts'
+import { cars, collisionPlan, dropZone, trainOffset, trainX, travel } from './insertions.ts'
 import { along, clamp, direction, traceMap } from './physics.ts'
 import { Loose, safeStart, vector, type Contact } from './loose.ts'
 import { ejectAt } from './models/weapons.ts'
@@ -212,12 +212,14 @@ export class Effects {
   private seen = new Set<number>()
   private last = 0
   private stepCounts = new Map<string, number>()
+  private descending = new Map<string, number>()
 
   reset() {
     this.chips.length = this.marks.length = this.clouds.length = this.shells.length = this.eject.length = 0
     this.cursor = this.last = 0
     this.seen.clear()
     this.stepCounts.clear()
+    this.descending.clear()
     for (const batch of this.batches) batch.mesh.count = 0
     this.lastFlash = -1
     for (const light of this.lights) light.intensity = 0
@@ -263,7 +265,7 @@ export class Effects {
       shield = surface === 'protected'
     const wood = surface === 'wood',
       metal = surface === 'metal'
-    if (!shield && !body && surface !== 'gravel') {
+    if (!hit.target && !shield && !body && surface !== 'gravel') {
       const size = (pellet ? 0.119 : 0.162) * (1 + random(0.2))
       if (clearEdge(plan, hit, size * 0.44))
         add(
@@ -554,12 +556,93 @@ export class Effects {
     }
   }
 
+  // Spend the existing particle budget at the vehicle's physical contact
+  // points. Quantize emissions so a fast display cannot multiply them.
+  private arrivals(s: State, dt: number) {
+    const v = s.wave?.transport
+    if (!v || !dt) return
+    const t = s.time
+    if (v.kind === 'rappel') {
+      for (const p of s.players) {
+        if (p.raider?.ride && p.hp) this.descending.set(p.id, p.spawnTime)
+        else if (this.descending.get(p.id) === p.spawnTime) {
+          this.descending.delete(p.id)
+          if (!p.hp || !p.grounded) continue
+          const at = vector(p)
+          at.y += 0.087
+          for (let i = 0; i < 5; i++) {
+            const a = i * 1.257
+            const vel = new T.Vector3(1.67 * Math.cos(a), 0.65, 1.67 * Math.sin(a))
+            this.cloud(at, vel, 0xd5af77, 1.14, 0.64, 0.38)
+            this.chip(at, vel.clone().multiplyScalar(2.12), 0xab815a, 0.044, 0.023, 0.31)
+          }
+        }
+      }
+    } else if (v.kind === 'air') {
+      const rate = 28
+      for (let i = Math.floor((t - dt) * rate) + 1; i <= t * rate; i++) {
+        const d = travel(v, i / rate)
+        if (d > 0.124) continue
+        const angle = i * 2.4,
+          dx = Math.cos(angle),
+          dz = Math.sin(angle)
+        const at = new T.Vector3(
+          dropZone.x - 41 * d + dx * 1.42,
+          0.076,
+          dropZone.z + 1.71 + 4 * d + dz * 1.42,
+        )
+        const vel = new T.Vector3(dx * 6.42, 0.43 + random(0.26), dz * 6.42)
+        this.cloud(at, vel, 0xb4c7d1, 2.73, 0.83, 0.135 * (1 - d / 0.124))
+        this.chip(at, vel.clone().setY(1.36), 0xc9ecff, 0.132, 0.014, 0.245)
+      }
+    } else if (v.kind === 'train' && t < v.open && t > v.open - 2.24) {
+      const rate = 19
+      for (let i = Math.floor((t - dt) * rate) + 1; i <= t * rate; i++) {
+        const z = cars[i % 2] + trainOffset(v, i / rate) + (i % 4 < 2 ? -1 : 1) * 4.79
+        if (z > 29.6 || z < 4.3) continue
+        const at = new T.Vector3(trainX - 1.74, 0.622, z)
+        if (i % 3 === 1) this.cloud(at, new T.Vector3(-1.33, 0.38, 0.42), 0xb8bbb9, 1.37, 0.72, 0.23)
+        if (i % 5 === 1 || i % 5 === 2)
+          for (let j = 0; j < 4; j++)
+            this.chip(
+              at,
+              new T.Vector3(-1.4 + random(0.71), 1.62 + random(0.8), 3.82 + random(1.5)),
+              j % 2 ? 0xff9131 : 0xffda89,
+              0.154,
+              0.014,
+              0.23,
+            )
+      }
+    }
+  }
+
   update(s: State, me: Player, camera: T.Camera, outlet: Outlet, contact?: Contact) {
-    const plan = maps[s.map],
+    const plan = collisionPlan(s),
       dt = clamp(s.time - this.last, 0, 0.18)
+    if (s.wave)
+      for (const p of s.players) {
+        const plate = p.raider?.plateTime
+        if (plate === undefined || plate <= this.last || s.time - plate > 0.28) continue
+        const o = vector(along(p, direction(p.yaw, 0), p.raider!.shieldBearer ? 0.54 : 0.17))
+        o.y += 1.36
+        for (let i = 0; i < 21; i++) {
+          const v = jitter(3.71)
+          v.y += 1.56
+          this.chip(
+            o,
+            v,
+            i % 3 === 0 ? 0xff8c32 : i % 2 ? 0x3d424a : 0x882216,
+            0.074 + Math.random() * 0.097,
+            0.058,
+            0.45 + Math.random() * 0.16,
+          )
+        }
+        this.cloud(o, new T.Vector3(0.05, 0.44, 0), 0xb7a494, 1.8, 0.57, 0.74)
+      }
     this.last = s.time
     for (const b of this.batches) b.mesh.count = 0
     this.advance(dt, s.time)
+    if (s.wave) this.arrivals(s, dt)
     if (s.map === 'spillway') this.splashes(s)
     for (const shot of s.shots) {
       if (shot.id <= this.cursor) continue
